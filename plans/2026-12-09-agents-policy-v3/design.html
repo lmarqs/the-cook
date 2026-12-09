@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agents policy v3 runs</title>
+<meta name="claude:search" content="A full design document for version 3 of an agents permission policy for Claude Code and Codex: named command sets, named runs, an optional base run every session loads, per-run overlays and one launcher. Every containment choice is optional and left to each person when absent; Cook only checks that what it renders matches the policy. It has a flow diagram, schema, validation, rendering and layering rules, the launcher, a worked example, security model, tested facts, release tests, delivery plan and decision log.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a complete design doc for the person approving it, every fact kept, scanned fast
+   IDEA an engineering design review sheet: decision first, one system drawing, then the specification in order
+   PICTURE the flow from policy.yaml through Cook to an optional base, per-run overlays and one launcher, with the person's own settings as a lane
+   COLOUR white / ink #101418, warm yellow #ffd84a behind what Cook renders for launched runs; night #101418
+   TYPE Manrope 700 + Manrope, JetBrains Mono for files
+   LAYOUT title and verdict across the top, the drawing full width beneath, then sections in one column, file pairs side by side */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#e9ecef);--mute:light-dark(#5b6670,#9aa5ae);--rule:light-dark(#dfe3e7,#2a3138);--panel:light-dark(#f5f6f8,#171d23);--hi:#ffd84a;--hi-ink:#101418;--ok:light-dark(#1d7a46,#5fd08f);--open:light-dark(#9a5b00,#ffb84d);--bad:light-dark(#b42318,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 10px;text-wrap:balance}
+h3{font-size:18px;margin:26px 0 8px}
+p{max-width:74ch;margin:0 0 12px}
+ul,ol{max-width:74ch;padding-left:22px;margin:0 0 12px}
+li{margin-bottom:6px}
+.lede{font-size:18px;max-width:76ch}
+.verdict{display:inline;background:var(--hi);color:var(--hi-ink);padding:2px 6px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.meta{color:var(--mute);font-size:14px;margin-top:10px}
+nav.scroll{display:flex;gap:18px;padding:12px max(5vw,16px);border-block:1px solid var(--rule);white-space:nowrap;font-size:15px}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;border-bottom:2px solid transparent}
+nav.scroll a:hover,nav.scroll a:focus-visible{border-bottom-color:var(--hi);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;background:var(--bg);z-index:2}}
+html{scroll-padding-top:72px}
+figure{margin:0}
+.diagram{overflow-x:auto;border:1px solid var(--rule);background:var(--panel);padding:12px}
+.diagram svg{display:block;width:100%;min-width:760px;height:auto;color:var(--ink);font-family:Manrope,sans-serif}
+figcaption{color:var(--mute);font-size:14px;margin-top:8px;max-width:80ch}
+section{border-top:1px solid var(--rule)}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:18px;margin-top:14px}
+.file{border:1px solid var(--rule);background:var(--panel);display:flex;flex-direction:column;margin-top:14px}
+.pair .file{margin-top:0}
+.file header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--rule);font:500 13px/1.3 'JetBrains Mono',monospace;flex-wrap:wrap}
+.file header span{color:var(--mute);font-family:Manrope,sans-serif;font-size:13px;white-space:nowrap}
+pre{margin:0;padding:12px;overflow-x:auto;font:13px/1.55 'JetBrains Mono',ui-monospace,monospace;flex:1}
+code{font:0.9em 'JetBrains Mono',ui-monospace,monospace;overflow-wrap:anywhere}
+.c{color:var(--mute)}
+button.copy{font:500 13px Manrope,sans-serif;min-height:32px;padding:4px 10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+button.copy:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin-top:12px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--rule)}
+th{font-weight:700;font-size:14px;color:var(--mute)}
+td.k{font-weight:700;white-space:nowrap}
+.st{font-weight:700;white-space:nowrap}
+.st.ok{color:var(--ok)}.st.open{color:var(--open)}.st.gone{color:var(--mute)}.st.bad{color:var(--bad)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:8px 40px}
+.rule{border-left:4px solid var(--hi);padding:4px 0 4px 14px;margin:14px 0;max-width:80ch}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute);font-weight:700;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band wrap">
+  <h1>Agents policy v3: sets, runs, an optional base and one launcher</h1>
+  <p class="lede"><span class="verdict">Design for issue #140, ready to implement.</span> <code>policy.yaml</code> names command sets and runs. Each run decides <code>allow</code>, <code>ask</code> or <code>deny</code> per set, and may say who answers approvals, what contains it and whether it has network. Every one of those choices is optional: <strong>when the policy leaves one out, Cook writes nothing, and each person's own settings decide.</strong> An optional <code>base: &lt;run&gt;</code> generates the shared config, <code>.claude/settings.json</code> and <code>.codex/</code>, from one run. Every other run gets an overlay and starts through <code>.agents/bin/launch &lt;run&gt; &lt;harness&gt;</code>. Cook checks only that what it renders does what the policy says.</p>
+  <p class="meta">Revision 10, 2026-12-09. Incorporates the counter-design "Agents runs counter-design". Facts tested on Claude Code 2.1.340–2.1.341 and codex-cli 0.171.0. All decisions made; eight behaviours need a test before release (see Release tests).</p>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#principle">Principle</a><a href="#problem">Problem</a><a href="#flow">Overview</a><a href="#schema">Policy schema</a><a href="#validation">Validation</a><a href="#render">Rendering</a><a href="#layering">Shared config</a><a href="#ownership">Ownership</a><a href="#launcher">Launcher</a><a href="#example">Worked example</a><a href="#people">Personal settings</a><a href="#ralph">ralph-tui</a><a href="#security">Security model</a><a href="#why">Rationale</a><a href="#facts">Facts</a><a href="#tests">Release tests</a><a href="#delivery">Delivery</a><a href="#decisions">Decisions</a>
+</nav>
+
+<section class="band" id="principle"><div class="wrap">
+  <h2>Cook renders choices; it does not make them</h2>
+  <p>Cook is a recipe engine: it turns a team's declarations into each harness's files. Revision 6 made it choose how agents are contained. That contradicts ADR 0028, under which Cook supports shared setup without controlling how people run their agents. Revision 7 separates two kinds of rule:</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Kind</th><th>Examples</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Choices</td><td><code>base</code>, <code>approvals</code>, <code>contain</code>, <code>network</code></td><td>Optional. When absent, Cook writes nothing and the launcher adds no flag, so the person's or the machine's settings decide.</td></tr>
+      <tr><td class="k">Consistency</td><td>Unknown or unused sets; a set under two decisions; a run looser than the base; denying what a run leaves out; <code>network</code> without a harness sandbox</td><td>Enforced. These make the rendered files do exactly what the policy says.</td></tr>
+    </tbody>
+  </table></div>
+  <p>After every cook, Cook prints what each run leaves to the machine, so an unattended run that will stall on its first prompt is visible, never hidden.</p>
+</div></section>
+
+<section class="band" id="problem"><div class="wrap">
+  <h2>One policy serves two kinds of run today, and fits neither</h2>
+  <p>A repository that runs an attended orchestrator on a workstation and unattended workers in disposable containers loads the same committed settings in both places. Version 2 of the policy has three faults there (#140):</p>
+  <ol>
+    <li><strong>Codex network is fixed off for everyone.</strong> Cook owns <code>sandbox_workspace_write.network_access = false</code>, and a trusted project's config outranks <code>~/.codex</code> (tested).</li>
+    <li><strong>Attended Codex has no auto-approval.</strong> <code>approvals_reviewer = "auto_review"</code> exists, but the layout only mentions <code>--approve-for-me</code> as a way out of the policy.</li>
+    <li><strong><code>bypass</code> is one value per repository.</strong> The right value depends on where the run happens, and a role file cannot lift Claude's bypass lock (tested).</li>
+  </ol>
+  <p>Adopting repositories have written their own launch layers to cover these gaps:</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Workaround</th><th>Where</th><th>Under revision 7</th></tr></thead>
+    <tbody>
+      <tr><td>Worker flags pass <code>network_access=false</code>, then <code>=true</code></td><td>Repository A</td><td>Gone: Cook stops writing a network value; a run sets <code>network</code> or leaves it to the machine</td></tr>
+      <tr><td><code>MISE_CACHE_DIR</code> in both the adapter and the worker flags</td><td>Repository A</td><td>Base copy only: the launcher's Codex home keeps the project config</td></tr>
+      <tr><td>Hand-rendered <code>worker.rules</code> applied to every Codex run, checked by CI</td><td>Repository B</td><td>Gone: <code>.agents/runs/worker/codex/rules/</code>, worker runs only</td></tr>
+      <tr><td><code>mise run agent:codex</code> adding the network flag</td><td>the repository behind #140</td><td>Gone: each person sets network in <code>~/.codex/config.toml</code></td></tr>
+      <tr><td><code>.mise/jail/codex</code> PATH shim running Codex in ai-jail</td><td>Repository B</td><td>Stays, as transport: it runs <code>.agents/bin/launch worker codex</code> inside the jail</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section class="band" id="flow"><div class="wrap">
+  <h2>Three sources meet in every session: the base, an overlay, and the person's own settings</h2>
+  <figure>
+    <div class="diagram">
+      <svg viewBox="0 0 1180 560" role="img" aria-label="policy.yaml is cooked into an optional base, symlinked into .claude and .codex, and overlays under .agents/runs. A plain claude or codex session loads the base and the person's own settings. A run started by .agents/bin/launch loads the base, the person's settings and the run's overlay, whose values win where it sets them.">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+        </defs>
+        <g fill="none" stroke="currentColor" stroke-width="1.4">
+          <rect x="20" y="206" width="180" height="140" rx="4"/>
+          <rect x="250" y="244" width="150" height="64" rx="4"/>
+          <rect x="470" y="20" width="300" height="120" rx="4" stroke-dasharray="5 4"/>
+          <rect x="470" y="180" width="300" height="150" rx="4"/>
+          <rect x="470" y="370" width="300" height="170" rx="4" fill="#ffd84a" fill-opacity=".28"/>
+          <rect x="850" y="40" width="310" height="210" rx="4"/>
+          <rect x="850" y="300" width="310" height="240" rx="4" fill="#ffd84a" fill-opacity=".28"/>
+        </g>
+        <g fill="currentColor" font-size="14">
+          <text x="110" y="236" text-anchor="middle" font-weight="700">policy.yaml</text>
+          <text x="110" y="260" text-anchor="middle">sets</text>
+          <text x="110" y="282" text-anchor="middle">base: attended (optional)</text>
+          <text x="110" y="304" text-anchor="middle">runs: decisions,</text>
+          <text x="110" y="324" text-anchor="middle">optional choices</text>
+          <text x="325" y="272" text-anchor="middle" font-weight="700">agents#connect</text>
+          <text x="325" y="292" text-anchor="middle">checks, renders</text>
+          <text x="488" y="46" font-weight="700">The person's own settings</text>
+          <text x="488" y="72">~/.claude/settings.json</text>
+          <text x="488" y="94">~/.codex/config.toml</text>
+          <text x="488" y="120" font-size="13">decide every choice the policy leaves out</text>
+          <text x="488" y="206" font-weight="700">Base: .agents/adapters/&lt;harness&gt;/</text>
+          <text x="488" y="232">the base run's decisions</text>
+          <text x="488" y="254">and only the choices it sets</text>
+          <text x="488" y="280" font-size="13">no base: no permission keys at all</text>
+          <text x="488" y="304" font-size="13">symlinked into .claude/ and .codex/</text>
+          <text x="488" y="396" font-weight="700">Overlay: .agents/runs/&lt;run&gt;/</text>
+          <text x="488" y="420">claude/settings.json</text>
+          <text x="488" y="442">codex/rules/run.rules</text>
+          <text x="488" y="476" font-weight="700">.agents/bin/launch</text>
+          <text x="488" y="498">flags only for choices the run sets</text>
+          <text x="488" y="520" font-size="13">builds a Codex home per launch</text>
+          <text x="866" y="66" font-weight="700">Plain session</text>
+          <text x="866" y="94">claude or codex, no launcher</text>
+          <text x="866" y="120">base + person's settings</text>
+          <text x="866" y="148" font-size="13">mode, sandbox, network: the person's,</text>
+          <text x="866" y="166" font-size="13">unless the base run sets them</text>
+          <text x="866" y="194" font-size="13">orchestrator of either harness</text>
+          <text x="866" y="326" font-weight="700">Launched run, e.g. worker</text>
+          <text x="866" y="352" font-size="13">in a container or jail: the kitchen's transport</text>
+          <text x="866" y="384">base + person's settings</text>
+          <text x="866" y="406">+ overlay, which wins where set</text>
+          <text x="866" y="440" font-size="13">approvals: none → nobody answers</text>
+          <text x="866" y="462" font-size="13">contain: external → harness sandbox off</text>
+          <text x="866" y="484" font-size="13">Claude: only what the run allows</text>
+          <text x="866" y="506" font-size="13">exit code passed through</text>
+        </g>
+        <g fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#ar)">
+          <line x1="200" y1="276" x2="246" y2="276"/>
+          <path d="M400 266 C436 266 436 250 466 250"/>
+          <path d="M400 286 C436 286 436 440 466 440"/>
+          <line x1="770" y1="150" x2="846" y2="140"/>
+          <path d="M770 80 C810 80 810 110 846 112" stroke-dasharray="5 4"/>
+          <line x1="770" y1="440" x2="846" y2="420"/>
+          <path d="M770 300 C812 300 812 390 846 392" stroke-dasharray="5 4"/>
+        </g>
+        <g fill="currentColor" font-size="13">
+          <text x="223" y="268" text-anchor="middle">cook</text>
+          <text x="806" y="166" text-anchor="middle">loads</text>
+          <text x="806" y="72" text-anchor="middle">loads</text>
+          <text x="806" y="452" text-anchor="middle">launches</text>
+          <text x="826" y="346" text-anchor="middle">also loads</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption>Both harnesses always read the project's files and the person's own settings, so a launched run loads both, plus its overlay. A value the run sets in its overlay or flags wins; a value nobody sets falls to the person. The yellow boxes are what Cook renders for launched runs.</figcaption>
+  </figure>
+  <h3>Terms</h3>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Set</td><td>A named list of entries. It says which commands or tools, never what may happen to them.</td></tr>
+      <tr><td class="k">Run</td><td>A kind of agent session: which sets it allows, asks about or denies, plus any choices it makes about approvals, containment and network.</td></tr>
+      <tr><td class="k">Base run</td><td>The run that <code>base</code> names, if any: the shared config is generated from it.</td></tr>
+      <tr><td class="k">Base, or shared config</td><td>The files in <code>.agents/adapters/&lt;harness&gt;/</code>, symlinked into <code>.claude/settings.json</code> and <code>.codex/</code>. Every session loads them.</td></tr>
+      <tr><td class="k">Overlay</td><td>The files in <code>.agents/runs/&lt;run&gt;/&lt;harness&gt;/</code> plus the flags in the launcher's case for that run.</td></tr>
+      <tr><td class="k">Launcher</td><td><code>.agents/bin/launch</code>, a rendered POSIX script that starts a run on a harness.</td></tr>
+      <tr><td class="k">Transport</td><td>Everything that gets a launch into a container or jail and its result back: ssh, LXC, ai-jail, egress rules, accepting workspace trust, cloning, pushing. It belongs to the kitchen.</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section class="band" id="schema"><div class="wrap">
+  <h2>Policy schema: only <code>version</code> and the sets and runs a team uses are required</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Field</th><th>Values</th><th>Required</th><th>When absent</th></tr></thead>
+    <tbody>
+      <tr><td class="k">version</td><td><code>3</code></td><td>Yes</td><td>Refused</td></tr>
+      <tr><td class="k">base</td><td>A run name</td><td>No</td><td>The run the shared config (<code>.claude/settings.json</code>, <code>.codex/config.toml</code>, <code>.codex/rules</code>) is generated from. Absent: the shared config gets no permission keys; plain sessions follow each person's settings, and the policy applies only to launched runs</td></tr>
+      <tr><td class="k">sets.&lt;name&gt;</td><td>List of entries</td><td>No</td><td>—</td></tr>
+      <tr><td class="k">runs.&lt;name&gt;</td><td>Map</td><td>No</td><td>— (any name; none is reserved)</td></tr>
+      <tr><td class="k">runs.*.allow / ask / deny</td><td>Lists of set names</td><td>No</td><td>With a base: the run gets none of the sets the base grants. Without: nothing listed</td></tr>
+      <tr><td class="k">runs.*.approvals</td><td><code>human</code> | <code>auto</code> | <code>none</code></td><td>No</td><td>The person's own mode</td></tr>
+      <tr><td class="k">runs.*.contain</td><td><code>harness</code> | <code>external</code></td><td>No</td><td>The person's own sandbox settings</td></tr>
+      <tr><td class="k">runs.*.network</td><td><code>on</code> | <code>off</code></td><td>No; only with <code>contain: harness</code></td><td>The person's own network setting</td></tr>
+    </tbody>
+  </table></div>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>approvals</th><th>Who answers what would prompt</th></tr></thead>
+    <tbody>
+      <tr><td class="k">human</td><td>A human</td></tr>
+      <tr><td class="k">auto</td><td>The harness's model: Claude's auto mode, Codex's <code>auto_review</code></td></tr>
+      <tr><td class="k">none</td><td>Nobody: what would prompt is refused</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Entries</h3>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Kind</th><th>Example</th><th>Claude</th><th>Codex</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Prefix</td><td><code>[gh, pr, [view, list]]</code></td><td><code>Bash(gh pr view *)</code>, <code>Bash(gh pr list *)</code></td><td><code>prefix_rule(pattern = ["gh", "pr", ["view", "list"]], …)</code></td></tr>
+      <tr><td class="k">Claude rule</td><td><code>{claude: "Bash(git push * --force*)"}</code><br><code>{claude: "WebFetch(domain:docs.gradle.org)"}</code><br><code>{claude: "mcp__github__get_*"}</code></td><td>The rule as written</td><td>A comment: <code># Not enforced by Codex: …</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>Prefix words follow version 2's rules: letters, digits and <code>_ . / : = @ + -</code>; a nested list gives alternatives for one position. A Claude rule is always the whole rule. A set may mix both kinds. Codex rules match shell commands only, which a prefix expresses in full, so there is no Codex entry kind.</p>
+</div></section>
+
+<section class="band" id="validation"><div class="wrap">
+  <h2>Validation: Cook refuses only what it could not render faithfully</h2>
+  <p>Each error names the field and says what to write instead. Nothing is rendered when any check fails.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Refused</th><th>Example message</th></tr></thead>
+    <tbody>
+      <tr><td><code>version</code> other than 3</td><td><code>version must be 3; version 2 policies are no longer read: see policy.md</code></td></tr>
+      <tr><td><code>base</code> names no run</td><td><code>base: no run named desk</code></td></tr>
+      <tr><td>An unknown set name in a run</td><td><code>runs.worker.allow: no set named git-reed</code></td></tr>
+      <tr><td>A set under two decisions in one run</td><td><code>runs.worker: git-publish is under both ask and deny</code></td></tr>
+      <tr><td>A set no run names</td><td><code>sets.github-read: no run names it; name it in a run or remove it</code></td></tr>
+      <tr><td><code>network</code> without <code>contain: harness</code></td><td><code>runs.worker.network: applies only to contain: harness; outside it the container decides</code></td></tr>
+      <tr><td>A run looser than the base for a set</td><td><code>runs.worker.allow: git-publish is ask in runs.attended, the base, and a run cannot loosen what every session loads. Leave git-publish out of runs.attended, so each person's mode decides it there, and runs.worker can allow it</code></td></tr>
+      <tr><td>Invalid entry</td><td>Version 2's entry messages, unchanged</td></tr>
+    </tbody>
+  </table></div>
+  <p>Cook prints after every cook, without failing:</p>
+  <div class="file"><header>Cook's summary <span>example</span></header>
+<pre>runs.attended (base): approvals, contain left to each person; 1 set left to each person's mode: packages
+runs.worker: network left to the machine; Codex does not enforce 1 Claude rule: mcp__github__*
+  (Codex limits MCP tools with mcp_servers.&lt;id&gt;.disabled_tools in .agents/adapters/codex/config.toml)</pre></div>
+  <p class="meta">Other notes it may print: <code>no base: plain sessions follow each person's settings; the policy applies only to launched runs</code>; a warning when a run sets <code>network: on</code> with <code>contain: harness</code>, because Codex's sandbox with network on reaches the Docker socket (tested); a warning when the base run sets <code>contain: external</code>.</p>
+</div></section>
+
+<section class="band" id="render"><div class="wrap">
+  <h2>Rendering: each choice is written only where a run sets it</h2>
+  <p>For the base run, Cook writes keys into the base files. For any other run, it writes overlay files and launcher flags. A choice no run sets produces nothing anywhere.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Choice</th><th>Claude, base</th><th>Claude, overlay</th><th>Codex, base</th><th>Codex, overlay</th></tr></thead>
+    <tbody>
+      <tr><td class="k">approvals: human</td><td><code>disableAutoMode: "disable"</code></td><td><code>--permission-mode default</code>; <code>disableAutoMode: "disable"</code> in the run's settings</td><td><code>approval_policy = "on-request"</code>, <code>approvals_reviewer = "user"</code></td><td><code>-c approval_policy=on-request -c approvals_reviewer=user</code></td></tr>
+      <tr><td class="k">approvals: auto</td><td>Nothing: a project cannot set auto mode, and the key that disables it stays unwritten</td><td><code>--permission-mode auto</code></td><td><code>approval_policy = "on-request"</code>, <code>approvals_reviewer = "auto_review"</code></td><td><code>-c approval_policy=on-request -c approvals_reviewer=auto_review</code></td></tr>
+      <tr><td class="k">approvals: none</td><td><code>permissions.defaultMode: "dontAsk"</code></td><td><code>--permission-mode dontAsk</code>: what would prompt is refused, so only what the run allows runs</td><td><code>approval_policy = "never"</code></td><td><code>-c approval_policy=never</code>: what would prompt is refused; commands the sandbox permits run without a prompt</td></tr>
+      <tr><td class="k">contain: harness</td><td><code>sandbox.enabled: true</code></td><td><code>sandbox.enabled: true</code> in the run's settings</td><td><code>sandbox_mode = "workspace-write"</code></td><td><code>-c sandbox_mode=workspace-write</code></td></tr>
+      <tr><td class="k">contain: external</td><td><code>sandbox.enabled: false</code></td><td><code>sandbox.enabled: false</code> in the run's settings</td><td><code>sandbox_mode = "danger-full-access"</code></td><td><code>-c sandbox_mode=danger-full-access</code></td></tr>
+      <tr><td class="k">network: on / off</td><td>Nothing: Claude's sandbox network is the team's <code>sandbox.network</code> keys</td><td>Nothing</td><td><code>sandbox_workspace_write.network_access = true</code> / <code>false</code></td><td><code>-c sandbox_workspace_write.network_access=true</code> / <code>false</code></td></tr>
+      <tr><td class="k">allow / ask / deny</td><td><code>permissions.allow</code> / <code>ask</code> / <code>deny</code></td><td>Same keys in <code>runs/&lt;run&gt;/claude/settings.json</code>, passed with <code>--settings</code></td><td><code>rules/cook.rules</code>: <code>allow</code> / <code>prompt</code> / <code>forbidden</code></td><td><code>runs/&lt;run&gt;/codex/rules/run.rules</code>, through the launcher's Codex home</td></tr>
+    </tbody>
+  </table></div>
+  <p class="meta"><code>approvals</code> names who answers a prompt; what prompts differs by harness. Claude prompts for any command no rule allows, so <code>none</code> limits a Claude run to what it allows. Codex prompts only for <code>prompt</code> rules and sandbox escalations, so <code>none</code> leaves a Codex run free inside its sandbox. A team that wants Claude's classifier to decide unlisted commands sets <code>approvals: auto</code>. <code>defaultMode: "dontAsk"</code> in a project's settings has not been tested. Turning Claude's sandbox off in an overlay over a base that turns it on has not been tested either. Both are release tests.</p>
+</div></section>
+
+<section class="band" id="layering"><div class="wrap">
+  <h2>How the shared config affects launched runs</h2>
+  <p><strong><code>base</code> only generates the shared config. But the harnesses load that config in every session, launched runs included, so a worker always runs on the shared config plus its overlay.</strong> Skipping the shared files is not an option: the only flag that does it, <code>--setting-sources user</code>, also drops CLAUDE.md, AGENTS.md, skills and hooks (tested). Without a base the shared config holds no permissions, and nothing in this section applies.</p>
+  <p>Both harnesses combine the layers by taking the strictest decision: deny, then ask, then allow. Claude documents this, and it was tested for Codex 0.171.0. So Cook renders each overlay to account for the shared config. A set the shared config grants and the run does not list is denied, so the run gets exactly what it lists. A run that would be looser than the shared config is refused, because the looser rule would never take effect:</p>
+  <div class="file"><header>Overlay decisions for run R <span>algorithm</span></header>
+<pre>if the policy has no base:
+  overlay = R's decisions, as written          <span class="c"># nothing loads beneath</span>
+else for each set S:
+  base = decision of S in the base run   (allow | ask | deny | unlisted)
+  run  = decision of S in R              (allow | ask | deny | unlisted)
+
+  if run is unlisted:
+    if base in (allow, ask): overlay.deny += S       <span class="c"># closed world</span>
+  elif base is unlisted:     overlay[run] += S       <span class="c"># the run adds it</span>
+  elif rank(run) &gt; rank(base): overlay[run] += S     <span class="c"># tighten</span>
+  elif rank(run) &lt; rank(base): refuse the policy     <span class="c"># cannot take effect</span>
+
+rank: allow = 1, ask = 2, deny = 3</pre></div>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Base run says</th><th>Run says</th><th>Overlay gets</th><th>Result in the run</th></tr></thead>
+    <tbody>
+      <tr><td>allow</td><td>allow</td><td>nothing</td><td>allowed</td></tr>
+      <tr><td>allow</td><td>ask</td><td>ask</td><td>asks; with <code>approvals: none</code>, refused</td></tr>
+      <tr><td>allow or ask</td><td>deny</td><td>deny</td><td>denied</td></tr>
+      <tr><td>allow or ask</td><td>unlisted</td><td>deny</td><td>denied</td></tr>
+      <tr><td>unlisted</td><td>allow, ask or deny</td><td>the same</td><td>as the run says</td></tr>
+      <tr><td>ask</td><td>allow</td><td colspan="2" class="st bad">refused by Cook</td></tr>
+      <tr><td>deny</td><td>allow or ask</td><td colspan="2" class="st bad">refused by Cook</td></tr>
+      <tr><td>unlisted</td><td>unlisted</td><td>nothing</td><td>the harness's mode and sandbox decide</td></tr>
+    </tbody>
+  </table></div>
+  <p>Choices layer the simple way: a run that sets a choice overrides the base through its flags or settings; a run that leaves it out inherits the base run's value, or the person's when the base run sets none.</p>
+</div></section>
+
+<section class="band" id="ownership"><div class="wrap">
+  <h2>Ownership: Cook owns a key only while it writes it</h2>
+  <p>Cook already withdraws any key it owned and no longer declares, dropping a table or object left empty (<code>core/README.md</code>). So the first cook of version 3 removes the Codex keys version 2 wrote, unless the base run sets them again.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Path</th><th>Cook owns, when the policy sets it</th><th>Team owns</th></tr></thead>
+    <tbody>
+      <tr><td><code>.agents/permission/policy.yaml</code></td><td>Nothing</td><td>The whole file</td></tr>
+      <tr><td><code>.agents/adapters/claude/settings.json</code></td><td><code>permissions.allow</code>, <code>ask</code>, <code>deny</code>, <code>disableAutoMode</code>, <code>defaultMode</code>; <code>sandbox.enabled</code>. Always: the hooks Cook writes today</td><td>Every other key, such as <code>permissions.disableBypassPermissionsMode</code>, <code>sandbox.network</code> and <code>env</code></td></tr>
+      <tr><td><code>.agents/adapters/codex/config.toml</code></td><td><code>sandbox_mode</code>, <code>approval_policy</code>, <code>approvals_reviewer</code>, <code>sandbox_workspace_write.network_access</code></td><td>Every other key, such as <code>[features]</code>, <code>[mcp_servers]</code>, <code>web_search</code>, <code>shell_environment_policy</code></td></tr>
+      <tr><td><code>.agents/adapters/codex/rules/cook.rules</code>, <code>hooks.json</code></td><td>Whole file; <code>cook.rules</code> only with a base</td><td>Other files in <code>rules/</code></td></tr>
+      <tr><td><code>.agents/runs/**</code>, <code>.agents/bin/launch</code></td><td>Whole files</td><td>Nothing</td></tr>
+      <tr><td><code>.agents/adapters/claude/roles/</code></td><td colspan="2">Removed on the first cook of version 3, with its <code>cook.lock</code> records</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section class="band" id="launcher"><div class="wrap">
+  <h2>The launcher: one plain shell entry point, the same from either harness</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Aspect</th><th>Specification</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Interface</td><td><code>.agents/bin/launch [--print] &lt;run&gt; &lt;claude|codex&gt; [harness arguments…]</code>. <code>--print</code> writes the final command, one argument per line, and exits 0</td></tr>
+      <tr><td class="k">Flags</td><td>Only for the choices the run sets, from the rendering table. Arguments after the harness pass through, so a team that wants Claude's <code>dontAsk</code> passes <code>--permission-mode dontAsk</code></td></tr>
+      <tr><td class="k">Base run</td><td>Its case adds no flags: its settings are already in the files every session loads. An orchestrator can start every run through the launcher</td></tr>
+      <tr><td class="k">Claude</td><td>Adds <code>--settings .agents/runs/&lt;run&gt;/claude/settings.json</code> when the run has an overlay; never <code>--setting-sources</code>, never bypass flags</td></tr>
+      <tr><td class="k">Codex home</td><td>A new directory per launch in <code>${XDG_STATE_HOME:-~/.local/state}/cook/codex/</code>, so parallel runs never share one. It links the person's <code>auth.json</code> when it exists, and <code>sessions/</code>, creating <code>sessions/</code> first; copies the person's <code>config.toml</code>, which carries <code>cli_auth_credentials_store</code> for a person whose login is in the OS keyring and adds trust for the main checkout, which covers every worktree (tested); adds the run's rules. The person's home is kept in <code>COOK_CODEX_BASE</code>, so a run that launches another links the person's login, not its own</td></tr>
+      <tr><td class="k">Signals and cleanup</td><td>Codex runs as a child: TERM, INT and HUP to the launcher are forwarded as TERM, since <code>sh</code> starts a background job with INT ignored (tested), so cancelling a run or losing the ssh connection stops Codex. The home is removed after Codex exits; leftovers older than 7 days are swept at the next launch. Claude runs through <code>exec</code>, so it receives signals directly</td></tr>
+      <tr><td class="k">Version floor</td><td>Claude Code 2.1.302 (auto mode in <code>-p</code>) when the run sets <code>approvals</code>; codex-cli 0.171.0 (the tested version). Compared with <code>awk</code>, since <code>sort -V</code> is not POSIX</td></tr>
+      <tr><td class="k">Exit codes</td><td>The harness's own code. <code>2</code>: usage, or an unknown run or harness. <code>3</code>: the harness is missing or older than the floor</td></tr>
+    </tbody>
+  </table></div>
+  <div class="file"><header>.agents/bin/launch <span>rendered for the worked example</span> <button class="copy" type="button" data-copy="launch">Copy</button></header>
+<pre id="launch">#!/bin/sh
+# Starts a run declared in .agents/permission/policy.yaml.
+# Rendered by io.github.lmarqs.cookbook:agents#connect; cook it again to update it.
+set -eu
+
+usage() { echo 'usage: .agents/bin/launch [--print] &lt;run&gt; &lt;claude|codex&gt; [args...]' &gt;&amp;2; exit 2; }
+print=; [ "${1:-}" = --print ] &amp;&amp; { print=1; shift; }
+[ $# -ge 2 ] || usage
+run=$1 harness=$2; shift 2
+top=$(git rev-parse --show-toplevel) || exit 2
+main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+overlay=$top/.agents/runs/$run/$harness
+
+older() {   # true when version $1 is older than $2
+  awk -v a="$1" -v b="$2" 'BEGIN { split(a, x, "."); split(b, y, ".")
+    for (i = 1; i &lt;= 3; i++) { if (x[i] + 0 &lt; y[i] + 0) exit 0; if (x[i] + 0 &gt; y[i] + 0) exit 1 }
+    exit 1 }'
+}
+floor() {
+  command -v "$1" &gt;/dev/null || { echo "launch: $1 is not on PATH" &gt;&amp;2; exit 3; }
+  have=$("$1" --version | grep -Eo '[0-9]+(\.[0-9]+)+' | head -n1)
+  ! older "$have" "$2" || { echo "launch: $1 $have is older than $2" &gt;&amp;2; exit 3; }
+}
+
+codex_home() {
+  base=${COOK_CODEX_BASE:-${CODEX_HOME:-$HOME/.codex}}
+  state=${XDG_STATE_HOME:-$HOME/.local/state}/cook/codex
+  mkdir -p "$state" "$base/sessions"
+  find "$state" -mindepth 1 -maxdepth 1 -mtime +7 -exec rm -rf {} + 2&gt;/dev/null || true
+  home=$(mktemp -d "$state/$run.XXXXXX")
+  if [ -e "$base/auth.json" ]; then ln -s "$base/auth.json" "$home/auth.json"; fi   <span class="c"># absent with keyring storage</span>
+  ln -s "$base/sessions" "$home/sessions"
+  if [ -f "$base/config.toml" ]; then cp "$base/config.toml" "$home/config.toml"; fi
+  grep -qF "[projects.\"$main\"]" "$home/config.toml" 2&gt;/dev/null ||
+    printf '\n[projects."%s"]\ntrust_level = "trusted"\n' "$main" &gt;&gt;"$home/config.toml"
+  mkdir "$home/rules" &amp;&amp; cp "$overlay/rules/"*.rules "$home/rules/"
+  export COOK_CODEX_BASE="$base" CODEX_HOME="$home"
+}
+
+run_codex() {   # runs Codex, forwards signals to it, removes the home, keeps its exit code
+  if [ -n "$print" ]; then printf '%s\n' codex "$@"; rm -rf "$home"; exit 0; fi
+  exec 3&lt;&amp;0                          <span class="c"># a background job's stdin is /dev/null otherwise</span>
+  codex "$@" &lt;&amp;3 3&lt;&amp;- &amp;
+  pid=$!
+  trap 'kill -TERM "$pid" 2&gt;/dev/null' TERM INT HUP   <span class="c"># a background job ignores INT</span>
+  status=0
+  while :; do
+    if wait "$pid"; then status=0; break; else status=$?; fi
+    kill -0 "$pid" 2&gt;/dev/null || break   <span class="c"># a trapped signal interrupted wait: keep waiting</span>
+  done
+  rm -rf "$home"
+  exit "$status"
+}
+
+go() { if [ -n "$print" ]; then printf '%s\n' "$@"; exit 0; fi; exec "$@"; }
+
+case "$run:$harness" in
+  attended:claude|attended:codex)
+    go "$harness" "$@" ;;
+  worker:claude)
+    floor claude 2.1.302
+    go claude --permission-mode dontAsk \
+      --settings "$overlay/settings.json" "$@" ;;
+  worker:codex)
+    floor codex 0.171.0
+    codex_home
+    run_codex --dangerously-bypass-hook-trust \
+      -c approval_policy=never -c sandbox_mode=danger-full-access "$@" ;;
+  *:claude|*:codex)
+    echo "launch: no run named $run in .agents/permission/policy.yaml" &gt;&amp;2; exit 2 ;;
+  *) usage ;;
+esac</pre></div>
+</div></section>
+
+<section class="band" id="example"><div class="wrap">
+  <h2>Worked example: a base that sets no containment, and a contained worker</h2>
+  <div class="file"><header>.agents/permission/policy.yaml <span>source</span></header>
+<pre>version: 3
+base: attended
+
+sets:
+  build:       [[./gradlew], [mise, run, [check, test, lint]]]
+  git-read:    [[git, [status, diff, log, show, fetch]]]
+  git-write:   [[git, [add, commit, switch, branch]]]
+  git-publish: [[git, push]]
+  git-rewrite: [[git, [rebase, reset]], {claude: "Bash(git push * --force*)"}]
+  github:      [[gh], {claude: "mcp__github__*"}]
+  packages:    [[npm, install]]
+
+runs:
+  attended:                <span class="c"># no choices: each person's settings decide</span>
+    allow: [build, git-read, git-write, github]
+    deny:  [git-rewrite]
+    <span class="c"># git-publish, packages: unlisted, so each person's mode decides</span>
+
+  worker:
+    approvals: none
+    contain: external
+    allow: [build, git-read, git-write, git-publish, packages]
+    deny:  [git-rewrite]
+    <span class="c"># github is not listed: denied in this run</span></pre></div>
+  <div class="pair" style="margin-top:18px">
+    <div class="file"><header>.agents/adapters/claude/settings.json <span>base</span></header>
+<pre>{
+  "permissions": {
+    "allow": [
+      "Bash(./gradlew *)", "Bash(mise run check *)", "Bash(mise run test *)",
+      "Bash(mise run lint *)",
+      "Bash(git status *)", "Bash(git diff *)", "Bash(git log *)",
+      "Bash(git show *)", "Bash(git fetch *)",
+      "Bash(git add *)", "Bash(git commit *)", "Bash(git switch *)", "Bash(git branch *)",
+      "Bash(gh *)", "mcp__github__*"
+    ],
+    "deny": ["Bash(git rebase *)", "Bash(git reset *)", "Bash(git push * --force*)"],
+    "disableBypassPermissionsMode": "disable"   <span class="c">// team-owned, written by the team</span>
+  },
+  "hooks": { "SessionStart": ["…unchanged…"] }
+}
+<span class="c">// no sandbox, no disableAutoMode: each person decides</span></pre></div>
+    <div class="file"><header>.agents/runs/worker/claude/settings.json <span>overlay</span></header>
+<pre>{
+  "permissions": {
+    "allow": ["Bash(git push *)", "Bash(npm install *)"],
+    "deny":  ["Bash(gh *)", "mcp__github__*"]
+  },
+  "sandbox": { "enabled": false }
+}
+<span class="c">// git-publish and packages: unlisted in the base, so the
+// worker may allow them. github: allowed in the base,
+// unlisted here, so denied.</span></pre></div>
+    <div class="file"><header>.agents/adapters/codex/config.toml <span>base</span></header>
+<pre><span class="c"># Cook writes no key here for this policy:
+# the base run sets no approvals, contain or network.
+# Team-owned keys stay as written:</span>
+[features]
+hooks = true
+
+[shell_environment_policy.set]
+MISE_CACHE_DIR = "/tmp/example-mise-cache"</pre></div>
+    <div class="file"><header>.agents/adapters/codex/rules/cook.rules <span>base</span></header>
+<pre><span class="c"># io.github.lmarqs.cookbook:agents#connect</span>
+prefix_rule(pattern = ["./gradlew"], decision = "allow")
+prefix_rule(pattern = ["mise", "run", ["check", "test", "lint"]], decision = "allow")
+prefix_rule(pattern = ["git", ["status", "diff", "log", "show", "fetch"]], decision = "allow")
+prefix_rule(pattern = ["git", ["add", "commit", "switch", "branch"]], decision = "allow")
+prefix_rule(pattern = ["gh"], decision = "allow")
+prefix_rule(pattern = ["git", ["rebase", "reset"]], decision = "forbidden")
+<span class="c"># Not enforced by Codex: mcp__github__* (github, allow)
+# Not enforced by Codex: Bash(git push * --force*) (git-rewrite, deny)</span></pre></div>
+    <div class="file"><header>.agents/runs/worker/codex/rules/run.rules <span>overlay</span></header>
+<pre><span class="c"># io.github.lmarqs.cookbook:agents#connect, run worker</span>
+prefix_rule(pattern = ["git", "push"], decision = "allow")
+prefix_rule(pattern = ["npm", "install"], decision = "allow")
+prefix_rule(pattern = ["gh"], decision = "forbidden")
+<span class="c"># Not enforced by Codex: mcp__github__* (github, unlisted)</span></pre></div>
+    <div class="file"><header>Cook's summary <span>printed</span></header>
+<pre>runs.attended (base): approvals, contain left to each person;
+  2 sets left to each person's mode: git-publish, packages
+  Codex does not enforce 2 Claude rules: mcp__github__*, Bash(git push * --force*)
+runs.worker: Codex does not enforce 1 Claude rule: mcp__github__*
+  (Codex limits MCP tools with mcp_servers.&lt;id&gt;.disabled_tools)</pre></div>
+  </div>
+  <p class="meta">Without <code>base</code>, the shared files would carry no permission keys and no <code>cook.rules</code>. The worker's overlay would hold all of its own decisions, with no closed-world denies, since nothing loads beneath it.</p>
+</div></section>
+
+<section class="band" id="people"><div class="wrap">
+  <h2>Personal settings: the README shows where each person sets what the policy leaves out</h2>
+  <p>The README template shows where each setting lives and recommends none: choosing them is each person's call. Both examples are valid (tested).</p>
+  <div class="pair">
+    <div class="file"><header>~/.claude/settings.json <span>a person who wants auto mode</span></header>
+<pre>{
+  "permissions": { "defaultMode": "auto" }
+}
+<span class="c">// auto and bypassPermissions take effect only from
+// user or managed settings, never from a project's</span></pre></div>
+    <div class="file"><header>~/.codex/config.toml <span>a person who wants the reviewer and network</span></header>
+<pre>approvals_reviewer = "auto_review"
+
+[sandbox_workspace_write]
+network_access = true
+<span class="c"># Codex's sandbox with network on reaches a local
+# Docker socket (tested): set this only where none is
+# reachable</span></pre></div>
+  </div>
+  <p style="margin-top:14px">An organisation that must fix containment for everyone uses the harnesses' managed settings, which outrank every file a repository holds. Cook does not stand in for that layer.</p>
+</div></section>
+
+<section class="band" id="ralph"><div class="wrap">
+  <h2>ralph-tui calls the launcher and carries only model and effort</h2>
+  <p>The worker check wrapper stays unchanged: it runs whatever command its first argument names, and that becomes the launcher. <code>--worker-role</code> and <code>--worker-settings</code> are removed, and ralph's README traps about Codex network and <code>MISE_CACHE_DIR</code> go away with them.</p>
+  <div class="pair">
+    <div class="file"><header>.ralph-tui/config.toml <span>version 3</span></header>
+<pre>[[agents]]
+name = "codex"
+plugin = "codex"
+command = ".ralph-tui/bin/worker"
+defaultFlags = [".agents/bin/launch", "worker", "codex",
+  "-c", "model_reasoning_effort=\"medium\""]
+
+[[agents]]
+name = "claude"
+plugin = "claude"
+command = ".ralph-tui/bin/worker"
+defaultFlags = [".agents/bin/launch", "worker", "claude",
+  "--effort", "medium"]</pre></div>
+    <div class="file"><header>.ralph-tui/config.toml <span>Repository A today</span></header>
+<pre>[[agents]]
+name = "codex"
+command = ".ralph-tui/bin/worker"
+defaultFlags = ["codex", "-c", "approval_policy=never",
+  "-c", "sandbox_workspace_write.network_access=false",
+  "-c", "sandbox_workspace_write.network_access=true",
+  "-c", "shell_environment_policy.set.MISE_CACHE_DIR=\"/tmp/example-mise-cache\"",
+  "--config", "model_reasoning_effort=\"high\""]
+
+[[agents]]
+name = "claude"
+command = ".ralph-tui/bin/worker"
+defaultFlags = ["claude", "--permission-prompts", "none",
+  "--permission-mode", "acceptEdits",
+  "--settings", ".agents/adapters/claude/roles/worker.json",
+  "--effort", "medium"]</pre></div>
+  </div>
+</div></section>
+
+<section class="band" id="security"><div class="wrap">
+  <h2>Security model: what holds, and what each person or kitchen must supply</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Guarantee</th><th>Holds when</th><th>Does not hold when</th></tr></thead>
+    <tbody>
+      <tr><td>A denied set never runs</td><td>A run started by plain <code>claude</code>/<code>codex</code> (with a base) or by the launcher, in a trusted checkout</td><td>No base and a plain session; <code>codex --ignore-rules</code>; an untrusted Codex project; <code>claude --setting-sources user</code>; a Claude rule under Codex</td></tr>
+      <tr><td>No run starts in Claude's bypass mode</td><td>The team writes <code>permissions.disableBypassPermissionsMode: "disable"</code> into the base: no flag or <code>--settings</code> file can lift it (tested). The launcher never uses bypass mode</td><td>Without that key; denies still hold in bypass mode (tested)</td></tr>
+      <tr><td>A launched run cannot do more than the base allows</td><td>With a base, for every set: an overlay only adds, and Cook refuses a looser run</td><td>Commands no set names: the harness's mode and sandbox decide</td></tr>
+      <tr><td>Claude applies the project's allow rules</td><td>The workspace is trusted</td><td>A fresh container: Claude ignores the project's allow entries until the workspace is trusted (tested). Accepting trust is the transport's job</td></tr>
+      <tr><td>A Codex run on its own sandbox cannot reach the Docker socket</td><td>Network off (tested)</td><td><code>network: on</code>, or the person's own network setting when the run leaves it out</td></tr>
+      <tr><td>Codex rules stop shell commands</td><td>Shell commands only (tested)</td><td>MCP calls and <code>apply_patch</code>: rules do not reach them (tested)</td></tr>
+      <tr><td>A contained run cannot reach the host</td><td>The kitchen's container or jail is sound</td><td>Outside Cook's scope</td></tr>
+    </tbody>
+  </table></div>
+  <p>Auto mode is permissive. In the test, <code>git reset --hard</code>, <code>git commit</code> and <code>npm install</code> all ran unattended when the prompt asked for them. A run with <code>approvals: auto</code> is protected by its denies plus its container, never the classifier; a run with <code>approvals: none</code> runs only what it allows under Claude, and anything its sandbox permits under Codex.</p>
+</div></section>
+
+<section class="band" id="why"><div class="wrap">
+  <h2>Rationale</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Choice</th><th>Alternative</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Every containment choice is optional; absent writes nothing</td><td>Required fields; team-wide defaults</td><td>Cook renders choices; ADR 0028 keeps it from making them. #140's first fault was exactly a per-machine value committed for everyone.</td></tr>
+      <tr><td>Consistency checks stay</td><td>Render whatever is written</td><td>A rule a harness silently ignores would make the policy say one thing and the run do another.</td></tr>
+      <tr><td><code>base</code> is an optional top-level key</td><td>A reserved run name, required</td><td>The one structural fact gets its own key; a team may also want no shared permissions at all.</td></tr>
+      <tr><td>No field for Claude's bypass lock</td><td><code>bypass</code> (version 2), always written (revision 6), <code>refuse-bypass</code> (revision 7)</td><td>A field belongs in the policy only when Cook translates it, computes from it, or applies it per run. The lock is one Claude key with no Codex form, derives nothing, and cannot be per run; the launcher never uses bypass. Teams write it as a team-owned key; <code>claude.md</code> explains it.</td></tr>
+      <tr><td><code>approvals: human | auto | none</code></td><td><code>ask</code>, <code>person</code>, <code>reviewer</code>, <code>explicit</code>, <code>terminal</code></td><td><code>ask</code> is a decision keyword; <code>person</code> is the layout's name for personal settings; <code>auto</code> is both harnesses' own term; <code>explicit</code> reads like <code>dontAsk</code>; <code>terminal</code> names a channel, not who answers.</td></tr>
+      <tr><td><code>contain: harness | external</code></td><td><code>container</code></td><td>ai-jail and VMs are not containers.</td></tr>
+      <tr><td>A base, plus overlays by run</td><td>Attended as a peer folder; overlays by harness</td><td>Every run loads the project's files; a change to one run touches one folder.</td></tr>
+      <tr><td>Sets carry no decision; runs decide per set; closed world with a base</td><td>Sets with decisions</td><td>Each fact has one place, and leaving a set out of a run cannot silently keep the base's grant.</td></tr>
+      <tr><td>Claude workers in auto mode, never bypass via the launcher</td><td>Per-run bypass</td><td>Only <code>--setting-sources user</code> lifts the lock, and it drops CLAUDE.md, skills and hooks (tested).</td></tr>
+      <tr><td>A Codex home per launch, removed on exit</td><td>One home per run, rebuilt in place</td><td>Parallel ralph workers would race on one home; an age-based sweep alone deletes a long run's home mid-run.</td></tr>
+      <tr><td>Trust the main checkout only</td><td>Main checkout and worktree</td><td>The main checkout's entry covers every worktree (tested).</td></tr>
+      <tr><td>Codex tool keys stay team-owned</td><td>Render <code>disabled_tools</code> from Claude rules</td><td>Codex's keys work per project and per run (tested), but mapping needs matching server ids. Cook names the key in its summary.</td></tr>
+      <tr><td>Only version 3</td><td>Read version 2 too</td><td>The rewrite is when each team reviews its permission approach; a conversion would carry version 2's choices over unexamined.</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section class="band" id="facts"><div class="wrap">
+  <h2>Tested facts the design rests on</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Fact</th><th>Consequence</th><th>Evidence</th></tr></thead>
+    <tbody>
+      <tr><td><code>disableBypassPermissionsMode</code> accepts only <code>"disable"</code>; another value makes a <code>--settings</code> file fail to load whole</td><td>The lock cannot be lifted per run</td><td>Tested; settings reference</td></tr>
+      <tr><td><code>--setting-sources user</code> drops CLAUDE.md, AGENTS.md, skills, subagents and project hooks</td><td>Every run loads the project's files</td><td>Tested</td></tr>
+      <tr><td><code>claude -p --permission-mode auto --permission-prompts none</code> runs with the lock on, loads CLAUDE.md, holds denies, runs unlisted commands; needs 2.1.302+</td><td><code>approvals: auto</code> for an unattended Claude run</td><td>Tested; CLI reference</td></tr>
+      <tr><td><code>permissions.defaultMode</code> accepts <code>default</code>, <code>acceptEdits</code>, <code>plan</code>, <code>auto</code>, <code>dontAsk</code>, <code>bypassPermissions</code>; <code>auto</code> and <code>bypassPermissions</code> only from user or managed settings. <code>dontAsk</code> refuses unlisted commands and keeps CLAUDE.md</td><td>Personal settings example; <code>dontAsk</code> as a launcher argument</td><td>Tested, 2.1.341; docs</td></tr>
+      <tr><td>Claude ignores a project's <code>permissions.allow</code> entries in an untrusted workspace</td><td>Transport must accept trust in fresh containers</td><td>Tested, 2.1.341</td></tr>
+      <tr><td>A <code>--settings</code> file can turn on Claude's sandbox; the sandbox blocked the Docker socket</td><td><code>contain: harness</code> for Claude</td><td>Tested enabling only</td></tr>
+      <tr><td>Codex in a trusted project with no keys: <code>workspace-write</code>, network off, reviewer <code>user</code>; <code>on-request</code> interactively, <code>never</code> under <code>exec</code>. Untrusted: read-only</td><td>Removing Cook's Codex keys changes no session</td><td>Tested, 0.171.0; docs</td></tr>
+      <tr><td>Codex config order: <code>-c</code> &gt; trusted project &gt; <code>~/.codex</code>. The person's <code>network_access = true</code> applies when the project is silent</td><td>Absent means the person decides</td><td>Tested</td></tr>
+      <tr><td>Codex <code>workspace-write</code> with network on reaches <code>/var/run/docker.sock</code> (HTTP 200)</td><td>Cook warns on <code>network: on</code>; the README warns people</td><td>Tested</td></tr>
+      <tr><td><code>$CODEX_HOME/rules/</code> adds to the project's rules; <code>-c</code> and <code>--profile</code> cannot add rules; a composed home authenticates and applies both rule sets</td><td>The launcher builds a home per launch</td><td>Tested</td></tr>
+      <tr><td>Codex trusts a worktree when either its own path or the main checkout's path is trusted</td><td>The launcher trusts the main checkout</td><td>Tested</td></tr>
+      <tr><td>Two Codex homes sharing a <code>sessions/</code> directory write cleanly; a dangling <code>sessions</code> link loses every rollout silently; <code>exec</code> writes no <code>history.jsonl</code></td><td>The launcher creates <code>sessions/</code> first and does not link history</td><td>Tested</td></tr>
+      <tr><td>Codex applies <code>forbidden</code> &gt; <code>prompt</code> &gt; <code>allow</code> across layers and within one</td><td>The layering rules hold for Codex</td><td>Tested; rules docs (experimental)</td></tr>
+      <tr><td>Codex rules match shell commands only; MCP tools, web search and image tools have config keys that work in a project and through <code>-c</code>; <code>apply_patch</code> has no switch</td><td>Claude MCP rules have no Codex rule form</td><td>Tested</td></tr>
+      <tr><td>Cook withdraws keys it owned and no longer declares</td><td>The first version 3 cook removes version 2's Codex keys</td><td><code>core/README.md:32,58</code></td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section class="band" id="tests"><div class="wrap">
+  <h2>Release tests: eight behaviours to confirm before tagging</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Test</th><th>Passes when</th><th>If it fails</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Overlay turns Claude's sandbox off</td><td><code>sandbox.enabled: false</code> in <code>--settings</code> overrides <code>true</code> in the base</td><td>Cook refuses <code>contain: external</code> in a run when the base run sets <code>contain: harness</code></td></tr>
+      <tr><td class="k"><code>dontAsk</code> from project settings</td><td><code>permissions.defaultMode: "dontAsk"</code> in the base starts plain sessions in <code>dontAsk</code></td><td><code>approvals: none</code> on the base run renders nothing for Claude, with a note</td></tr>
+      <tr><td class="k">Denies in an untrusted Claude workspace</td><td>Project deny entries still apply before trust is accepted</td><td>The README requires transport to accept trust before any launch</td></tr>
+      <tr><td class="k">Codex auto reviewer, interactive</td><td>A reviewer answers in an interactive session</td><td><code>approvals: auto</code> renders only <code>on-request</code> for Codex, with a note</td></tr>
+      <tr><td class="k">Claude without auto mode</td><td>A run with <code>approvals: auto</code>, where the base run sets <code>approvals: human</code>, starts in default mode and refuses what would prompt under <code>-p</code></td><td>Cook refuses that combination</td></tr>
+      <tr><td class="k">Cancelling a Codex run</td><td>TERM to the launcher stops Codex at once, removes the home and exits 143; stdin still reaches Codex (shape tested with <code>sh</code> and a stand-in child, not with Codex)</td><td>Fix before release; no fallback</td></tr>
+      <tr><td class="k">Codex login in the OS keyring</td><td>A launched run whose person stores credentials in the keyring starts logged in</td><td>The README tells such a person to use file storage for launched runs</td></tr>
+      <tr><td class="k">Nested launch from a worktree</td><td>A Codex run launched inside another, in a linked worktree, is logged in as the person and applies project and run rules</td><td>Copy <code>auth.json</code> instead of linking it</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section class="band" id="delivery"><div class="wrap">
+  <h2>Delivery: four child issues, one release</h2>
+  <ol>
+    <li><strong>Policy version 3</strong> (<code>agents</code>): parse, validate, compute overlays and render the base and overlays; the summary output. Remove <code>roles</code>, <code>bypass</code>, <code>auto</code> and the version 2 reader. Unit tests in <code>cookbook/test/agents/</code> cover every validation message, every row of the layering table, a policy with and without a base, every choice absent and present, ownership records in <code>cook.lock</code>, and the worked example rendered byte for byte.</li>
+    <li><strong>The launcher</strong> (<code>agents</code>): render <code>.agents/bin/launch</code>. Tests run it with <code>--print</code> for every run and harness, check exit codes, the Codex home it builds and removes, and the version floor, with stub <code>claude</code> and <code>codex</code> on <code>PATH</code>.</li>
+    <li><strong>ralph#ralph-tui</strong> (<code>ralph</code>): agent entries call the launcher; remove <code>--worker-role</code>, <code>--worker-settings</code> and their traps.</li>
+    <li><strong>Documentation</strong> (<code>docs</code>, <code>agents</code>):
+      <ul>
+        <li>a new ADR, "Runs and sets in the agents policy", that records the principle (choices optional, consistency enforced) and cites ADR 0009 point 4 and ADR 0028</li>
+        <li>rewrites of <code>policy.md</code> and <code>design.md</code>, and of the parts of <code>claude.md</code> and <code>codex.md</code> that cover runs, each fact with its tested version</li>
+        <li>the README template: plain sessions and personal settings, one contained worker, transport's duties (trust, egress)</li>
+        <li><code>investigate.md</code> rows for untrusted workspaces, missing <code>approvals</code> on a launched run, and the fallbacks</li>
+        <li>a <code>.agents/skills</code> procedure that re-runs the harness probes</li>
+      </ul>
+    </li>
+  </ol>
+  <p>The release carries <code>feat(agents)!</code> and <code>feat(ralph)!</code>.</p>
+  <h3>Rewriting a version 2 policy by hand</h3>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Version 2</th><th>Version 3</th></tr></thead>
+    <tbody>
+      <tr><td><code>commands.allow</code> / <code>ask</code> / <code>deny</code></td><td>Entries grouped into <code>sets</code>; a run's <code>allow</code> / <code>ask</code> / <code>deny</code> name them; <code>base</code> points at that run</td></tr>
+      <tr><td>A harness entry under <code>commands</code>, <code>{claude: "git push * --force*"}</code></td><td>The whole rule: <code>{claude: "Bash(git push * --force*)"}</code></td></tr>
+      <tr><td><code>tools.*</code></td><td>Entries in a set, unchanged</td></tr>
+      <tr><td><code>roles.&lt;name&gt;.deny</code></td><td><code>runs.&lt;name&gt;</code>, with whichever choices the team wants to set</td></tr>
+      <tr><td><code>auto: refuse</code></td><td>The base run's <code>approvals: human</code></td></tr>
+      <tr><td><code>bypass: refuse</code> (the default)</td><td><code>"disableBypassPermissionsMode": "disable"</code> written by the team into <code>.agents/adapters/claude/settings.json</code>; Cook leaves it there</td></tr>
+      <tr><td>Codex <code>network_access = false</code>, <code>workspace-write</code>, <code>on-request</code> written by Cook</td><td>Nothing, unless the base run sets <code>contain: harness</code>, <code>network: off</code>, <code>approvals: human</code></td></tr>
+      <tr><td>ralph's <code>--worker-role</code>, <code>--worker-settings</code></td><td>Removed; ralph calls <code>.agents/bin/launch</code></td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section class="band" id="decisions"><div class="wrap">
+  <h2>Decision log</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>#</th><th>Decision</th><th>Status</th></tr></thead>
+    <tbody id="dec"></tbody>
+  </table></div>
+</div></section>
+
+<script>
+{
+  const D=[
+    ['Principle','Choices are optional and absent writes nothing; consistency checks are enforced; Cook prints what each run leaves to the machine','ok'],
+    ['Q40','base: <run> is an optional top-level key; without it, no permission keys in the shared files','ok'],
+    ['Q42','No policy field for Claude’s bypass lock: disableBypassPermissionsMode is a team-owned key in the base settings','ok'],
+    ['Q41′','approvals: human | auto | none','ok'],
+    ['Counter','contain: harness | external (key renamed from sandbox); network: on | off only with contain: harness','ok'],
+    ['Counter','Claude’s sandbox: written only where a run sets contain','ok'],
+    ['Counter','Codex home per launch under XDG state, removed on exit, sessions/ created first, person’s config copied, main checkout trusted, COOK_CODEX_BASE for nesting','ok'],
+    ['Counter','Version floor compared with awk; looser-run error carries the fix','ok'],
+    ['Q1, Q37','#140 is the umbrella over four child issues, shipped in one release','ok'],
+    ['Q6','Transport stays in the kitchen, including accepting workspace trust','ok'],
+    ['Q11, Q17','.agents/bin/launch starts every non-base run; ralph calls it','ok'],
+    ['Q13′','Base in .agents/adapters/<harness>/; overlays in .agents/runs/<run>/<harness>/','ok'],
+    ['Q19','Only version 3; feat(agents)! and feat(ralph)!','ok'],
+    ['Q24–Q29','Sets are plain entry lists; runs decide per set; closed world and looser-run refusal with a base; deny; prefixes or whole Claude rules','ok'],
+    ['Q30, Q31','Codex tool keys stay team-owned; Cook lists unenforced Claude rules and names the key','ok'],
+    ['Q32, Q33','Sets stay local; validation covers consistency only','ok'],
+    ['Q36, Q38','One new ADR, rewritten references, README template; facts recorded with versions and re-run by a probe skill','ok'],
+    ['Q2, Q12, Q15, Q16, Q18, Q20','Revision 6 choices made by Cook for every run; replaced by optional choices','gone'],
+    ['Q39','refuse-bypass as an opt-in field; dropped by Q42','gone'],
+    ['Q3–Q5, Q7–Q10, Q13, Q14, Q21–Q23, Q34, Q35','Absorbed or superseded','gone']
+  ];
+  const L={ok:'decided',open:'open',gone:'superseded'};
+  const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  document.getElementById('dec').innerHTML=D.map(([q,t,s])=>`<tr><td class="k">${esc(q)}</td><td>${esc(t)}</td><td class="st ${s}">${L[s]}</td></tr>`).join('');
+  for(const b of document.querySelectorAll('button.copy')){
+    b.addEventListener('click',async()=>{
+      const el=document.getElementById(b.dataset.copy);
+      try{await navigator.clipboard.writeText(el.textContent);b.textContent='Copied'}catch(e){b.textContent='Copy failed'}
+      setTimeout(()=>{b.textContent='Copy'},1600);
+    });
+  }
+}
+</script>
+</body>
+</html>
