@@ -7,14 +7,13 @@ package io.github.lmarqs.cookbook.agents
  *
  * The Claude Code settings schema in `.agents/adapters/claude/settings.json`, which `.claude/settings.json` links to:
  * top-level JSON keys, including hooks and `permissions` with `allow`, `ask` and `deny` lists of `Bash(<prefix> *)`
- * rules and tool patterns, `disableBypassPermissionsMode` and `disableAutoMode`; `hooks.SessionStart` alone, a
- * command hook whose printed `hookSpecificOutput.additionalContext` Claude Code adds to the session; and
- * `hooks.WorktreeCreate` and `hooks.WorktreeRemove` alone, command hooks that replace how Claude Code 2.1.308 makes
- * and removes its worktrees: the first prints the worktree's path as its last line, and the second removes it. One
- * file per policy role under `.agents/adapters/claude/roles/`, holding only that role's `permissions.deny`, which a run
- * adds with `claude --settings <file>`. A symbolic link from `.claude/skills` to the shared skills completes the
- * project setup: Claude Code finds skills only there. Hooks and memory are reached by their paths from the repository
- * root, so they need no link, and Claude Code reads `AGENTS.md` natively.
+ * rules and whole Claude rules; `hooks.SessionStart` alone, a command hook whose printed
+ * `hookSpecificOutput.additionalContext` Claude Code adds to the session; and `hooks.WorktreeCreate` and
+ * `hooks.WorktreeRemove` alone, command hooks that replace how Claude Code 2.1.308 makes and removes its worktrees:
+ * the first prints the worktree's path as its last line, and the second removes it. A symbolic link from
+ * `.claude/skills` to the shared skills completes the project setup: Claude Code finds skills only there. Hooks and
+ * memory are reached by their paths from the repository root, so they need no link, and Claude Code reads `AGENTS.md`
+ * natively.
  * `.claude/` holds only links and Claude's local files, so it can be deleted and cooked again.
  *
  * ## Instances
@@ -49,7 +48,6 @@ class Claude implements Harness {
   /** `.claude`, which holds only links Cook makes and files Claude Code writes locally. */
   final String localDirectory = '.claude'
   private Map settings = [:]
-  private Map<String, List<String>> roleDenies = [:]
   private Map<String, String> directoryLinks = [:]
   private Map<String, String> agentFiles = [:]
   private List sessionStart = []
@@ -70,29 +68,22 @@ class Claude implements Harness {
   ]
 
   /**
-   * Sets `permissions` from the shared policy: under `allow`, `ask` and `deny`, one `Bash(<words> *)` rule per
-   * combination of a command entry's alternatives, `Bash(<pattern>)` for a Claude-only command entry, and each tool
-   * pattern as it is, then `disableBypassPermissionsMode: "disable"` while the policy's `bypass` is `refuse`, so no
-   * launch flag starts a run in bypass mode, and `disableAutoMode: "disable"` while its `auto` is `refuse`, so no
-   * session hands unlisted commands to Claude's classifier. Writes one deny file per role. Sets no `defaultMode`:
-   * how a session asks is each person's choice. Replaces any permissions supplied by an earlier `settings` call.
-   * `cookedWith` is unused: Claude's settings are JSON keys, which have no comment syntax.
+   * Sets `permissions` from the base run's own decisions: under `allow`, `ask` and `deny`, one `Bash(<words> *)` rule
+   * per combination of a prefix entry's alternatives, and each Claude rule as written. Sets nothing without a base.
+   * Replaces any permissions supplied by an earlier `settings` call. `cookedWith` is unused: Claude's settings are JSON
+   * keys, which have no comment syntax.
    */
   @Override
   void permit(Policy policy, String cookedWith = null) {
-    settings.permissions = ['allow', 'ask', 'deny'].collectEntries { decision ->
-      [decision, policy.commands[decision].collectMany { rules(it) } + policy.tools[decision]*.claude]
+    def base = policy.baseRun
+
+    if (!base) {
+      return
     }
 
-    if (policy.bypass == 'refuse') {
-      settings.permissions.disableBypassPermissionsMode = 'disable'
+    settings.permissions = base.decisions.collectEntries { decision, sets ->
+      [decision, policy.entries(sets).collectMany { rules(it) }]
     }
-
-    if (policy.auto == 'refuse') {
-      settings.permissions.disableAutoMode = 'disable'
-    }
-
-    roleDenies = policy.roles.collectEntries { name, denies -> [name, denies.collectMany { rules(it) }] }
   }
 
   /** Adds top-level settings keys, hooks included; a supplied key replaces its earlier value whole. */
@@ -171,15 +162,6 @@ class Claude implements Harness {
     written() ? ['settings.json': '../.agents/adapters/claude/settings.json'] : null
   }
 
-  /**
-   * `.agents/adapters/claude/roles/<role>.json` per policy role, holding the role's `permissions.deny`; Claude merges
-   * it over the project settings when a run passes it with `--settings`.
-   */
-  @Files(path = '.agents/adapters/claude/roles')
-  Map<String, String> roleFiles() {
-    roleDenies.collectEntries { name, denies -> ["${name}.json".toString(), denyFile(denies)] } ?: null
-  }
-
   /** One relative link in `.claude/` per shared directory, such as `skills`, when the directories are connected. */
   @Links(path = '.claude')
   Map<String, String> links() {
@@ -192,7 +174,7 @@ class Claude implements Harness {
 
   private static List<String> rules(Command command) {
     if (command.claude) {
-      return ["Bash(${command.claude})".toString()]
+      return [command.claude]
     }
 
     combinations(command.prefix).collect { "Bash(${it.join(' ')} *)".toString() }
@@ -206,11 +188,5 @@ class Claude implements Harness {
         }
       }
     }
-  }
-
-  private static String denyFile(List<String> denies) {
-    def items = denies.collect { "      ${groovy.json.JsonOutput.toJson(it)}" }.join(',\n')
-    def list = denies ? '[\n' + items + '\n    ]' : '[]'
-    "{\n  \"permissions\": {\n    \"deny\": ${list}\n  }\n}\n"
   }
 }

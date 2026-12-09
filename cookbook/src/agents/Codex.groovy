@@ -61,34 +61,30 @@ class Codex implements Harness {
   /** The key path permissions own in `config.toml`. */
   private static final List<String> NETWORK_ACCESS = ['sandbox_workspace_write', 'network_access']
 
-  /** The runs that skip or approve these rules under Codex 0.160.1, which has no setting that refuses them. */
-  private static final String UNREFUSED_RUNS = '# bypass: refuse reaches Claude only: --ignore-rules or an untrusted ' +
-  'project skips these rules, --approve-for-me approves prompts'
-
   /** None: Codex reads no instruction file in place of `AGENTS.md`. */
   final List<String> ignoredFiles = []
 
   /**
-   * Sets `sandbox_mode` to `workspace-write`, `approval_policy` to `on-request` and
+   * With a base, sets `sandbox_mode` to `workspace-write`, `approval_policy` to `on-request` and
    * `sandbox_workspace_write.network_access` to false, owning only that key of the `[sandbox_workspace_write]` table,
-   * which Cook adds when absent. Replaces the command rules with one `prefix_rule` per
-   * shared policy command entry, alternatives kept as nested lists: `allow` stays `allow`, `ask` becomes `prompt` and
-   * `deny` becomes `forbidden`. A Claude-only entry becomes a comment naming it, since Codex cannot enforce it, and
-   * tool entries and roles render nothing: tools are named per harness, and a Codex run cannot add a rules file of its
-   * own. While the policy's `bypass` is `refuse`, the rules start with a comment naming the runs that step outside
-   * them, since Codex has no setting that refuses those. These settings keys, and a whole `sandbox_workspace_write`,
-   * replace values supplied by an earlier `config` call. `cookedWith`, when given, opens the rules as a comment naming
-   * the recipe and the arguments that cook them again.
+   * which Cook adds when absent, and replaces the command rules with one `prefix_rule` per entry of the base run's own
+   * decisions, alternatives kept as nested lists: `allow` stays `allow`, `ask` becomes `prompt` and `deny` becomes
+   * `forbidden`. A Claude rule becomes a comment naming it, since Codex cannot enforce it. Sets nothing without a
+   * base. These settings keys, and a whole `sandbox_workspace_write`, replace values supplied by an earlier `config`
+   * call. `cookedWith`, when given, opens the rules as a comment naming the recipe and the arguments that cook them
+   * again.
    */
   void permit(Policy policy, String cookedWith = null) {
+    def base = policy.baseRun
+
+    if (!base) {
+      return
+    }
+
     config = config.findAll { key, value -> key != 'sandbox_workspace_write' } +
     [sandbox_mode: 'workspace-write', approval_policy: 'on-request', (NETWORK_ACCESS): false]
     commands = [allow: 'allow', ask: 'prompt', deny: 'forbidden'].collectMany { decision, codexDecision ->
-      policy.commands[decision].collect { prefixRule(it, codexDecision) }
-    }
-
-    if (commands && policy.bypass == 'refuse') {
-      commands.add(0, UNREFUSED_RUNS)
+      policy.entries(base.decisions[decision]).collect { prefixRule(it, codexDecision) }
     }
 
     if (commands && cookedWith) {

@@ -6,7 +6,7 @@ package io.github.lmarqs.cookbook.agents
  * ## Writes for
  *
  * Markdown instructions in `AGENTS.md`, seeded from a section template that an agent fills in when asked, whose
- * line under each heading says what the section holds; version 2 of the YAML policy at
+ * line under each heading says what the section holds; version 3 of the YAML policy at
  * `.agents/permission/policy.yaml`; skill file trees under `.agents/skills/`, each with `SKILL.md` and its supporting
  * resources; the shared directories `.agents/skills/`, `.agents/hooks/`, `.agents/memory/` and `.agents/agents/`,
  * described in `.agents/README.md`; one Markdown file per shared subagent under `.agents/agents/`, front matter with
@@ -492,8 +492,9 @@ class Subagent {
 }
 
 /**
- * Version 2 of the shared policy: command and tool entries with a decision each, and roles that add denies to the
- * command entries for one kind of run.
+ * Version 3 of the shared policy: named sets of entries, named runs that allow, ask or deny sets and make the
+ * approvals, containment and network choices, and an optional base, the run the shared config every session loads is
+ * generated from.
  */
 class Policy {
   /** Where the policy lives, relative to the shared setup's directory. */
@@ -501,28 +502,24 @@ class Policy {
 
   private static final List<String> DECISIONS = ['allow', 'ask', 'deny']
 
-  /** Command entries every session follows, under `allow`, `ask` and `deny`. */
-  Map<String, List<Command>> commands = [allow: [], ask: [], deny: []]
+  private static final List<String> RUN_FIELDS = DECISIONS + ['approvals', 'contain', 'network']
 
-  /** Tool entries, each a harness entry, under `allow`, `ask` and `deny`. */
-  Map<String, List<Command>> tools = [allow: [], ask: [], deny: []]
+  private static final String NAME = 'use lower-case letters, digits and hyphens, starting with a letter'
 
-  /** The command entries each role denies on top of `commands`, by role name. */
-  Map<String, List<Command>> roles = [:]
+  /** The name of the base run, or null without a base. */
+  String base
 
-  /** `refuse`, the default, keeps every run within the policy; `allow` lets a run start in a harness's bypass mode. */
-  String bypass = 'refuse'
+  /** The entries of each set, by set name, in declaration order. */
+  Map<String, List<Command>> sets = [:]
 
-  /**
-   * `allow`, the default, leaves Claude's auto mode available, where a classifier decides each command no entry
-   * lists; `refuse` turns it off, so a person answers for those commands.
-   */
-  String auto = 'allow'
+  /** Each run by name, in declaration order. */
+  Map<String, Run> runs = [:]
 
   /**
-   * Parses YAML policy text; rejects a version other than 2, unknown fields, decisions other than `allow`, `ask` and
-   * `deny`, invalid entries, tool entries that are not harness entries, roles that do more than deny, and a `bypass`
-   * or an `auto` other than `refuse` or `allow`.
+   * Parses YAML policy text; rejects a version other than 3, unknown fields, invalid set and run names, invalid
+   * entries, a run naming an unknown set or one set under two decisions, choices outside their values, `network`
+   * without `contain: harness`, a base naming no run, a set no run names, and a run looser than the base: a set it
+   * allows or asks that the base asks or denies, or `approvals: auto` over a base with `approvals: human`.
    */
   static Policy parse(String text) {
     def data = new YamlSlurper().parseText(text)
@@ -531,49 +528,139 @@ class Policy {
       fail('the policy must be a YAML map')
     }
 
-    if (data.version != 2) {
-      fail('version must be 2')
+    if (data.version != 3) {
+      fail("version must be 3; rewrite a version 2 policy as the agents-layout skill's references/policy.md says")
     }
 
-    def unknown = data.keySet() - ['version', 'bypass', 'auto', 'commands', 'tools', 'roles']
+    def unknown = data.keySet() - ['version', 'base', 'sets', 'runs']
 
     if (unknown) {
       fail("unknown field ${unknown}")
     }
 
-    if (!(data.bypass in [null, 'refuse', 'allow'])) {
-      fail('bypass must be refuse or allow')
+    def policy = new Policy(sets: readSets(data.sets))
+    policy.runs = readRuns(data.runs, policy.sets.keySet())
+
+    if (data.base != null && !(data.base in policy.runs.keySet())) {
+      fail("base: no run named ${data.base}")
     }
 
-    if (!(data.auto in [null, 'allow', 'refuse'])) {
-      fail('auto must be allow or refuse')
-    }
-
-    new Policy(commands: decisions(data, 'commands', false), tools: decisions(data, 'tools', true),
-    roles: roles(data.roles), bypass: data.bypass ?: 'refuse', auto: data.auto ?: 'allow')
+    policy.base = data.base
+    check(policy)
+    policy
   }
 
-  private static Map<String, List<Command>> decisions(Map data, String field, boolean toolsOnly) {
-    def value = data[field] ?: [:]
+  /** The base run, or null without a base. */
+  Run getBaseRun() {
+    base ? runs[base] : null
+  }
+
+  /** Whether `run` is the base run. */
+  boolean isBase(Run run) {
+    base != null && run.name == base
+  }
+
+  /**
+   * The set names under `allow`, `ask` and `deny` for `run` once it is layered over the base run, each list in the
+   * order of `sets`. For the base run, or without a base, these are the run's own decisions. Otherwise a set the base
+   * allows or asks and the run does not list is denied, a set the base does not list keeps the run's decision, a set
+   * the run holds stricter than the base gets the run's decision, and any other set gets none.
+   */
+  Map<String, List<String>> overlay(Run run) {
+    Map<String, List<String>> overlay = DECISIONS.collectEntries { [it, []] }
+
+    sets.keySet().each { set ->
+      def own = run.decision(set)
+
+      if (!baseRun || isBase(run)) {
+        if (own) {
+          overlay[own] << set
+        }
+
+        return
+      }
+
+      def shared = baseRun.decision(set)
+
+      if (!own) {
+        if (shared in ['allow', 'ask']) {
+          overlay.deny << set
+        }
+      } else if (!shared || rank(own) > rank(shared)) {
+        overlay[own] << set
+      }
+    }
+
+    overlay
+  }
+
+  /** The entries of the sets named in `setNames`, in the order of `sets`. */
+  List<Command> entries(Collection<String> setNames) {
+    sets.collectMany { name, entries -> name in setNames ? entries : [] }
+  }
+
+  private static void check(Policy policy) {
+    def base = policy.base
+    def sets = policy.sets.keySet()
+
+    sets.each { set ->
+      if (!policy.runs.values().any { it.decision(set) }) {
+        fail("sets.${set}: no run names it; name it in a run or remove it")
+      }
+    }
+
+    def shared = policy.baseRun
+
+    if (!shared) {
+      return
+    }
+
+    policy.runs.values().each { run ->
+      if (policy.isBase(run)) {
+        return
+      }
+
+      sets.each { set ->
+        def own = run.decision(set)
+        def theirs = shared.decision(set)
+
+        if (own && theirs && rank(own) < rank(theirs)) {
+          fail("runs.${run.name}.${own}: ${set} is ${theirs} in runs.${base}, the base, and a run cannot loosen " +
+              "what every session loads. Leave ${set} out of runs.${base}, so each person's mode decides it there, " +
+              "and runs.${run.name} can ${own} it")
+        }
+      }
+
+      if (run.approvals == 'auto' && shared.approvals == 'human') {
+        fail("runs.${run.name}.approvals: auto is off in every session, because runs.${base}, the base, sets " +
+            'approvals: human')
+      }
+    }
+  }
+
+  private static int rank(String decision) {
+    DECISIONS.indexOf(decision)
+  }
+
+  private static Map<String, List<Command>> readSets(Object value) {
+    if (value == null) {
+      return [:]
+    }
 
     if (!(value instanceof Map)) {
-      fail("${field} must map allow, ask and deny to lists of entries")
+      fail('sets must map each set name to its entries')
     }
 
-    def unknown = value.keySet() - DECISIONS
+    value.collectEntries { name, entries ->
+      if (!(name ==~ /[a-z][a-z0-9-]*/)) {
+        fail("sets: ${name} is not a set name; ${NAME}")
+      }
 
-    if (unknown) {
-      fail("${field} has unknown decision ${unknown}; use allow, ask or deny")
+      [name, readEntries(entries, "sets.${name}")]
     }
-
-    DECISIONS.collectEntries { decision -> [decision, entries(value[decision], "${field}.${decision}", toolsOnly)] }
   }
 
-  private static List<Command> entries(Object value, String field, boolean toolsOnly) {
-    if (value == null) {
-      return []
-    }
-
+  private static List<Command> readEntries(Object value, String field) {
     if (!(value instanceof List)) {
       fail("${field} must be a list of entries")
     }
@@ -583,37 +670,99 @@ class Policy {
 
       if (!command) {
         fail("${field}: ${entry} is not an entry; write the literal words a command starts with, a nested list for " +
-            'alternatives of one word, or {claude: "<pattern>"}')
-      }
-
-      if (toolsOnly && !command.claude) {
-        fail("${field}: ${entry} is not a tool entry; write {claude: \"<pattern>\"}")
+            'alternatives of one word, or {claude: "<rule>"}')
       }
 
       command
     }
   }
 
-  private static Map<String, List<Command>> roles(Object value) {
+  private static Map<String, Run> readRuns(Object value, Set<String> setNames) {
     if (value == null) {
       return [:]
     }
 
     if (!(value instanceof Map)) {
-      fail('roles must map each role name to its deny entries')
+      fail('runs must map each run name to its decisions and choices')
     }
 
-    value.collectEntries { name, role ->
+    value.collectEntries { name, body ->
       if (!(name ==~ /[a-z][a-z0-9-]*/)) {
-        fail("roles: ${name} is not a role name; use lower-case letters, digits and hyphens, starting with a letter")
+        fail("runs: ${name} is not a run name; ${NAME}")
       }
 
-      if (!(role instanceof Map) || role.keySet() != ['deny'] as Set) {
-        fail("roles.${name}: a role only adds denies; list them under deny, and keep allow and ask under commands")
-      }
-
-      [name, entries(role.deny, "roles.${name}.deny", false)]
+      [name, readRun(name, body ?: [:], setNames)]
     }
+  }
+
+  private static Run readRun(String name, Object value, Set<String> setNames) {
+    def field = "runs.${name}"
+
+    if (!(value instanceof Map)) {
+      fail("${field} must map allow, ask, deny, approvals, contain and network to their values")
+    }
+
+    def unknown = value.keySet() - RUN_FIELDS
+
+    if (unknown) {
+      fail("${field} has unknown field ${unknown}; use allow, ask, deny, approvals, contain and network")
+    }
+
+    Map<String, List<String>> decisions = DECISIONS.collectEntries { decision ->
+      [decision, readSetNames(value[decision], "${field}.${decision}", setNames)]
+    }
+
+    [['allow', 'ask'], ['allow', 'deny'], ['ask', 'deny']].each { a, b ->
+      def both = decisions[a].find { it in decisions[b] }
+
+      if (both) {
+        fail("${field}: ${both} is under both ${a} and ${b}")
+      }
+    }
+
+    def run = new Run(name: name, decisions: decisions, approvals: value.approvals, contain: value.contain,
+    network: readNetwork(value.network))
+
+    if (!(run.approvals in [null, 'human', 'auto', 'none'])) {
+      fail("${field}.approvals must be human, auto or none")
+    }
+
+    if (!(run.contain in [null, 'harness', 'external'])) {
+      fail("${field}.contain must be harness or external")
+    }
+
+    if (!(run.network in [null, 'on', 'off'])) {
+      fail("${field}.network must be on or off")
+    }
+
+    if (run.network && run.contain != 'harness') {
+      fail("${field}.network: applies only to contain: harness; outside it the container decides")
+    }
+
+    run
+  }
+
+  private static List<String> readSetNames(Object value, String field, Set<String> setNames) {
+    if (value == null) {
+      return []
+    }
+
+    if (!(value instanceof List)) {
+      fail("${field} must be a list of set names")
+    }
+
+    value.each { set ->
+      if (!(set in setNames)) {
+        fail("${field}: no set named ${set}")
+      }
+    }
+
+    value as List<String>
+  }
+
+  // YAML reads an unquoted on or off as a boolean.
+  private static Object readNetwork(Object value) {
+    value instanceof Boolean ? (value ? 'on' : 'off') : value
   }
 
   private static void fail(String message) {
@@ -622,18 +771,44 @@ class Policy {
 }
 
 /**
+ * One run of the policy: the sets it allows, asks and denies, and the approvals, containment and network choices it
+ * makes, each null when the run leaves it to each person.
+ */
+class Run {
+  /** The run's name, its key under `runs`. */
+  String name
+
+  /** The set names under `allow`, `ask` and `deny`, all three always present, as written. */
+  Map<String, List<String>> decisions = [allow: [], ask: [], deny: []]
+
+  /** `human`, `auto` or `none`: who answers what would prompt. */
+  String approvals
+
+  /** `harness` or `external`: what contains the run. */
+  String contain
+
+  /** `on` or `off`: whether the harness's sandbox reaches the network. */
+  String network
+
+  /** The decision this run makes for `set`, or null when it does not list it. */
+  String decision(String set) {
+    decisions.find { decision, names -> set in names }?.key
+  }
+}
+
+/**
  * One policy entry, translated by each harness into its native permission rules: either the literal words a command
- * starts with, where an item that is itself a list holds alternatives for that word, or a pattern only Claude can
- * express.
+ * starts with, where an item that is itself a list holds alternatives for that word, or a whole Claude rule, which only
+ * Claude can express.
  */
 class Command {
   /** The literal words, with a list of alternatives in place of a word; null for a harness entry. */
   List prefix
 
-  /** A Claude permission pattern, where `*` matches anything; null for a prefix. */
+  /** A whole Claude permission rule, such as `Bash(git push * --force*)` or `mcp__github__*`; null for a prefix. */
   String claude
 
-  /** The entry `value` describes, or null when it is neither a prefix of literal words nor `{claude: "<pattern>"}`. */
+  /** The entry `value` describes, or null when it is neither a prefix of literal words nor `{claude: "<rule>"}`. */
   static Command of(Object value) {
     if (value instanceof Map) {
       boolean harness = value.keySet() == ['claude'] as Set && value.claude instanceof String && value.claude
