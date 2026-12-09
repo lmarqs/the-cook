@@ -66,28 +66,29 @@ sets:
   unlisted-deny: [[i]]
   unlisted-unlisted: [[j]]
   deny-deny: [[k]]
+  ask-ask: [[l]]
 runs:
   attended:
     allow: [allow-allow, allow-ask, allow-deny, allow-unlisted]
-    ask: [ask-deny, ask-unlisted]
+    ask: [ask-deny, ask-unlisted, ask-ask]
     deny: [deny-deny]
   worker:
     contain: harness
     network: on
     deny: [unlisted-deny, deny-deny, ask-deny, allow-deny]
-    ask: [unlisted-ask, allow-ask]
+    ask: [unlisted-ask, allow-ask, ask-ask]
     allow: [unlisted-allow, allow-allow]
   other:
     contain: harness
     network: off
     deny: [unlisted-unlisted]
 ''') == '''\
-attended allow=[allow-allow, allow-ask, allow-deny, allow-unlisted] ask=[ask-deny, ask-unlisted] deny=[deny-deny] \
-approvals=null contain=null network=null
+attended allow=[allow-allow, allow-ask, allow-deny, allow-unlisted] ask=[ask-deny, ask-unlisted, ask-ask] \
+deny=[deny-deny] approvals=null contain=null network=null
 worker allow=[unlisted-allow] ask=[allow-ask, unlisted-ask] \
 deny=[allow-deny, ask-deny, allow-unlisted, ask-unlisted, unlisted-deny] approvals=null contain=harness network=on
 other allow=[] ask=[] deny=[allow-allow, allow-ask, allow-deny, ask-deny, allow-unlisted, ask-unlisted, \
-unlisted-unlisted] approvals=null contain=harness network=off
+unlisted-unlisted, ask-ask] approvals=null contain=harness network=off
 base=attended
 '''
   }
@@ -109,6 +110,10 @@ base=attended
       'version: 3\nbase: desk\n': 'base: no run named desk',
       'version: 3\nsets: {Git: [[git]]}\n': "sets: Git is not a set name; ${name}",
       'version: 3\nruns: {Worker: {}}\n': "runs: Worker is not a run name; ${name}",
+      'version: 3\nruns: {worker: []}\n': 'runs.worker must map allow, ask, deny, approvals, contain and network to ' +
+      'their values',
+      'version: 3\nruns: {worker: false}\n': 'runs.worker must map allow, ask, deny, approvals, contain and network ' +
+      'to their values',
       'version: 3\nruns: {worker: {mode: x}}\n':
       'runs.worker has unknown field [mode]; use allow, ask, deny, approvals, contain and network',
       'version: 3\nruns: {worker: {allow: [git-reed]}}\n': 'runs.worker.allow: no set named git-reed',
@@ -124,6 +129,8 @@ base=attended
       loosen('ask', 'allow'),
       'version: 3\nbase: attended\nsets: {g: [[git]]}\nruns: {attended: {deny: [g]}, worker: {ask: [g]}}\n':
       loosen('deny', 'ask'),
+      'version: 3\nbase: attended\nsets: {g: [[git]]}\nruns: {attended: {deny: [g]}, worker: {allow: [g]}}\n':
+      loosen('deny', 'allow'),
       'version: 3\nbase: attended\nruns: {attended: {approvals: human}, worker: {approvals: auto}}\n':
       'runs.worker.approvals: auto is off in every session, because runs.attended, the base, sets approvals: human',
       'version: 3\nsets: {g: [[git, "a b"]]}\nruns: {worker: {allow: [g]}}\n':

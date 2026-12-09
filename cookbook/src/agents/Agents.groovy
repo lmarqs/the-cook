@@ -691,7 +691,7 @@ class Policy {
         fail("runs: ${name} is not a run name; ${NAME}")
       }
 
-      [name, readRun(name, body ?: [:], setNames)]
+      [name, readRun(name, body == null ? [:] : body, setNames)]
     }
   }
 
