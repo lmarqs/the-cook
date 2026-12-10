@@ -18,8 +18,9 @@ An agent has no terminal to answer Cook's prompt, so without `--batch-approve` C
    `<version>`.
 3. **Confirm two decisions with the developer.** Which harnesses the team uses: `#connect` removes what it wrote for
    a harness left out, so each one goes in every connect as `--harness=<name>`; the commands below name Claude and
-   Codex. And `bypass` in the policy: the starter's `refuse` makes Claude refuse its bypass flags, which some loop
-   runners pass by default ([policy.md](policy.md#top-level)).
+   Codex. And Claude's bypass lock: Claude refuses its bypass flags, which some loop runners pass by default, only
+   while the team writes `"disableBypassPermissionsMode": "disable"` under `permissions` in
+   `.agents/adapters/claude/settings.json` ([claude.md](claude.md#bypass-mode)); the policy has no field for it.
 4. **Seed.**
 
    ```sh
@@ -32,8 +33,10 @@ An agent has no terminal to answer Cook's prompt, so without `--batch-approve` C
    [An existing AGENTS.md](#an-existing-agentsmd).
 5. **Fill in `AGENTS.md`** as the note at its top says, or merge the old file as
    [An existing AGENTS.md](#an-existing-agentsmd) says.
-6. **Write the policy**: what agents may run here. The starter grants nothing and ends with a commented example;
-   [policy.md](policy.md) has the schema.
+6. **Write the policy**: the sets of commands agents use here, and the runs that allow, ask about or deny them. The
+   starter's base run grants nothing and leaves every choice to each person, and it ends with a commented example;
+   [policy.md](policy.md) has the schema. Set a run's `approvals`, `contain` or `network` only where the team agrees
+   on it.
 7. **Connect.**
 
    ```sh
@@ -76,15 +79,19 @@ before                     after
                              .agents/README.md
                              .agents/permission/policy.yaml
                              .agents/adapters/claude/settings.json
-                             .agents/adapters/codex/config.toml
+                             .agents/adapters/codex/hooks.json
+                             .agents/bin/launch
+                             .agents/runs/README.md
                              .agents/skills/agents-layout/
                              .agents/hooks/  memory/
                              .claude/settings.json -> ../.agents/adapters/claude/settings.json
                              .claude/skills -> ../.agents/skills
-                             .codex/config.toml -> ../.agents/adapters/codex/config.toml
+                             .codex/hooks.json -> ../.agents/adapters/codex/hooks.json
 ```
 
-`.codex/rules` and `.agents/adapters/codex/rules/cook.rules` appear once the policy has a command entry.
+`.codex/rules` and `.agents/adapters/codex/rules/cook.rules` appear once the base run lists a set;
+`.codex/config.toml` once the base run sets a choice or the team writes a key there; an overlay under `.agents/runs/`
+for each run besides the base.
 
 ### A drift check in CI
 
@@ -237,19 +244,23 @@ This belongs to step 6, and the file has to go before step 7: `#connect` refuses
    | --- | --- |
    | `Bash(git status:*)`, the legacy prefix form | `[git, status]` under the same decision |
    | `Bash(npm run test *)` | `[npm, run, test]` |
-   | `Bash(git push origin main)`, no wildcard | `[git, push, origin, main]`, which also matches later arguments, or `claude: "git push origin main"` to stay exact |
-   | `Bash(git push * --force*)`, a wildcard in the middle | `claude: "git push * --force*"`; Codex does not enforce it |
-   | `WebFetch(domain:docs.gradle.org)`, `mcp__github__get_*` | `claude: "<rule>"` under `tools` |
+   | `Bash(git push origin main)`, no wildcard | `[git, push, origin, main]`, which also matches later arguments, or `claude: "Bash(git push origin main)"` to stay exact |
+   | `Bash(git push * --force*)`, a wildcard in the middle | `claude: "Bash(git push * --force*)"`; Codex does not enforce it |
+   | `WebFetch(domain:docs.gradle.org)`, `mcp__github__get_*` | `claude: "<rule>"`, as written |
+
+   Group the entries into sets, and list each set under the same decision in the base run.
 
 2. Move the file to the adapter, which keeps the keys the team shares, such as `hooks` or `env`; `#connect` makes
-   `.claude/settings.json` a link to it and replaces `permissions` from the policy:
+   `.claude/settings.json` a link to it and writes `permissions.allow`, `ask` and `deny` from the base run:
 
    ```sh
    mkdir -p .agents/adapters/claude
    git mv .claude/settings.json .agents/adapters/claude/settings.json
    ```
 
-3. Delete `model` and `defaultMode` from it: they are each person's choice and leave the repository.
+3. Delete `model` from it, and delete its `permissions.allow`, `ask` and `deny`, which the cook writes again; keep
+   `disableBypassPermissionsMode` if it is there. A `defaultMode` is each person's choice unless the team agrees on
+   it: then it is the base run's `approvals` ([policy.md](policy.md#what-each-field-renders)).
 4. After step 7, compare `.agents/adapters/claude/settings.json` with `git show HEAD:.claude/settings.json`: every
    rule is there, `Bash(<words> *)` in place of `Bash(<words>:*)`.
 
@@ -268,36 +279,36 @@ Before:
 After:
 
 ```yaml
-version: 2
-commands:
-  allow:
-    - [git, status]
-    - [gh, pr, [view, list]]
-  deny:
-    - [git, push, --force]
-tools:
-  allow:
-    - claude: "mcp__github__get_issue"
+version: 3
+base: attended
+sets:
+  read:        [[git, status], [gh, pr, [view, list]], {claude: "mcp__github__get_issue"}]
+  force-push:  [[git, push, --force]]
+runs:
+  attended:
+    allow: [read]
+    deny:  [force-push]
 ```
 
 ### A hand-made policy with its own renderer
 
-Some repositories already keep a policy file and a script that writes both harnesses' settings from it. Version 2
-holds the same ideas, so the move is mechanical. This belongs to step 6.
+Some repositories already keep a policy file and a script that writes both harnesses' settings from it. Version 3
+holds the same ideas, so the move is mostly mechanical. This belongs to step 6.
 
 1. Map the groups:
 
-   | Hand-made | Version 2 |
+   | Hand-made | Version 3 |
    | --- | --- |
-   | A group for every session, such as `shared: {allow, ask, deny}` | `commands: {allow, ask, deny}` |
-   | A group for one kind of run, such as `worker: {deny}` | `roles: {worker: {deny}}` |
-   | A quoted string read as a raw Claude pattern, such as `"mise * ::: *"` | `claude: "mise * ::: *"` |
-   | A list of MCP or other tool patterns appended to Claude's allows | `claude:` entries under `tools.allow` |
-   | Allows for one kind of run only | `commands` for everyone, after the team agrees; a role only denies |
+   | A group for every session, such as `shared: {allow, ask, deny}` | Sets, listed under the same decisions in the base run |
+   | A group for one kind of run, such as `worker: {deny}` | A run, `worker`, listing every set it allows, asks about or denies; with a base, a set it leaves out is denied |
+   | A quoted string read as a raw Claude pattern, such as `"mise * ::: *"` | `claude: "Bash(mise * ::: *)"` |
+   | A list of MCP or other tool patterns appended to Claude's allows | `claude:` entries in a set the run allows |
+   | Allows for one kind of run only | A set that run allows and the base run leaves out |
 
-2. Codex gets no role. A renderer that wrote worker denies into Codex's rules because Codex ran only as a worker now
-   has two choices: add those entries to `commands.deny`, which also binds people at the keyboard, or keep Codex
-   workers on `commands` alone and rely on its sandbox. [codex.md](codex.md#no-roles) explains why.
+2. Each run now reaches both harnesses: Codex gets a run's rules through `.agents/bin/launch <run> codex`, which
+   builds a Codex home for the launch ([codex.md](codex.md#runs-and-the-launchers-codex-home)). A renderer that wrote
+   worker denies into the shared Codex rules because Codex ran only as a worker moves them into the worker's run, and
+   the loop runner starts its workers through the launcher.
 3. Find the code, tests, docs and CI steps that run the renderer or name its outputs:
 
    ```sh
@@ -339,21 +350,24 @@ worker:
 After:
 
 ```yaml
-version: 2
-commands:
-  ask:
-    - claude: "gh pr merge *--admin*"
-  deny:
-    - [git, push, [--force, -f], origin, main]
-    - claude: "git push origin main --force*"
-tools:
-  allow:
-    - claude: "mcp__plugin_datadog_mcp__search_*"
-roles:
+version: 3
+base: attended
+sets:
+  admin-merge:  [{claude: "Bash(gh pr merge *--admin*)"}]
+  force-main:   [[git, push, [--force, -f], origin, main], {claude: "Bash(git push origin main --force*)"}]
+  datadog-read: [{claude: "mcp__plugin_datadog_mcp__search_*"}]
+  git-publish:  [[git, [commit, push, stash]]]
+  github:       [[gh]]
+runs:
+  attended:
+    ask:   [admin-merge]
+    deny:  [force-main]
+    allow: [datadog-read]
+    # git-publish, github: unlisted, so each person's mode decides
   worker:
-    deny:
-      - [git, [commit, push, stash]]
-      - [gh]
+    allow: [datadog-read]
+    deny:  [force-main, git-publish, github]
+    # admin-merge is not listed: denied in this run
 ```
 
 Keep the comments that explain why an entry is there; YAML comments survive the move and every reader needs them.
@@ -361,7 +375,7 @@ Keep the comments that explain why an entry is there; YAML comments survive the 
 ### A version 1 .agents/policy.yaml
 
 An earlier release of the agents artifact used `io.github.lmarqs:agents` coordinates, a version 1 policy at
-`.agents/policy.yaml` and a `CLAUDE.md` adapter. Cook refuses that policy with `version must be 2`. This comes before
+`.agents/policy.yaml` and a `CLAUDE.md` adapter. Cook refuses that policy with `version must be 3`. This comes before
 step 4.
 
 1. Remove what the earlier release wrote. List its recipes, then discard each by the name `cook.lock` records:
@@ -381,8 +395,9 @@ step 4.
    git mv -f .agents/policy.yaml .agents/permission/policy.yaml
    ```
 
-   Change `version: 1` to `version: 2`. Move each line of `instructions` into `AGENTS.md`, then delete the field.
-   `commands` keeps its shape; nested lists can now merge entries that differ in one word.
+   Move each line of `instructions` into `AGENTS.md`, then delete the field. Rewrite `commands` as sets and a base
+   run, as [policy.md](policy.md#rewriting-a-version-2-policy-by-hand) says for `commands`, and set `version: 3`;
+   nested lists can now merge entries that differ in one word.
 3. If a `CLAUDE.md` or `.claude/CLAUDE.md` remains, follow [A root CLAUDE.md](#a-root-claudemd).
 
 Before:
@@ -400,10 +415,13 @@ commands:
 After, with the instruction line in `AGENTS.md`:
 
 ```yaml
-version: 2
-commands:
-  allow:
-    - [git, [status, diff]]
+version: 3
+base: attended
+sets:
+  git-read: [[git, [status, diff]]]
+runs:
+  attended:
+    allow: [git-read]
 ```
 
 ## Risks a review catches

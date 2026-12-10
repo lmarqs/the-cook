@@ -6,22 +6,23 @@ it costs. The harness facts a decision rests on, with the versions they were tes
 
 ## Axes
 
-Two runs in the same repository can differ in eight ways. The layout fixes the first two for everyone and leaves the
-rest to each run.
+Two sessions in the same repository can differ in eight ways. The layout fixes the first two for everyone, lets the
+policy name the third per kind of run, and leaves the rest to each run or person.
 
 | Axis | Examples | Decided | Lives in |
 | --- | --- | --- | --- |
 | Knowledge | Instructions, skills, hook scripts, traps by area | By the team, in review | `AGENTS.md`, `.agents/skills/`, `hooks/`, `memory/` |
-| Policy | What may run without asking, what asks, what never runs | By the team, in review | `.agents/permission/policy.yaml`, rendered to `.agents/adapters/` |
-| Harness | Claude Code, Codex | Per person, or per role in a loop runner | Which program is started |
-| Mode | Attended, unattended | Per run | Launch flags |
-| Role | A person at the keyboard, an unattended worker, a reviewer | Per run | Launch flags that add `.agents/adapters/claude/roles/<role>.json` |
-| Model | Any the harness offers | Per person, or per role in a loop runner | Personal settings, the runner's configuration or `--model` |
-| Environment | Sandbox, machine, network, credentials | Per machine, or by the organization | The harness's sandbox, managed settings, the machine |
-| Person | Theme, default mode, standing approvals, personal notes | Each person | `.claude/settings.local.json` |
+| Policy | Which sets each run allows, asks about or denies | By the team, in review | `.agents/permission/policy.yaml`, rendered to `.agents/adapters/` and `.agents/runs/` |
+| Run | An attended session, an unattended worker, a reviewer | Per session: plain `claude` or `codex`, or `.agents/bin/launch <run>` | `runs` in the policy |
+| Harness | Claude Code, Codex | Per person, or per entry in a loop runner | Which program is started |
+| Approvals, containment, network | Who answers a prompt; the harness sandbox or a container; network on or off | By a run that sets them; otherwise each person or machine | The run's choices, or personal settings |
+| Model | Any the harness offers | Per person, or per entry in a loop runner | Personal settings, the runner's configuration or `--model` |
+| Environment | Machine, container, credentials, egress | Per machine, or by the organization | The kitchen's transport, managed settings, the machine |
+| Person | Theme, default mode, standing approvals, personal notes | Each person | `.claude/settings.local.json`, `~/.claude/settings.json`, `~/.codex/config.toml` |
 
-Committed: knowledge, the policy, and Cook's rendering of it. Chosen per run: everything else. The test for a new
-setting is the same: if two people in the team could reasonably want different values, it is not shared.
+Committed: knowledge, the policy, and Cook's rendering of it. Chosen per run or person: everything else. The test for
+a new shared setting is the same: if two people in the team could reasonably want different values, it is not shared,
+or it is a run's choice the team writes for that run.
 
 ## One AGENTS.md, and no notes for one harness
 
@@ -120,10 +121,10 @@ is that form: Claude renders `Bash(<words> *)`, Codex a `prefix_rule`. Wildcards
 because Codex cannot match them, and a rule that silently differs between harnesses is worse than one that is
 refused.
 
-Some rules need what only one harness can say, such as a flag after the branch. `{claude: "<pattern>"}` says it in
-Claude's own syntax, and Codex's rules file lists it in a comment as not enforced, so the gap is visible where Codex's
-rules are read. Tools other than the shell are named differently by each harness, so `tools` holds only these
-harness entries.
+Some rules need what only one harness can say, such as a flag after the branch, or a tool other than the shell.
+`{claude: "<rule>"}` holds a whole Claude rule, and Codex's rules file lists it in a comment as not enforced, so the
+gap is visible where Codex's rules are read; `.agents/runs/README.md` names it too. Codex rules match shell commands
+only, so there is no Codex entry kind: a prefix already says everything a Codex rule can.
 
 ## One subagent file, rendered per harness
 
@@ -143,13 +144,17 @@ keeps one rule: what a harness reads under `.agents/adapters/` is generated, and
 
 ## Cook owns only the keys it renders
 
-The policy covers permissions and nothing else, so Cook owns only what it renders from it: `permissions` for Claude,
-the sandbox and approval keys and `cook.rules` for Codex. The one other key it owns is the session-start hook,
-`hooks.SessionStart` in both harnesses, which runs the dispatcher `.agents/hooks/session-start` (see
-[the next section](#tools-that-add-session-context)). The other hook events, `env`, MCP servers and every other key
-stay in the harness's own file, in its own format, and cooking keeps them. A shared format for those would need a
-translation per harness for no gain, and an input file per harness would only move the same keys one step further
-from where the harness reads them.
+The policy covers permissions and the runs' choices, and nothing else, so Cook owns only what it renders from it, and
+only while it writes it: the base run's `permissions.allow`, `ask`, `deny`, `disableAutoMode` and `defaultMode` and
+`sandbox.enabled` for Claude, each a key of its own; `approval_policy`, `approvals_reviewer`, `sandbox_mode`,
+`sandbox_workspace_write.network_access` and `cook.rules` for Codex, each only when the base run sets it; and the whole
+files under `.agents/runs/` and `.agents/bin/launch`. `permissions.disableBypassPermissionsMode`, `sandbox.network` and
+every key no choice sets stay the team's. The one other key it owns is the session-start hook, `hooks.SessionStart` in
+both harnesses, which runs the dispatcher `.agents/hooks/session-start` (see [the next
+section](#tools-that-add-session-context)). The other hook events, `env`, MCP servers and every other key stay in the
+harness's own file, in its own format, and cooking keeps them. A shared format for those would need a translation per
+harness for no gain, and an input file per harness would only move the same keys one step further from where the harness
+reads them.
 
 ## Tools that add session context
 
@@ -172,31 +177,88 @@ Each harness reaches the dispatcher its own way, and Codex runs it only while it
 `--dangerously-bypass-hook-trust`:
 [claude.md](claude.md#hooks), [codex.md](codex.md#hooks) and [codex.md](codex.md#trust).
 
-## Why roles only deny
+## Choices are optional, consistency is enforced
 
-A role narrows `commands` for one kind of run; it never widens it. So no run, however it was started, gets more than a
-person at the keyboard, and the policy's `commands` is the whole answer to "what can an agent here do at most".
-Widening for one kind of run would make that answer depend on launch flags nobody reviews.
+A policy holds two kinds of rule. Choices, `base`, `approvals`, `contain` and `network`, decide how a run behaves, and
+the right value depends on where it runs: the same attended run happens on workstations with different needs, and
+workers run in containers that supply their own isolation. So each choice is optional, and one the policy leaves out
+renders nothing anywhere: no key, no overlay value, no launcher flag. Each person's or machine's settings decide it.
+Writing a value nobody chose would make Cook decide how people work, which
+[ADR 0028](https://github.com/lmarqs/the-cook/blob/main/docs/adrs/0028-place-of-the-tool.md) rules out; version 2 did
+it with Codex's network, fixed off for everyone, and a trusted project's value outranks each person's.
 
-The role file holds only `permissions.deny`, so it cannot loosen anything else; Claude merges it over the project
-settings, and a deny there wins over a project allow ([claude.md](claude.md#permissions)). Codex has no way for one run
-to add rules, so it has no roles ([codex.md](codex.md#no-roles)).
+Requiring every run to state all three choices would show each value in review and make no run depend on what a
+machine holds, with no summary needed. It loses because places that load the same files need different values:
+requiring one per run commits a per-machine value for everyone, which is the fault optional choices remove.
 
-## Why mode is not a policy field
+Consistency rules make the rendered files do what the policy says, and Cook enforces them: a set no run names, a set
+name no set defines, a set under two decisions in one run, a run looser than the base, `approvals: auto` over a base
+with `approvals: human`, and `network` without a harness sandbox. A rule a harness silently ignores would make the
+policy say one thing and the run do another. The cost: a contradiction renders nothing until the team fixes it.
+
+Leaving a choice out is still a decision, and an unattended run that will stall on its first prompt should be seen
+before it runs. `.agents/runs/README.md` lists, after every cook, what each run leaves to each person or the machine.
+
+## Version 3 only
+
+Cook reads only version 3 of the policy and converts no earlier version. Version 2 wrote a sandbox, approval and
+network value into every kitchen; reading or converting it would keep rendering those values without the team choosing
+them again, and would keep two schemas, their refusals and their tests in step for every later change. The rewrite is
+when each team reviews them. The cost: a kitchen on version 2 fails to cook until its policy is rewritten by hand, as
+[policy.md](policy.md#rewriting-a-version-2-policy-by-hand) shows.
+
+## Sets carry no decision
+
+A set says which commands or tools; a run says what may happen to them. Each fact then has one place: renaming a
+command touches one set, and changing what a worker may do touches one run. With a base the runs are a closed world: a
+set the base allows or asks about and a run leaves out is denied in that run, so leaving a set out never silently keeps
+the base's grant.
+
+## A base, and an overlay per run
+
+Both harnesses load the project's files in every session, so a launched run always runs on the shared configuration plus
+whatever it adds. Skipping the shared files is not an option: the only flag that does it, Claude's `--setting-sources
+user`, also drops `AGENTS.md`, skills and hooks ([claude.md](claude.md#launched-runs)). So the shared configuration is
+generated from one run, the base, and every other run gets an overlay: a Claude settings file passed with `--settings`,
+and Codex rules in a home built for the launch ([codex.md](codex.md#runs-and-the-launchers-codex-home)).
+
+Both harnesses take the strictest decision across layers, deny over ask over allow, so for a set the base lists an
+overlay can only tighten the base's decision. A set the base leaves out gets the run's own decision, `allow` included,
+so each run's allow list needs its own review. A run looser than the base for a set it lists is refused, because the
+looser rule would never take effect; the set leaves the base run instead, and each person's mode decides it in plain
+sessions. `base` is optional, because a team may want no shared permissions at all: then plain sessions follow each
+person's settings and the policy applies only to launched runs. A change to one run touches one folder,
+`.agents/runs/<run>/`.
+
+## Why one launcher
+
+A run's overlay needs flags to take effect: Claude's `--settings` and `--permission-mode`, Codex's `-c` keys and a
+home that holds the run's rules. `.agents/bin/launch <run> <harness>` is those flags, rendered from the policy, in a
+POSIX `sh` script that needs only `git` and standard utilities. It is the same from either harness, so an orchestrator
+of either can start any run, and a loop runner names it as its command. Cook writes it; people, runners and
+containers start it, and Cook never does.
+
+The launcher never uses bypass mode, and never passes `--setting-sources`. It adds a flag only for a choice the run
+sets, checks the harness's version floor, and passes the harness's exit code through. Codex gets a new home per
+launch, so parallel workers never race on one, removed when Codex exits; a sweep by age alone would delete a long
+run's home mid-run. Everything that moves a launch into a container or jail and its result back, such as ssh, a jail,
+egress rules, accepting workspace trust, cloning and pushing, is transport, and belongs to the kitchen.
+
+## Why approvals is a run's choice
 
 Whether someone is watching is a property of one run, not of the repository: the same person runs attended in the
-morning and leaves a worker running at night under the same policy. The policy says what asks; the mode decides what
-happens to an ask: a person answers it, or an unattended run refuses it (`claude -p --permission-prompts none`,
-`codex exec -c approval_policy=never`).
+morning and leaves a worker running at night. So `approvals` belongs to a run, and is optional there: a run that sets
+it gets `--permission-mode` and Codex's approval keys at launch, and a run that leaves it out keeps each person's own
+mode. The base run's `approvals` reaches every plain session, so a team sets it there only when everyone agrees.
 
-For the same reason the shared Claude settings hold no `defaultMode`: how a session asks is each person's choice, and
-a shared value would override everyone's. Claude's auto mode is such a choice: a classifier answers for the commands
-the policy does not list ([claude.md](claude.md#auto-mode)). What the policy holds is whether that choice is open at
-all, as it does for bypass: [Why auto mode is allowed by default](#why-auto-mode-is-allowed-by-default).
+Claude's auto mode shows why a choice is not forced: Claude applies `defaultMode: "auto"` only from user or managed
+settings, so `approvals: auto` on the base run writes nothing, and each person who wants auto mode sets it in
+`~/.claude/settings.json` ([claude.md](claude.md#auto-mode)). `approvals: human` on the base writes
+`disableAutoMode: "disable"`, for a team that wants a person to answer for every unlisted command.
 
 ## Why the policy holds no model, and nobody has a personal policy
 
-A model is chosen per person, or per role by a loop runner, and changes more often than the policy. In shared
+A model is chosen per person, or per entry by a loop runner, and changes more often than the policy. In shared
 settings it would override every person's choice. Personal preferences already have a place in each harness, and the
 harnesses merge them with the team's settings, with deny winning over ask and ask over allow. A personal policy in the
 repository would duplicate that, and Cook would have to write files it does not own.
@@ -218,10 +280,9 @@ keeps these paths stable:
 | --- | --- |
 | Instructions | The root `AGENTS.md`, which both harnesses read natively |
 | Skills | The `.claude/skills` link for Claude; `.agents/skills/` for Codex |
-| The policy, for every run | The `.claude/settings.json` link for Claude; the `.codex/config.toml` and `.codex/rules` links for Codex |
-| A Claude role | `--settings .agents/adapters/claude/roles/<role>.json`, for each role `policy.yaml` defines |
-| A Codex role | None: every Codex run gets `commands` |
-| An unattended run | `claude -p --permission-prompts none`, adding a role's `--settings`; `codex exec -c approval_policy=never` |
+| The base run, for every session | The `.claude/settings.json` link for Claude; the `.codex/config.toml` and `.codex/rules` links for Codex |
+| Any run, on either harness | `.agents/bin/launch <run> <claude\|codex> [arguments...]`, for each run `policy.yaml` declares |
+| What each run leaves to the machine | `.agents/runs/README.md` |
 
 The runner decides where its worktrees go, what it copies or sets up in each, how branches merge, how many run at
 once and which model each uses. The project decides how a worktree becomes runnable and how one is removed leaving
@@ -234,10 +295,10 @@ worktree of it, wherever the runner puts it; a fresh clone needs its own trust. 
 what reaches it: [claude.md](claude.md#worktrees) and [codex.md](codex.md#worktrees) say what, and the project and
 its runner choose the location.
 
-Some state is shared by every worktree of a clone: git keeps one set of branches and one stash per clone, and an
-issue tracker kept in the clone, Docker volumes and ports are shared too. A worker that stashes or deletes a branch
-reaches every other worker, so such commands belong in a role's deny. So does `git worktree` itself: a runner or a
-person creates and removes worktrees, not the worker inside one.
+Some state is shared by every worktree of a clone: git keeps one set of branches and one stash per clone, and an issue
+tracker kept in the clone, Docker volumes and ports are shared too. A worker that stashes or deletes a branch reaches
+every other worker, so such commands belong in a set the worker's run denies or leaves out. So does `git worktree`
+itself: a runner or a person creates and removes worktrees, not the worker inside one.
 
 How common runners place worktrees and launch agents, read from each one's docs or source on 2026-10-20 and not
 tested here. "Not verified" marks what the sources did not show:
@@ -260,50 +321,23 @@ tested here. "Not verified" marks what the sources did not show:
 | Cursor | Not verified | `.cursor/worktrees.json`, `setup-worktree` | Not verified | Not verified | [docs](https://cursor.com/docs/configuration/worktrees) |
 
 Most of them launch with flags that skip a harness's asks, and nearly all let the command be changed. Point the
-command at the unattended line of the contract; [Why bypass is refused by default](#why-bypass-is-refused-by-default)
+command at the launcher with the worker's run; [Why the policy has no bypass field](#why-the-policy-has-no-bypass-field)
 says what each harness does when a runner keeps its bypass flags.
 
-## Why bypass is refused by default
+## Why the policy has no bypass field
 
-A harness's bypass mode runs every command that is not denied, without asking. Most loop runners start agents in it
-by default, so a policy that only asks would mean nothing to their workers. While `policy.yaml` says `bypass: refuse`,
-or says nothing, `#connect` writes `permissions.disableBypassPermissionsMode: "disable"` into the shared Claude
-settings, and Claude then refuses its bypass flags ([claude.md](claude.md#unattended-runs)).
+A harness's bypass mode runs every command that is not denied, without asking, and most loop runners start agents in
+it by default. Claude refuses its bypass flags while `permissions.disableBypassPermissionsMode` is `"disable"` in any
+settings layer; no `--settings` file lifts it, and no flag except `--setting-sources user`, which skips all project
+settings ([claude.md](claude.md#bypass-mode)).
 
-It is a policy field, not a fixed rule, because teams differ: a team that runs every agent in a container may want
-its workers in bypass mode, and `bypass: allow` leaves the key out. The choice is made once, in review, like the rest
-of the policy.
+A field belongs in the policy only when Cook translates it per harness, computes something from it, or applies it per
+run. The lock is one Claude key, with no Codex form; nothing derives from it; and it cannot differ per run, since no
+overlay lifts it. So the team writes it into `.agents/adapters/claude/settings.json` as its own key, and Cook leaves
+it there. The launcher never uses bypass mode, so a team that starts every run through it needs the lock only against
+runners and people that start Claude another way.
 
-Codex has no such setting, and needs one less: its rules hold under its bypass flag, and what steps outside them is
-listed in `cook.rules` itself while `bypass` is `refuse` ([codex.md](codex.md#unattended-runs)).
-
-## Why auto mode is allowed by default
-
-Claude Code made auto mode the mode its interactive sessions start in. The layout was written when an unlisted
-command asked the person, and its pages said so; a team reading them believed a person saw every command the policy
-left out, while a classifier was deciding them.
-
-Auto mode keeps what the policy states: a `deny` refuses and an `ask` asks, before the classifier is consulted. It
-replaces only the answer for unlisted commands, and adds a check where bypass removes one. So `auto` is `allow` when
-absent, and a cook changes nobody's session. A policy that refused it by default would take the harness's own default
-from every person on the next cook, to protect a guarantee the policy never gave: it lists what is agreed, not
-everything an agent may meet.
-
-`auto: refuse` writes `permissions.disableAutoMode: "disable"`, for a team that wants a person to answer for every
-unlisted command. The other options were weighed against one force, that the choice is made once, in review:
-
-| Option | Why not |
-| --- | --- |
-| Say nothing about auto mode | The pages keep promising that unlisted commands ask |
-| Share the classifier's rules through the adapter | Claude does not read `autoMode` from project settings |
-| Set `defaultMode` for everyone | Claude gives `auto` no effect there, and a mode is each person's choice |
-
-A team that wants a checkpoint in auto mode writes an `ask` entry, which reaches Codex too.
-
-There is no launcher, a script that would start each harness with the right flags. Claude already refuses bypass
-from its settings, whatever starts it. Codex keeps its rules under its bypass flag, and has no roles for a launcher to
-select. A launcher would reach only the runners already configured to call it, and those can as well be configured with
-the unattended line of the contract.
+Codex has no such setting: its rules hold under its bypass flag ([codex.md](codex.md#unattended-runs)).
 
 ## A guardrail, not enforcement
 
@@ -316,8 +350,9 @@ step outside it:
 | `git -C sub push`, `env X=1 git push`, `bash -c '...'`, a script that runs the command | Starts with other words, so no prefix matches | How prefixes match ([policy.md](policy.md#prefix)) |
 | A loop runner's default command | Most pass the bypass flags of each harness | The runner table above, from docs and source |
 
-Containment comes from the harness's sandbox: Cook sets Codex to `workspace-write` with no network, and leaves Claude's
-sandbox to each person. Rules every contribution must obey belong where nobody can skip them: the organization's
-managed settings, branch protection and CI. Cook's own decision on this is [ADR 0028, Cook supports shared setup
-without controlling how people
-work](https://github.com/lmarqs/the-cook/blob/main/docs/adrs/0028-place-of-the-tool.md).
+Containment comes from the harness's sandbox, or from the container or jail the kitchen runs a launch in: Cook writes
+a sandbox or network value only for a run that sets `contain` or `network`, and leaves the rest to each person. An
+organization that must fix containment for everyone uses the harnesses' managed settings, which outrank every file a
+repository holds. Rules every contribution must obey belong where nobody can skip them: the organization's managed
+settings, branch protection and CI. Cook's own decision on this is [ADR 0028, Cook supports shared setup without
+controlling how people work](https://github.com/lmarqs/the-cook/blob/main/docs/adrs/0028-place-of-the-tool.md).

@@ -43,8 +43,8 @@ Spotless and CodeNarc (`gradle/build-conventions/`), semantic-release (`.github/
 
 - Commit secrets or credentials, or put personal data in logs, fixtures or commits.
 - Edit generated files by hand: `cook.lock`; `.agents/skills/agents-layout/` and `docs-layout/`,
-  cooked from `cookbook/src/<artifact>/skills/`; the keys Cook renders from `.agents/permission/policy.yaml` into
-  `.agents/adapters/`; `build/` directories.
+  cooked from `cookbook/src/<artifact>/skills/`; what Cook renders from `.agents/permission/policy.yaml`:
+  `.agents/bin/launch`, `.agents/runs/` and keys in `.agents/adapters/`; `build/` directories.
 - Make a check pass by weakening it: skipping a test, suppressing a warning, loosening an assertion.
 
 **Stop and ask** when a check fails again after a fix, a command is refused, or a decision is left open.
@@ -90,7 +90,7 @@ Commands agents may run are set in `.agents/permission/policy.yaml`. A refusal i
 - How Cook cooks a recipe: [core/README.md](core/README.md); how cookbooks are fetched:
   [infra/README.md](infra/README.md).
 - Known traps by feature: [docs/features/traps.md](docs/features/traps.md).
-- Agent permissions, roles and launch commands: [.agents/README.md](.agents/README.md) and the `agents-layout` skill.
+- Agent permissions, runs and launch commands: [.agents/README.md](.agents/README.md) and the `agents-layout` skill.
 <!-- cook:begin io.github.lmarqs.cookbook:ralph#ralph-tui/ralph-tui -->
 <!-- io.github.lmarqs.cookbook:ralph#ralph-tui --harness=claude --harness=codex --worktree-setup=.worktrees/setup --worktree-teardown=.worktrees/teardown --tracker=beads --tracker=json --instructions=AGENTS.md -->
 - Loop runs: `.ralph-tui/bin/run <name> --agent <entry> --epic <id>`, or `--prd <file>`, runs ralph-tui in

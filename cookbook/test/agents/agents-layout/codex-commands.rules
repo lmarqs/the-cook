@@ -1,8 +1,8 @@
-# bypass: refuse reaches Claude only: --ignore-rules or an untrusted project skips these rules, --approve-for-me approves prompts
-prefix_rule(pattern = ["git", ["status", "diff", "log", "show", "add", "commit", "switch", "fetch", "pull", "push"]], decision = "allow")
-prefix_rule(pattern = ["gh", "pr", ["view", "list", "diff", "checks", "create", "comment"]], decision = "allow")
-prefix_rule(pattern = ["./gradlew", ["test", "check"]], decision = "allow")
-prefix_rule(pattern = ["gh", "pr", "merge"], decision = "prompt")
-prefix_rule(pattern = ["git", "push", ["--force", "-f"]], decision = "forbidden")
-prefix_rule(pattern = ["git", "reset", "--hard"], decision = "forbidden")
-# Not enforced by Codex, Claude-only: git push * --force*
+prefix_rule(pattern = ["./gradlew"], decision = "allow")
+prefix_rule(pattern = ["mise", "run", ["check", "test", "lint"]], decision = "allow")
+prefix_rule(pattern = ["git", ["status", "diff", "log", "show", "fetch"]], decision = "allow")
+prefix_rule(pattern = ["git", ["add", "commit", "switch", "branch"]], decision = "allow")
+prefix_rule(pattern = ["gh"], decision = "allow")
+prefix_rule(pattern = ["git", ["rebase", "reset"]], decision = "forbidden")
+# Not enforced by Codex: mcp__github__* (github, allow)
+# Not enforced by Codex: Bash(git push * --force*) (git-rewrite, deny)

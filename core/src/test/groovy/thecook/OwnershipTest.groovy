@@ -88,6 +88,23 @@ class OwnershipTest {
     assert kept.seeds.kept == ['SEED.md'] as Set
   }
 
+  @Test void seedsAgainAFileThatWithdrawingTheRecipesLastKeyDeletes() {
+    def recorded = new CookLock()
+    recorded.record('a', 'a.groovy', 'recorded', [:], [new KeyTarget('config.toml', ['mode'])])
+    def kitchen = kitchen(['config.toml': 'mode = "x"\n'])
+    new File(kitchen, CookLock.PATH).text = recorded.render()
+    def draft = new Draft(kitchen)
+    def seeding = new Declared()
+    seeding.seeds << new Seeding('A.seed', 'config.toml', '', false, null)
+    def ownership = new Ownership(draft)
+
+    ownership.cook('a', seeding, 'a.groovy', 'sha', [:])
+    ownership.save()
+
+    assert draft.after('config.toml') == ''
+    assert lock(draft).owned('a') == []
+  }
+
   @Test void discardWithdrawsEverythingTheRecipeOwnedAndDeletesALockLeftEmpty() {
     def notes = 'kept\n# cook:begin a/notes\nline\n# cook:end a/notes\n'
     def draft = new Draft(kitchen(['notes.txt': notes, 'out.txt': 'out\n'],

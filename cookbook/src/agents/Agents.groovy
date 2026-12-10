@@ -6,13 +6,16 @@ package io.github.lmarqs.cookbook.agents
  * ## Writes for
  *
  * Markdown instructions in `AGENTS.md`, seeded from a section template that an agent fills in when asked, whose
- * line under each heading says what the section holds; version 2 of the YAML policy at
+ * line under each heading says what the section holds; version 3 of the YAML policy at
  * `.agents/permission/policy.yaml`; skill file trees under `.agents/skills/`, each with `SKILL.md` and its supporting
  * resources; the shared directories `.agents/skills/`, `.agents/hooks/`, `.agents/memory/` and `.agents/agents/`,
  * described in `.agents/README.md`; one Markdown file per shared subagent under `.agents/agents/`, front matter with
- * `name`, `description` and a `claude` and a `codex` map, then the prompt; and the POSIX `sh` dispatcher
+ * `name`, `description` and a `claude` and a `codex` map, then the prompt; the POSIX `sh` dispatcher
  * `.agents/hooks/session-start`, which turns the output of the scripts in `.agents/hooks/session-start.d/` into the
- * JSON session context Claude Code 2.1.306 and Codex 0.160.1 both take.
+ * JSON session context Claude Code 2.1.306 and Codex 0.160.1 both take; the POSIX `sh` launcher `.agents/bin/launch`,
+ * which starts each run of the policy on Claude Code 2.1.302 or codex-cli 0.171.0 or later with the flags the run sets
+ * and its overlay, which each harness writes under `.agents/runs/<run>/<harness>/`; and the Markdown summary
+ * `.agents/runs/README.md`, which says what each run leaves to each person or the machine.
  *
  * ## Instances
  *
@@ -70,6 +73,8 @@ class Agents {
   private boolean sessionStarted = false
   private Map<String, String> worktreeSettings = [:]
   private List<Harness> ignoredHarnesses = []
+  private List<Harness> permitted = []
+  private Policy permittedPolicy
   private String ignoredBy
 
   /**
@@ -135,6 +140,8 @@ class Agents {
   void permit(Collection<Harness> harnesses, String cookedWith = null) {
     def shared = policy()
     harnesses.each { it.permit(shared, cookedWith) }
+    permitted = (permitted + harnesses).unique()
+    permittedPolicy = shared
   }
 
   /**
@@ -221,8 +228,8 @@ class Agents {
 
   /**
    * Seeds `.agents/permission/policy.yaml` with the `agents-layout` skill's `templates/policy.template.yaml` when
-   * absent, once the policy is read: a policy that grants nothing, with comments explaining each field and an
-   * example; never owned.
+   * absent, once the policy is read: a version 3 policy whose base run, `attended`, grants nothing, with comments
+   * explaining each field and the worked example; never owned.
    */
   @Seed(path = '.agents/permission/policy.yaml')
   String starterPolicy() {
@@ -319,12 +326,123 @@ class Agents {
     }
   }
 
+  /**
+   * `.agents/bin/launch`, executable, once `permit` is given a harness and the policy has a run: run as
+   * `launch [--print] <run> <claude|codex> [args...]` from anywhere in the repository or its worktrees, it starts the
+   * harness with the flags and overlay the run sets, after checking its version floor; Codex gets a fresh home per
+   * launch, removed when it exits. `--print` writes the command, one argument per line, instead. It needs `sh`, `git`,
+   * `mktemp` and POSIX utilities. `--version` alone prints each connected harness's version, for a loop runner that
+   * checks its agent command so. Each case's lines come from `Harness.launch`, in run order, then harness order; a
+   * harness left unconnected gets one case for every run, which exits 2 naming the harnesses connected.
+   */
+  @File(path = '.agents/bin/launch', mode = '0755')
+  String launcher() {
+    if (!permitted || !permittedPolicy?.runs) {
+      return null
+    }
+
+    def connected = permitted*.name
+    def runs = permittedPolicy.runs.keySet()
+    def cases = permittedPolicy.runs.values().collectMany { run ->
+      permitted.collectMany { harness ->
+        ["  ${run.name}:${harness.name})"] + harness.launch(run, permittedPolicy).collect { "    ${it}" } + '    ;;'
+      }
+    } + (Subagent.HARNESSES - connected).collectMany { harness ->
+      def labels = runs.collect { "${it}:${harness}" }.join('|')
+      def message = "launch: run \$run is not connected to ${harness}; it starts with ${connected.join(' and ')}"
+      ["  ${labels})", "    echo \"${message}\" >&2; exit 2", '    ;;']
+    }
+    resource('bin/launch')
+        .replace("\nharnesses=''\n", "\nharnesses='${connected.join(' ')}'\n")
+        .replace('  #cases\n', cases.collect { "${it}\n" }.join(''))
+  }
+
+  /**
+   * `.agents/runs/README.md`, once `permit` is given a harness and the policy has a run: how to start a run, then one
+   * entry per run in policy order. An entry names the choices the run leaves out, to each person for the base run and
+   * to the machine for any other, `network` only under `contain: harness`; for the base run, the sets it leaves to
+   * each person's mode; once Codex is given, the Claude rules its Codex rules cannot enforce, and the Codex key that
+   * limits a denied or asked MCP tool; and a warning for `network: on` and for a base run with `contain: external`.
+   * Without a base, a line saying so opens the list.
+   */
+  @File(path = '.agents/runs/README.md')
+  String runsSummary() {
+    if (!permitted || !permittedPolicy?.runs) {
+      return null
+    }
+
+    def policy = permittedPolicy
+    def codex = permitted.any { it.name == 'codex' }
+    def head = [
+      '# Runs',
+      '',
+      'Written by io.github.lmarqs.cookbook:agents#connect from .agents/permission/policy.yaml; cook it again to ' +
+      'update it.',
+      'Start a run with `.agents/bin/launch <run> <claude|codex> [arguments...]`; `--print` shows the command.',
+      '',
+    ] + (policy.base ? [] : [
+      "No base: plain sessions follow each person's settings; the policy applies only to launched runs.",
+      '',
+    ])
+    def entries = policy.runs.values().collectMany { run -> summary(run, policy, codex) }
+    (head + entries).collect { "${it}\n" }.join('')
+  }
+
   /** Whole files under `.agents/skills/<name>/`, when skills are added. */
   @Files(path = '.agents/skills')
   Map<String, String> skillFiles() {
     skills.collectEntries { name ->
       resources("skills/${name}").collectEntries { path, body -> ["${name}/${path}", body] }
     } ?: null
+  }
+
+  /** The summary lines of `run`: its entry, then each further line indented under it. */
+  private static List<String> summary(Run run, Policy policy, boolean codex) {
+    def base = policy.isBase(run)
+    def applying = ['approvals', 'contain'] + (run.contain == 'harness' ? ['network'] : [])
+    def left = applying.findAll { run[it] == null }
+    def who = base ? 'each person' : 'the machine'
+    def first = left ? "${joined(left)} ${left.size() == 1 ? 'is' : 'are'} left to ${who}." : 'every choice is set.'
+    List<String> more = []
+
+    if (base) {
+      def unlisted = policy.sets.keySet().findAll { !run.decision(it) }
+
+      if (unlisted) {
+        more << "Sets left to each person's mode: ${unlisted.join(', ')}.".toString()
+      }
+    }
+
+    if (codex) {
+      def decisions = policy.layered(run)
+      def unenforced = ['allow', 'ask', 'deny'].collectMany { decision ->
+        policy.entries(decisions[decision])
+            .findAll { it.claude }
+            .collect { [decision, it.claude] }
+      }
+
+      if (unenforced) {
+        more << "Codex does not enforce: ${unenforced.collect { it[1] }.join(', ')}.".toString()
+      }
+
+      if (unenforced.any { decision, rule -> decision != 'allow' && rule.startsWith('mcp__') }) {
+        more << 'Codex limits MCP tools with mcp_servers.<id>.disabled_tools in .agents/adapters/codex/config.toml.'
+      }
+    }
+
+    if (run.network == 'on') {
+      more << "Warning: Codex's sandbox with network on reaches a local Docker socket."
+    }
+
+    if (base && run.contain == 'external') {
+      more << 'Warning: every plain session runs without the harness sandbox.'
+    }
+
+    ["- ${run.name}${base ? ' (base)' : ''}: ${first}".toString()] + more.collect { "  ${it}".toString() }
+  }
+
+  private static String joined(List<String> words) {
+    words.size() == 1 ? words[0] : "${words[0..-2].join(', ')} and ${words[-1]}"
   }
 
   private static String shellQuoted(String value) {
@@ -385,6 +503,12 @@ interface Harness {
    */
   void permit(Policy policy, String cookedWith)
 
+  /**
+   * The body lines of the launcher's `<run>:<harness>)` case for `run`, without `;;`. They call the launcher's `floor`,
+   * `go`, `codex_home` and `run_codex`, read the run's overlay directory from `$overlay`, and end by passing `"$@"`.
+   */
+  List<String> launch(Run run, Policy policy)
+
   /** The names of the links Cook can make in the local directory, such as `settings.json`, which stay in Git. */
   List<String> getLinkNames()
 
@@ -427,7 +551,8 @@ class Subagent {
   /** Where the shared subagents live, relative to the shared setup's directory. */
   static final String DIRECTORY = '.agents/agents'
 
-  private static final List<String> HARNESSES = ['claude', 'codex']
+  /** The harnesses the layout supports, by name. */
+  static final List<String> HARNESSES = ['claude', 'codex']
 
   /** The name the harnesses call the subagent by; the file is named after it. */
   String name
@@ -488,166 +613,5 @@ class Subagent {
 
   private static void fail(String where, String message) {
     throw new IllegalArgumentException("${where}: ${message}")
-  }
-}
-
-/**
- * Version 2 of the shared policy: command and tool entries with a decision each, and roles that add denies to the
- * command entries for one kind of run.
- */
-class Policy {
-  /** Where the policy lives, relative to the shared setup's directory. */
-  static final String PATH = '.agents/permission/policy.yaml'
-
-  private static final List<String> DECISIONS = ['allow', 'ask', 'deny']
-
-  /** Command entries every session follows, under `allow`, `ask` and `deny`. */
-  Map<String, List<Command>> commands = [allow: [], ask: [], deny: []]
-
-  /** Tool entries, each a harness entry, under `allow`, `ask` and `deny`. */
-  Map<String, List<Command>> tools = [allow: [], ask: [], deny: []]
-
-  /** The command entries each role denies on top of `commands`, by role name. */
-  Map<String, List<Command>> roles = [:]
-
-  /** `refuse`, the default, keeps every run within the policy; `allow` lets a run start in a harness's bypass mode. */
-  String bypass = 'refuse'
-
-  /**
-   * `allow`, the default, leaves Claude's auto mode available, where a classifier decides each command no entry
-   * lists; `refuse` turns it off, so a person answers for those commands.
-   */
-  String auto = 'allow'
-
-  /**
-   * Parses YAML policy text; rejects a version other than 2, unknown fields, decisions other than `allow`, `ask` and
-   * `deny`, invalid entries, tool entries that are not harness entries, roles that do more than deny, and a `bypass`
-   * or an `auto` other than `refuse` or `allow`.
-   */
-  static Policy parse(String text) {
-    def data = new YamlSlurper().parseText(text)
-
-    if (!(data instanceof Map)) {
-      fail('the policy must be a YAML map')
-    }
-
-    if (data.version != 2) {
-      fail('version must be 2')
-    }
-
-    def unknown = data.keySet() - ['version', 'bypass', 'auto', 'commands', 'tools', 'roles']
-
-    if (unknown) {
-      fail("unknown field ${unknown}")
-    }
-
-    if (!(data.bypass in [null, 'refuse', 'allow'])) {
-      fail('bypass must be refuse or allow')
-    }
-
-    if (!(data.auto in [null, 'allow', 'refuse'])) {
-      fail('auto must be allow or refuse')
-    }
-
-    new Policy(commands: decisions(data, 'commands', false), tools: decisions(data, 'tools', true),
-    roles: roles(data.roles), bypass: data.bypass ?: 'refuse', auto: data.auto ?: 'allow')
-  }
-
-  private static Map<String, List<Command>> decisions(Map data, String field, boolean toolsOnly) {
-    def value = data[field] ?: [:]
-
-    if (!(value instanceof Map)) {
-      fail("${field} must map allow, ask and deny to lists of entries")
-    }
-
-    def unknown = value.keySet() - DECISIONS
-
-    if (unknown) {
-      fail("${field} has unknown decision ${unknown}; use allow, ask or deny")
-    }
-
-    DECISIONS.collectEntries { decision -> [decision, entries(value[decision], "${field}.${decision}", toolsOnly)] }
-  }
-
-  private static List<Command> entries(Object value, String field, boolean toolsOnly) {
-    if (value == null) {
-      return []
-    }
-
-    if (!(value instanceof List)) {
-      fail("${field} must be a list of entries")
-    }
-
-    value.collect { entry ->
-      def command = Command.of(entry)
-
-      if (!command) {
-        fail("${field}: ${entry} is not an entry; write the literal words a command starts with, a nested list for " +
-            'alternatives of one word, or {claude: "<pattern>"}')
-      }
-
-      if (toolsOnly && !command.claude) {
-        fail("${field}: ${entry} is not a tool entry; write {claude: \"<pattern>\"}")
-      }
-
-      command
-    }
-  }
-
-  private static Map<String, List<Command>> roles(Object value) {
-    if (value == null) {
-      return [:]
-    }
-
-    if (!(value instanceof Map)) {
-      fail('roles must map each role name to its deny entries')
-    }
-
-    value.collectEntries { name, role ->
-      if (!(name ==~ /[a-z][a-z0-9-]*/)) {
-        fail("roles: ${name} is not a role name; use lower-case letters, digits and hyphens, starting with a letter")
-      }
-
-      if (!(role instanceof Map) || role.keySet() != ['deny'] as Set) {
-        fail("roles.${name}: a role only adds denies; list them under deny, and keep allow and ask under commands")
-      }
-
-      [name, entries(role.deny, "roles.${name}.deny", false)]
-    }
-  }
-
-  private static void fail(String message) {
-    throw new IllegalArgumentException("${PATH}: ${message}")
-  }
-}
-
-/**
- * One policy entry, translated by each harness into its native permission rules: either the literal words a command
- * starts with, where an item that is itself a list holds alternatives for that word, or a pattern only Claude can
- * express.
- */
-class Command {
-  /** The literal words, with a list of alternatives in place of a word; null for a harness entry. */
-  List prefix
-
-  /** A Claude permission pattern, where `*` matches anything; null for a prefix. */
-  String claude
-
-  /** The entry `value` describes, or null when it is neither a prefix of literal words nor `{claude: "<pattern>"}`. */
-  static Command of(Object value) {
-    if (value instanceof Map) {
-      boolean harness = value.keySet() == ['claude'] as Set && value.claude instanceof String && value.claude
-      return harness ? new Command(claude: value.claude) : null
-    }
-
-    boolean prefix = value instanceof List && value && value.every { item ->
-      item instanceof List ? item && item.every { word(it) } : word(item)
-    }
-    prefix ? new Command(prefix: value) : null
-  }
-
-  // Letters, digits, underscore, dot, slash, colon, equals, at sign, plus and hyphen: no shell syntax or wildcards.
-  private static boolean word(Object value) {
-    value instanceof String && value ==~ /[a-zA-Z0-9_.\/:=@+-]+/
   }
 }

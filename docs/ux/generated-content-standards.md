@@ -132,12 +132,11 @@ A recipe that connects to something another recipe or the team provides, such as
 refuses to cook when that is missing from the draft, and writes nothing
 ([0030](../adrs/0030-recipe-connections.md)). The refusal names what to define and what to cook, in the
 [error message](messages-and-docs.md#error-messages) order, because the person can then make the connection without
-reading the recipe. For example, the intended wording for a role file a recipe names:
+reading the recipe. For example, the intended wording for a file a recipe names:
 
 ```text
-cook: io.github.lmarqs.cookbook:ralph:0.0.0#ralph-tui: --worker-role=claude:worker needs .agents/adapters/claude/roles/worker.json
-  the role file is not in the draft
-  define roles.worker in .agents/permission/policy.yaml, then cook io.github.lmarqs.cookbook:agents#connect --harness=claude
+cook: io.github.lmarqs.cookbook:ralph:0.0.0#ralph-tui: --worker-run=worker needs .agents/bin/launch
+  cook io.github.lmarqs.cookbook:agents#connect first, or before this recipe in the same invocation, with the run in the policy
 ```
 
 ## Stable output

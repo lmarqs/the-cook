@@ -36,7 +36,8 @@ final class Ownership {
 
   /**
    * Cooks what the recipe `name` declares into the draft, and records it as cooked from `source` with `sha256` and
-   * `arguments`. Fails when two of its parts overlap, or when it deletes a file a recipe owns.
+   * `arguments`. A seeded file that withdrawing the recipe's old parts deletes is seeded again. Fails when two of its
+   * parts overlap, or when it deletes a file a recipe owns.
    */
   void cook(String name, Declared declared, String source, String sha256, Map<String, List<String>> arguments) {
     def owned = declared.owned
@@ -47,6 +48,9 @@ final class Ownership {
         .findAll { !(it in targets) }
         *.withdraw(draft)
     owned.each { it.target.write(draft, it.value) }
+    declared.seeds
+        .findAll { draft.read(it.file) == null }
+        .each { draft.write(it.file, it.text, it.mode) }
     declared.deletes.each { delete(it, name, targets) }
     lock.record(name, source, sha256, arguments, targets)
   }
