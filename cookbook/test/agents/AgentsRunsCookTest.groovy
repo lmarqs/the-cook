@@ -265,6 +265,48 @@ go claude "$@"
     '../.agents/adapters/codex/config.toml'
   }
 
+  @Test void upgradesAVersion2KitchenWhoseCodexConfigHeldOnlyCooksKeys() {
+    def kitchen = kitchen(fixture('policy.yaml'))
+    connect(kitchen, ['codex']).commit()
+    def config = new File(kitchen, CONFIG)
+    config.parentFile.mkdirs()
+    config.text = 'approval_policy = "on-request"\nsandbox_mode = "workspace-write"\n\n' +
+        '[sandbox_workspace_write]\nnetwork_access = false\n'
+    def link = new File(kitchen, '.codex/config.toml').toPath()
+    java.nio.file.Files.createSymbolicLink(link, java.nio.file.Paths.get('../.agents/adapters/codex/config.toml'))
+    def keys = ['["approval_policy"]', '["sandbox_mode"]', '["sandbox_workspace_write","network_access"]']
+    def lock = new File(kitchen, 'cook.lock')
+    lock.text = lock.text.replace('      keys:\n', '      keys:\n' + keys.collect {
+      "        - file: \"${CONFIG}\"\n          path: ${it}\n"
+    }.join('')).replace('      links:\n', '      links:\n        - ".codex/config.toml"\n')
+    assert lock.text.contains('- ".codex/config.toml"')
+
+    connect(kitchen, ['codex']).commit()
+
+    assert !config.exists()
+    assert !java.nio.file.Files.exists(link, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+    assert connect(kitchen, ['codex']).changes == []
+  }
+
+  @Test void linksCodexRulesOnlyWhileTheTeamHasARuleFileOfItsOwn() {
+    def kitchen = kitchen(fixture('policy.yaml').replace('base: attended\n', ''))
+    def rules = new File(kitchen, '.codex/rules').toPath()
+
+    connect(kitchen, ['codex']).commit()
+    assert !java.nio.file.Files.exists(rules, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+
+    def team = new File(kitchen, '.agents/adapters/codex/rules/team.rules')
+    team.parentFile.mkdirs()
+    team.text = 'prefix_rule(pattern = ["make"], decision = "allow")\n'
+    connect(kitchen, ['codex']).commit()
+    assert java.nio.file.Files.readSymbolicLink(rules).toString() == '../.agents/adapters/codex/rules'
+
+    team.delete()
+    connect(kitchen, ['codex']).commit()
+    assert !java.nio.file.Files.exists(rules, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+    assert connect(kitchen, ['codex']).changes == []
+  }
+
   @Test void codexLaunchLinesFollowTheRunsChoices() {
     def kitchen = kitchen(fixture('policy.yaml') + '''\
   auto:

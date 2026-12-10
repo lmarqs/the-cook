@@ -17,8 +17,8 @@ package io.github.lmarqs.cookbook.agents
  * list holds alternatives for one word, with `allow`, `prompt` or `forbidden` decisions. `.codex/` holds only links,
  * so it can be deleted and cooked again.
  * For each other run, its overlay rules in `.agents/runs/<run>/codex/rules/run.rules`, which the launcher copies into
- * the run's own Codex home; and for each run, the body of its case in the launcher, which starts `codex` with one `-c`
- * per choice the run sets.
+ * the run's own Codex home; and for each run, the body of its case in the launcher: `go codex "$@"` for the base run,
+ * whose choices every session already loads, and for any other run `codex` with one `-c` per choice the run sets.
  *
  * ## Instances
  *
@@ -60,7 +60,7 @@ class Codex implements Harness {
   private Map<String, String> overlays = [:]
   private boolean hooksWritten
   private boolean configWritten
-  private boolean rulesWritten
+  private Set<String> teamRuleFiles = [] as Set
 
   /** The hooks file a team may write by hand, which Codex reads through `.codex/hooks.json`. */
   private static final String HOOKS_FILE = '.agents/adapters/codex/hooks.json'
@@ -89,6 +89,9 @@ class Codex implements Harness {
     auto: [approval_policy: 'on-request', approvals_reviewer: 'auto_review'],
     none: [approval_policy: 'never'],
   ]
+
+  /** The top-level keys `approvals` and `contain` write in `config.toml`. */
+  private static final List<String> CHOICE_KEYS = ['approval_policy', 'approvals_reviewer', 'sandbox_mode']
 
   /** The `sandbox_mode` each `contain` value sets. */
   private static final Map<String, String> SANDBOX_MODES = [harness: 'workspace-write', external: 'danger-full-access']
@@ -202,8 +205,9 @@ class Codex implements Harness {
 
   /**
    * Checks that `skills` is at `.agents/skills`, where Codex discovers skills natively in its own directory; Codex
-   * links no shared directory. Links `.codex/hooks.json` and `.codex/config.toml` when the team wrote the matching
-   * file under `.agents/adapters/codex/`, and `.codex/rules` when the team wrote a rule file other than `cook.rules`.
+   * links no shared directory. Links `.codex/hooks.json` when the team wrote `.agents/adapters/codex/hooks.json`,
+   * `.codex/config.toml` when the team's `config.toml` holds a key besides those a base run's choices write, and
+   * `.codex/rules` when the team wrote a rule file other than `cook.rules` and those added with `rule`.
    */
   void readDirectories(Map<String, String> paths) {
     if (paths.skills) {
@@ -211,8 +215,8 @@ class Codex implements Harness {
     }
 
     hooksWritten = current(HOOKS_FILE) != null
-    configWritten = current(CONFIG_FILE) != null
-    rulesWritten = currentEntries(RULES_DIRECTORY).any { name, kind -> name != 'cook.rules' }
+    configWritten = teamKeys(current(CONFIG_FILE))
+    teamRuleFiles = currentEntries(RULES_DIRECTORY).keySet() - 'cook.rules'
   }
 
   /** `config.toml`, `hooks.json` and `rules`, the links this instance may make, then `agents` for shared subagents. */
@@ -297,7 +301,7 @@ class Codex implements Harness {
     [
       'config.toml': config || configWritten,
       'hooks.json': hooks || hooksWritten,
-      rules: rules || commands || rulesWritten,
+      rules: rules || commands || teamRuleFiles - rules.keySet(),
       agents: agentFiles,
     ]
     .findAll { name, declared -> declared }.keySet() as List
@@ -332,6 +336,28 @@ class Codex implements Harness {
     }
 
     prefixes + unenforced
+  }
+
+  /**
+   * Whether `text` holds a key besides those a base run's choices write, which a later cook withdraws once no choice
+   * sets them; a file Cook cannot parse counts as the team's.
+   */
+  private static boolean teamKeys(String text) {
+    if (text == null) {
+      return false
+    }
+
+    Map keys
+
+    try {
+      keys = new TomlSlurper().parseText(text) as Map
+    } catch (Exception ignored) {
+      return true
+    }
+
+    def (table, key) = NETWORK_ACCESS
+    def onlyNetwork = keys[table] instanceof Map && (keys[table] as Map).keySet() == [key] as Set
+    !(keys.keySet() - CHOICE_KEYS - (onlyNetwork ? [table] : [])).isEmpty()
   }
 
   /** The Codex keys for the choices `run` sets, in the order the launcher passes them. */
