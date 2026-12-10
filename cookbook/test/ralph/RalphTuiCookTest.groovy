@@ -935,7 +935,8 @@ recipes:
     executable(kitchen, '.agents/bin/launch', '#!/bin/sh\n')
     cook(kitchen, RALPH, [harness: ['claude'], 'worker-check': ['scripts/check']]).commit()
 
-    def error = refusedRecook(kitchen, [harness: ['claude'], 'worker-run': ['worker'], 'worker-check': ['scripts/check']])
+    def error =
+        refusedRecook(kitchen, [harness: ['claude'], 'worker-run': ['worker'], 'worker-check': ['scripts/check']])
 
     assert error.message.readLines().take(2) == [
       'io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-run=worker is not applied in ' +
