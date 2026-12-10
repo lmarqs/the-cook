@@ -767,7 +767,7 @@ exit 7
   private String warning() {
     def base = new File(home(), '.codex').path
     "launch: ${base} has no auth.json; a keyring login is untested for launched Codex runs, so set " +
-    "cli_auth_credentials_store = \"file\" in ${base}/config.toml and log in again\n"
+        "cli_auth_credentials_store = \"file\" in ${base}/config.toml and log in again\n"
   }
 
   private File home() {
