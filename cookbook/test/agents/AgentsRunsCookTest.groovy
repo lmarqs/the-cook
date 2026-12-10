@@ -30,7 +30,8 @@ class AgentsRunsCookTest {
     assert new File(kitchen, WORKER).text == fixture('claude-run-worker.json')
     assert !new File(kitchen, '.agents/runs/attended').exists()
     def owned = owned(kitchen)
-    ['allow', 'ask', 'deny'].each { assert new KeyTarget(SETTINGS, ['permissions', it]) in owned }
+    ['allow', 'deny'].each { assert new KeyTarget(SETTINGS, ['permissions', it]) in owned }
+    assert !(new KeyTarget(SETTINGS, ['permissions', 'ask']) in owned)
     assert !(new KeyTarget(SETTINGS, ['permissions']) in owned)
   }
 
@@ -68,7 +69,7 @@ class AgentsRunsCookTest {
     def kitchen = kitchen(fixture('policy.yaml'))
     connect(kitchen).commit()
     def json = new JsonSlurper().parse(new File(kitchen, SETTINGS))
-    assert json.permissions.keySet() == ['allow', 'ask', 'deny'] as Set
+    assert json.permissions.keySet() == ['allow', 'deny'] as Set
     assert !json.containsKey('sandbox')
   }
 
@@ -136,7 +137,7 @@ class AgentsRunsCookTest {
     def hooks = (fixture('claude-settings.json') =~ /(?s)  "hooks": \{.*\n  \}/)[0]
     assert settings.text == "{\n${hooks},\n${permissions}\n}\n"
     def owned = owned(kitchen)
-    ['allow', 'ask', 'deny'].each { assert new KeyTarget(SETTINGS, ['permissions', it]) in owned }
+    ['allow', 'deny'].each { assert new KeyTarget(SETTINGS, ['permissions', it]) in owned }
     assert !lock.text.contains('path: ["permissions"]\n')
   }
 

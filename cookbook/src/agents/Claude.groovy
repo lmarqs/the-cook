@@ -6,10 +6,10 @@ package io.github.lmarqs.cookbook.agents
  * ## Writes for
  *
  * The Claude Code settings schema in `.agents/adapters/claude/settings.json`, which `.claude/settings.json` links to:
- * top-level JSON keys; from the policy's base run, `permissions.allow`, `ask` and `deny`, lists of `Bash(<prefix> *)`
- * rules and whole Claude rules, and `permissions.disableAutoMode`, `permissions.defaultMode` and `sandbox.enabled`
- * when the base run sets them, each key alone so the rest of `permissions` and `sandbox` stays the team's;
- * `hooks.SessionStart` alone, a command hook whose printed
+ * top-level JSON keys; from the policy's base run, `permissions.allow`, `ask` and `deny` when they have rules, lists of
+ * `Bash(<prefix> *)` rules and whole Claude rules, and `permissions.disableAutoMode`, `permissions.defaultMode` and
+ * `sandbox.enabled` when the base run sets them, each key alone so the rest of `permissions` and `sandbox` stays the
+ * team's; `hooks.SessionStart` alone, a command hook whose printed
  * `hookSpecificOutput.additionalContext` Claude Code adds to the session; and `hooks.WorktreeCreate` and
  * `hooks.WorktreeRemove` alone, command hooks that replace how Claude Code 2.1.308 makes and removes its worktrees:
  * the first prints the worktree's path as its last line, and the second removes it. A symbolic link from
@@ -17,9 +17,9 @@ package io.github.lmarqs.cookbook.agents
  * memory are reached by their paths from the repository root, so they need no link, and Claude Code reads `AGENTS.md`
  * natively.
  * `.claude/` holds only links and Claude's local files, so it can be deleted and cooked again.
- * For each other run, the same schema in `.agents/runs/<run>/claude/settings.json`, which Claude Code layers over the
- * project settings when started with `--settings`, and the body of the run's case in the launcher, which starts
- * `claude` with the run's `--permission-mode` and that file.
+ * For each other run whose overlay has keys, the same schema in `.agents/runs/<run>/claude/settings.json`, which
+ * Claude Code layers over the project settings when started with `--settings`; and for each run, the body of its case
+ * in the launcher, which starts `claude` with the run's `--permission-mode` and that file.
  *
  * ## Instances
  *
@@ -42,7 +42,8 @@ package io.github.lmarqs.cookbook.agents
  * ## With other models
  *
  * `io.github.lmarqs.cookbook.agents.Agents` drives this harness through `permit` and `readDirectories`.
- * It supplies the shared policy and paths; Claude translates them into its native files. The same command
+ * It supplies the shared policy and paths; Claude translates them into its native files. The launcher takes each run's
+ * Claude case from `launch`. The same command
  * prefixes do not mean identical enforcement across harnesses; review the generated permissions against
  * Claude's permission model. `localFiles` supplies ignore patterns for `io.github.lmarqs.cookbook.git.Git`.
  */
@@ -89,12 +90,13 @@ class Claude implements Harness {
   ]
 
   /**
-   * With a base, sets `permissions.allow`, `ask` and `deny` from the base run's own decisions: one `Bash(<words> *)`
-   * rule per combination of a prefix entry's alternatives, and each Claude rule as written. Also sets
-   * `permissions.disableAutoMode` to `disable` when the base run sets `approvals: human`, `permissions.defaultMode` to
-   * `dontAsk` when it sets `approvals: none`, and `sandbox.enabled` when it sets `contain`: true for `harness`, false
-   * for `external`. Replaces a whole `permissions` supplied by an earlier `settings` call. Renders each other run's
-   * overlay for `runFiles`. `cookedWith` is unused: Claude's settings are JSON keys, which have no comment syntax.
+   * With a base, sets `permissions.allow`, `ask` and `deny` from the base run's own decisions, each only when it has
+   * rules: one `Bash(<words> *)` rule per combination of a prefix entry's alternatives, and each Claude rule as
+   * written. Also sets `permissions.disableAutoMode` to `disable` when the base run sets `approvals: human`,
+   * `permissions.defaultMode` to `dontAsk` when it sets `approvals: none`, and `sandbox.enabled` when it sets
+   * `contain`: true for `harness`, false for `external`. Replaces a whole `permissions` supplied by an earlier
+   * `settings` call. Renders each other run's overlay for `runFiles`. `cookedWith` is unused: Claude's settings are
+   * JSON keys, which have no comment syntax.
    */
   @Override
   void permit(Policy policy, String cookedWith = null) {
@@ -111,7 +113,7 @@ class Claude implements Harness {
 
     Map keys = DECISIONS.collectEntries { decision ->
       [(['permissions', decision]): policy.entries(base.decisions[decision]).collectMany { rules(it) }]
-    }
+    }.findAll { key, rules -> rules }
 
     if (base.approvals == 'human') {
       keys[DISABLE_AUTO_MODE] = 'disable'

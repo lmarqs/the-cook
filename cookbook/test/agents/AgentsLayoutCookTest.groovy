@@ -62,12 +62,6 @@ recipes:
       keys:
         - file: ".agents/adapters/claude/settings.json"
           path: ["hooks","SessionStart"]
-        - file: ".agents/adapters/claude/settings.json"
-          path: ["permissions","allow"]
-        - file: ".agents/adapters/claude/settings.json"
-          path: ["permissions","ask"]
-        - file: ".agents/adapters/claude/settings.json"
-          path: ["permissions","deny"]
       files:
         - ".agents/hooks/session-start"
       links:
