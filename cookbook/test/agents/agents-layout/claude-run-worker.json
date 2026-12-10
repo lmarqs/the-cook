@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git push *)",
+      "Bash(npm install *)"
+    ],
+    "deny": [
+      "Bash(gh *)",
+      "mcp__github__*"
+    ]
+  },
+  "sandbox": {
+    "enabled": false
+  }
+}

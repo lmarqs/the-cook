@@ -6,8 +6,10 @@ package io.github.lmarqs.cookbook.agents
  * ## Writes for
  *
  * The Claude Code settings schema in `.agents/adapters/claude/settings.json`, which `.claude/settings.json` links to:
- * top-level JSON keys, including hooks and `permissions` with `allow`, `ask` and `deny` lists of `Bash(<prefix> *)`
- * rules and whole Claude rules; `hooks.SessionStart` alone, a command hook whose printed
+ * top-level JSON keys; from the policy's base run, `permissions.allow`, `ask` and `deny`, lists of `Bash(<prefix> *)`
+ * rules and whole Claude rules, and `permissions.disableAutoMode`, `permissions.defaultMode` and `sandbox.enabled`
+ * when the base run sets them, each key alone so the rest of `permissions` and `sandbox` stays the team's;
+ * `hooks.SessionStart` alone, a command hook whose printed
  * `hookSpecificOutput.additionalContext` Claude Code adds to the session; and `hooks.WorktreeCreate` and
  * `hooks.WorktreeRemove` alone, command hooks that replace how Claude Code 2.1.308 makes and removes its worktrees:
  * the first prints the worktree's path as its last line, and the second removes it. A symbolic link from
@@ -15,6 +17,9 @@ package io.github.lmarqs.cookbook.agents
  * memory are reached by their paths from the repository root, so they need no link, and Claude Code reads `AGENTS.md`
  * natively.
  * `.claude/` holds only links and Claude's local files, so it can be deleted and cooked again.
+ * For each other run, the same schema in `.agents/runs/<run>/claude/settings.json`, which Claude Code layers over the
+ * project settings when started with `--settings`, and the body of the run's case in the launcher, which starts
+ * `claude` with the run's `--permission-mode` and that file.
  *
  * ## Instances
  *
@@ -52,6 +57,22 @@ class Claude implements Harness {
   private Map<String, String> agentFiles = [:]
   private List sessionStart = []
   private Map<List<String>, List> worktreeHooks = [:]
+  private Map<String, String> overlays = [:]
+
+  /** The policy decisions, each rendered under `permissions`. */
+  private static final List<String> DECISIONS = ['allow', 'ask', 'deny']
+
+  /** The key path `approvals: human` owns in the base settings. */
+  private static final List<String> DISABLE_AUTO_MODE = ['permissions', 'disableAutoMode']
+
+  /** The key path `approvals: none` owns in the base settings. */
+  private static final List<String> DEFAULT_MODE = ['permissions', 'defaultMode']
+
+  /** The key path `contain` owns in the base settings. */
+  private static final List<String> SANDBOX = ['sandbox', 'enabled']
+
+  /** The `--permission-mode` each `approvals` value launches a run with. */
+  private static final Map<String, String> PERMISSION_MODES = [human: 'default', auto: 'auto', none: 'dontAsk']
 
   /** Kitchen-root ignore patterns for the local settings file Claude Code writes. */
   final List<String> localFiles = ['/.claude/settings.local.json']
@@ -68,22 +89,66 @@ class Claude implements Harness {
   ]
 
   /**
-   * Sets `permissions` from the base run's own decisions: under `allow`, `ask` and `deny`, one `Bash(<words> *)` rule
-   * per combination of a prefix entry's alternatives, and each Claude rule as written. Sets nothing without a base.
-   * Replaces any permissions supplied by an earlier `settings` call. `cookedWith` is unused: Claude's settings are JSON
-   * keys, which have no comment syntax.
+   * With a base, sets `permissions.allow`, `ask` and `deny` from the base run's own decisions: one `Bash(<words> *)`
+   * rule per combination of a prefix entry's alternatives, and each Claude rule as written. Also sets
+   * `permissions.disableAutoMode` to `disable` when the base run sets `approvals: human`, `permissions.defaultMode` to
+   * `dontAsk` when it sets `approvals: none`, and `sandbox.enabled` when it sets `contain`: true for `harness`, false
+   * for `external`. Replaces a whole `permissions` supplied by an earlier `settings` call. Renders each other run's
+   * overlay for `runFiles`. `cookedWith` is unused: Claude's settings are JSON keys, which have no comment syntax.
    */
   @Override
   void permit(Policy policy, String cookedWith = null) {
+    def overlaid = policy.runs.values().findAll { !policy.isBase(it) && overlay(it, policy) }
+    overlays = overlaid.collectEntries { run ->
+      ["${run.name}/claude/settings.json".toString(), json(overlay(run, policy), '') + '\n']
+    }
+
     def base = policy.baseRun
 
     if (!base) {
       return
     }
 
-    settings.permissions = base.decisions.collectEntries { decision, sets ->
-      [decision, policy.entries(sets).collectMany { rules(it) }]
+    Map keys = DECISIONS.collectEntries { decision ->
+      [(['permissions', decision]): policy.entries(base.decisions[decision]).collectMany { rules(it) }]
     }
+
+    if (base.approvals == 'human') {
+      keys[DISABLE_AUTO_MODE] = 'disable'
+    } else if (base.approvals == 'none') {
+      keys[DEFAULT_MODE] = 'dontAsk'
+    }
+
+    if (base.contain) {
+      keys[SANDBOX] = base.contain == 'harness'
+    }
+
+    settings = settings.findAll { key, value -> key != 'permissions' } + keys
+  }
+
+  /**
+   * The body lines of the launcher's `<run>:claude)` case, without `;;`. The base run starts `claude` with only the
+   * person's arguments, since every session loads its settings. Any other run checks Claude Code is at least 2.1.302
+   * when it sets `approvals`, then starts `claude` with `--permission-mode` `default`, `auto` or `dontAsk` for
+   * `approvals` `human`, `auto` or `none`, and `--settings "$overlay/settings.json"` when its overlay is written.
+   */
+  @Override
+  List<String> launch(Run run, Policy policy) {
+    if (policy.isBase(run)) {
+      return ['go claude "$@"']
+    }
+
+    def words = ['go claude']
+
+    if (run.approvals) {
+      words << "--permission-mode ${PERMISSION_MODES[run.approvals]}".toString()
+    }
+
+    if (overlay(run, policy)) {
+      words << '--settings "$overlay/settings.json"'
+    }
+
+    (run.approvals ? ['floor claude 2.1.302'] : []) + (words + '"$@"').join(' ')
   }
 
   /** Adds top-level settings keys, hooks included; a supplied key replaces its earlier value whole. */
@@ -147,13 +212,24 @@ class Claude implements Harness {
   }
 
   /**
-   * Each supplied top-level key of `.agents/adapters/claude/settings.json`, owned whole, when settings or permissions
-   * are set, `hooks.SessionStart` alone once a session-start dispatcher is set, and `hooks.WorktreeCreate` and
-   * `hooks.WorktreeRemove` alone once a worktree hook is set.
+   * Each supplied top-level key of `.agents/adapters/claude/settings.json`, owned whole, when settings are set; each
+   * `permissions` and `sandbox` key the base run renders, alone; `hooks.SessionStart` alone once a session-start
+   * dispatcher is set; and `hooks.WorktreeCreate` and `hooks.WorktreeRemove` alone once a worktree hook is set.
    */
   @Keys(path = '.agents/adapters/claude/settings.json')
   Map settingsKeys() {
     written() ?: null
+  }
+
+  /**
+   * `<run>/claude/settings.json` under `.agents/runs/` for each run that is not the base and has an overlay:
+   * `permissions.allow`, `ask` and `deny` from the run's overlay decisions, each left out when empty,
+   * `permissions.disableAutoMode` set to `disable` when the run sets `approvals: human`, and `sandbox.enabled` when it
+   * sets `contain`. The launcher passes it with `--settings`.
+   */
+  @Files(path = '.agents/runs')
+  Map<String, String> runFiles() {
+    overlays ?: null
   }
 
   /** `.claude/settings.json`, a link to the adapter's file, when settings, permissions or the session start are set. */
@@ -170,6 +246,37 @@ class Claude implements Harness {
 
   private Map written() {
     settings + (sessionStart ? [(['hooks', 'SessionStart']): sessionStart] : [:]) + worktreeHooks
+  }
+
+  private static Map overlay(Run run, Policy policy) {
+    Map<String, List<String>> decisions = policy.overlay(run).findAll { decision, sets -> sets }
+    Map permissions = decisions.collectEntries { decision, sets ->
+      [decision, policy.entries(sets).collectMany { rules(it) }]
+    }
+
+    if (run.approvals == 'human') {
+      permissions.disableAutoMode = 'disable'
+    }
+
+    def sandbox = run.contain ? [enabled: run.contain == 'harness'] : [:]
+    (permissions ? [permissions: permissions] : [:]) + (sandbox ? [sandbox: sandbox] : [:])
+  }
+
+  // Each object member and array item on its own line, as Cook lays out the keys it writes in settings.json.
+  private static String json(Object value, String indent) {
+    def inner = indent + '  '
+
+    if (value instanceof Map && value) {
+      return '{\n' + value.collect { key, item ->
+        inner + JsonOutput.toJson(key.toString()) + ': ' + json(item, inner)
+      }.join(',\n') + '\n' + indent + '}'
+    }
+
+    if (value instanceof List && value) {
+      return '[\n' + value.collect { inner + json(it, inner) }.join(',\n') + '\n' + indent + ']'
+    }
+
+    JsonOutput.toJson(value)
   }
 
   private static List<String> rules(Command command) {

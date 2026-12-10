@@ -385,6 +385,12 @@ interface Harness {
    */
   void permit(Policy policy, String cookedWith)
 
+  /**
+   * The body lines of the launcher's `<run>:<harness>)` case for `run`, without `;;`. They call the launcher's `floor`,
+   * `go`, `codex_home` and `run_codex`, read the run's overlay directory from `$overlay`, and end by passing `"$@"`.
+   */
+  List<String> launch(Run run, Policy policy)
+
   /** The names of the links Cook can make in the local directory, such as `settings.json`, which stay in Git. */
   List<String> getLinkNames()
 

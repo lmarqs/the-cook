@@ -92,6 +92,12 @@ class Codex implements Harness {
     }
   }
 
+  /** No lines yet: Task 3 renders Codex's launch case. */
+  @Override
+  List<String> launch(Run run, Policy policy) {
+    []
+  }
+
   /**
    * Adds top-level configuration keys; a supplied key replaces its earlier value whole, and a supplied
    * `sandbox_workspace_write` replaces the `network_access` that permissions set.
