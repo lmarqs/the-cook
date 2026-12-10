@@ -930,18 +930,29 @@ recipes:
     ]
   }
 
-  @Test void refusesARecookWhoseWorkerCheckLacksTheLauncherFirst() {
+  @Test void acceptsARecookWithTheLauncherFirstUnderTheWorkerCheck() {
     def kitchen = kitchen()
     executable(kitchen, '.agents/bin/launch', '#!/bin/sh\n')
-    cook(kitchen, RALPH, [harness: ['claude'], 'worker-check': ['scripts/check']]).commit()
+    def config = handWrittenWorkerConfig(kitchen, '[".agents/bin/launch", "worker", "claude"]')
 
-    def error =
-        refusedRecook(kitchen, [harness: ['claude'], 'worker-run': ['worker'], 'worker-check': ['scripts/check']])
+    cook(kitchen, RALPH, [harness: ['claude'], 'worker-run': ['worker'], 'worker-check': ['scripts/check']]).commit()
+
+    assert new File(kitchen, '.ralph-tui/config.toml').text == config
+  }
+
+  @Test void refusesARecookWhoseWorkerCheckHasTheHarnessFirstUnderAWorkerRun() {
+    def kitchen = kitchen()
+    executable(kitchen, '.agents/bin/launch', '#!/bin/sh\n')
+    handWrittenWorkerConfig(kitchen, '["claude", "worker", "claude"]')
+
+    def error = refusedRecook(kitchen,
+        [harness: ['claude'], 'worker-run': ['worker'], 'worker-check': ['scripts/check']])
 
     assert error.message.readLines().take(2) == [
-      'io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-run=worker is not applied in ' +
+      'io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-check=scripts/check is not applied in ' +
       '.ralph-tui/config.toml',
-      '  no [[agents]] entry there with plugin = "claude" has "worker", "claude" in its defaultFlags',
+      '  no [[agents]] entry there with plugin = "claude" has command = ".ralph-tui/bin/worker" and ' +
+      '".agents/bin/launch" first in its defaultFlags',
     ]
   }
 
@@ -1700,6 +1711,22 @@ skipPermissions = false
   }
 
   // Re-cooks with arguments the seeded configuration cannot take and checks that the refusal wrote nothing.
+  private static String handWrittenWorkerConfig(File kitchen, String defaultFlags) {
+    write(kitchen, '.ralph-tui/config.toml', """\
+tracker = "beads-rust"
+
+[[agents]]
+name = "claude"
+plugin = "claude"
+command = ".ralph-tui/bin/worker"
+defaultFlags = ${defaultFlags}
+
+[agents.options]
+skipPermissions = false
+""")
+    new File(kitchen, '.ralph-tui/config.toml').text
+  }
+
   private Throwable refusedRecook(File kitchen, Map arguments) {
     def before = files(kitchen).collectEntries { [(it): new File(kitchen, it).bytes.toList()] }
     def error = shouldFail(IllegalArgumentException) { cook(kitchen, RALPH, arguments) }
