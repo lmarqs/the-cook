@@ -410,7 +410,8 @@ cook io.github.lmarqs.cookbook:ralph:<version>#ralph-tui --harness=claude --inst
 `.agents/bin/launch <run> <harness>`, which `io.github.lmarqs.cookbook:agents#connect` writes: the policy's run, not the
 entry, sets the mode, sandbox and approvals, so the entry carries none of its own and the Codex entry has no `sandbox`
 option: ralph-tui then passes its default `--sandbox workspace-write`, which the launcher drops for a run that sets
-`contain` and keeps for one that does not. Model and effort stay per entry. Without it the entries keep their own flags. `--worktree-root` names the directory, by its path from the repository root, under whose `ralph/`
+`contain` and keeps for one that does not. Model and effort stay per entry. Without it the entries keep their own flags.
+`--worktree-root` names the directory, by its path from the repository root, under whose `ralph/`
 run worktrees go, as `io.github.lmarqs.cookbook:agents#connect --worktree-root` does for Claude Code's; `.worktrees` by
 default. `--worktree-setup` and `--worktree-teardown` each name a committed executable by its path from the repository
 root, outside `.ralph-tui/`; without them, `bin/run` runs no setup and `bin/clean` no teardown. `--worker-check` names
@@ -562,8 +563,9 @@ The seeds are never rewritten or removed, so a narrower `--tracker`
 leaves a prompt seeded earlier in place, and a cook without `--tracker` takes `json`: re-cooking for `--epic` repeats
 `--tracker=beads` or `--tracker=beads-bv`, or the launcher's usage line and the instructions section offer only `--prd`.
 A cook whose arguments the existing `.ralph-tui/config.toml` lacks is refused and writes nothing: an agent entry for
-each `--harness`, the `<run>` and harness in the flags of each entry for `--worker-run`, the worker as the `command` of each entry
-for `--worker-check`, a beads `tracker` for `--tracker=beads`, and `tracker = "beads-bv"` for `--tracker=beads-bv`. Edit
+each `--harness`, the `<run>` and harness in the flags of each entry for `--worker-run`, the worker as the `command` of
+each entry for `--worker-check`, a beads `tracker` for `--tracker=beads`, and `tracker = "beads-bv"` for
+`--tracker=beads-bv`. Edit
 the file or delete it and cook again. A newer version's prompts are taken by deleting them and cooking
 again, and a newer version's entry flags, such as the Codex entry's `--dangerously-bypass-hook-trust`, by adding them to
 the entry by hand. A newer version rewrites the launcher and the sections. Every cook rewrites `.ralph-tui/bin/`, so a
