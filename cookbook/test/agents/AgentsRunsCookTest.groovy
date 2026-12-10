@@ -6,10 +6,15 @@ import static thecook.Kitchens.cook
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import groovy.toml.TomlSlurper
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.attribute.PosixFilePermissions
+import java.util.concurrent.TimeUnit
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import thecook.cookbook.CookLock
+import thecook.cookbook.FileTarget
 import thecook.cookbook.Proposal
 import thecook.cookbook.KeyTarget
 
@@ -24,6 +29,26 @@ class AgentsRunsCookTest {
   private static final List<String> CODEX_CHOICES =
   ['approval_policy', 'approvals_reviewer', 'sandbox_mode', 'sandbox_workspace_write']
   private static final String BASE_RUN = "  attended:                # no choices: each person's settings decide\n"
+  private static final String LAUNCHER = '.agents/bin/launch'
+  private static final List<String> WORKER_CODEX =
+  '--dangerously-bypass-hook-trust -c approval_policy=never -c sandbox_mode=danger-full-access'.split(' ')
+  // Stands in for claude and codex: prints STUB_VERSION, or logs CODEX_HOME and its arguments, copies the home to
+  // STUB_KEEP before the launcher removes it, waits STUB_SLEEP seconds and exits STUB_EXIT.
+  private static final String STUB = '''\
+#!/bin/sh
+if [ "${1:-}" = --version ]; then echo "stub ${STUB_VERSION}"; exit 0; fi
+sleeper=
+trap 'if [ -n "$sleeper" ]; then kill "$sleeper"; fi; echo term >>"$STUB_LOG"; exit 143' TERM
+if [ -n "${STUB_KEEP:-}" ]; then cp -RP "$CODEX_HOME" "$STUB_KEEP"; fi
+{ printf '%s\\n' "${CODEX_HOME:-}"; printf '%s\\n' "$@"; } >"$STUB_LOG.tmp"
+mv "$STUB_LOG.tmp" "$STUB_LOG"
+if [ -n "${STUB_SLEEP:-}" ]; then
+  sleep "$STUB_SLEEP" </dev/null >/dev/null 2>&1 &
+  sleeper=$!
+  wait "$sleeper"
+fi
+exit "${STUB_EXIT:-0}"
+'''
 
   @Rule public TemporaryFolder folder = new TemporaryFolder()
 
@@ -370,6 +395,252 @@ runs:
     assert !new File(kitchen, 'cook.lock').text.contains('.agents/runs')
   }
 
+  @Test void rendersTheLauncherForTheWorkedExample() {
+    def kitchen = kitchen(fixture('policy.yaml'))
+
+    connect(kitchen, ['claude', 'codex']).commit()
+
+    def launcher = new File(kitchen, LAUNCHER)
+    assert launcher.text == fixture('launch')
+    assert Files.getPosixFilePermissions(launcher.toPath()) == PosixFilePermissions.fromString('rwxr-xr-x')
+    assert new FileTarget(LAUNCHER) in owned(kitchen)
+
+    new File(kitchen, '.agents/permission/policy.yaml').text = 'version: 3\n'
+    connect(kitchen, ['claude', 'codex']).commit()
+    assert !launcher.exists()
+  }
+
+  @Test void printsEachRunsCommand() {
+    def kitchen = launchable(fixture('policy.yaml'))
+    def top = kitchen.canonicalPath
+
+    assert launch(kitchen, ['--print', 'worker', 'claude', '-p', 'x']) == [
+      0,
+      lines('claude', '--permission-mode',
+      'dontAsk', '--settings', "${top}/.agents/runs/worker/claude/settings.json", '-p', 'x'),
+      ''
+    ]
+    assert launch(kitchen, ['--print', 'attended', 'codex']) == [0, 'codex\n', '']
+  }
+
+  @Test void refusesUsageAnUnknownRunAndAnOldHarness() {
+    def kitchen = launchable(fixture('policy.yaml'))
+
+    def (status, output, error) = launch(kitchen, [])
+    assert [status, output] == [2, '']
+    assert error.startsWith('usage: .agents/bin/launch')
+    assert launch(kitchen, ['worker', 'cursor'])[0..1] == [2, '']
+    assert launch(kitchen, ['nope', 'claude']) ==
+    [2, '', 'launch: no run named nope in .agents/permission/policy.yaml\n']
+    assert launch(kitchen, ['worker', 'claude'], [STUB_VERSION: '2.1.9']) ==
+    [3, '', 'launch: claude 2.1.9 is older than 2.1.302\n']
+    assert launch(kitchen, ['worker', 'codex'], [STUB_VERSION: '0.99.0']) ==
+    [3, '', 'launch: codex 0.99.0 is older than 0.171.0\n']
+    ['2.1.302', '2.10.0'].each {
+      assert launch(kitchen, ['--print', 'worker', 'claude'], [STUB_VERSION: it])[0] == 0
+    }
+    assert launch(kitchen, ['worker', 'claude'], [PATH: '/usr/bin:/bin']) ==
+    [3, '', 'launch: claude is not on PATH\n']
+  }
+
+  @Test void buildsAndRemovesACodexHomePerLaunch() {
+    def kitchen = launchable(fixture('policy.yaml'))
+    def person = new File(home(), '.codex')
+    person.mkdirs()
+    new File(person, 'auth.json').text = '{}\n'
+    new File(person, 'config.toml').text = 'model = "o3"\n'
+
+    assert launch(kitchen, ['worker', 'codex', 'exec', 'hi'], [STUB_EXIT: '7', STUB_KEEP: kept().path])[0] == 7
+
+    def logged = log().readLines()
+    assert logged.drop(1) == WORKER_CODEX + ['exec', 'hi']
+    def used = new File(logged[0])
+    assert used.parentFile == new File(state(), 'cook/codex') && used.name.startsWith('worker.')
+    assert !used.exists()
+    assert link(kept(), 'auth.json') == new File(person, 'auth.json').path
+    assert link(kept(), 'sessions') == new File(person, 'sessions').path
+    assert new File(person, 'sessions').directory
+    def trust = "[projects.\"${kitchen.canonicalPath}\"]\ntrust_level = \"trusted\"\n"
+    assert new File(kept(), 'config.toml').text == "model = \"o3\"\n\n${trust}"
+    assert new File(kept(), 'rules/run.rules').text == new File(kitchen, WORKER_RULES).text
+
+    new File(person, 'config.toml').text = "model = \"o3\"\n\n${trust}"
+    kept().deleteDir()
+    assert launch(kitchen, ['worker', 'codex'], [STUB_KEEP: kept().path])[0] == 0
+    assert new File(kept(), 'config.toml').text == "model = \"o3\"\n\n${trust}"
+    assert new File(state(), 'cook/codex').list() == [] as String[]
+  }
+
+  @Test void startsCodexWithoutAnAuthFile() {
+    def kitchen = launchable(fixture('policy.yaml'))
+
+    assert launch(kitchen, ['worker', 'codex'], [STUB_KEEP: kept().path])[0] == 0
+
+    assert !Files.exists(new File(kept(), 'auth.json').toPath(), LinkOption.NOFOLLOW_LINKS)
+    assert link(kept(), 'sessions') == new File(home(), '.codex/sessions').path
+  }
+
+  @Test void nestsALaunchOnThePersonsHome() {
+    def kitchen = launchable(fixture('policy.yaml'))
+    def person = new File(folder.root, 'person-codex')
+    def outer = new File(folder.root, 'outer-codex')
+    [person, outer].each { it.mkdirs(); new File(it, 'auth.json').text = '{}\n' }
+
+    def more = [COOK_CODEX_BASE: person.path, CODEX_HOME: outer.path, STUB_KEEP: kept().path]
+    assert launch(kitchen, ['worker', 'codex'], more)[0] == 0
+
+    assert link(kept(), 'auth.json') == new File(person, 'auth.json').path
+    assert link(kept(), 'sessions') == new File(person, 'sessions').path
+  }
+
+  @Test void forwardsTerminationToCodexAndRemovesItsHome() {
+    def kitchen = launchable(fixture('policy.yaml'))
+
+    ['TERM', 'INT', 'HUP'].each { signal ->
+      log().delete()
+      def process = start(kitchen, ['worker', 'codex', 'exec', 'hi'], [STUB_SLEEP: '30'])
+
+      try {
+        def deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+
+        while (!log().exists() && System.nanoTime() < deadline && process.alive) {
+          Thread.sleep(20)
+        }
+
+        assert log().exists()
+        def used = new File(log().readLines()[0])
+
+        assert ['kill', "-${signal}", "${process.pid()}"].execute().waitFor() == 0
+
+        assert process.waitFor(5, TimeUnit.SECONDS) : "${signal}: the launcher is still running"
+        assert [signal, process.exitValue()] == [signal, 143]
+        def logged = log().readLines()
+        assert [signal, logged[-1]] == [signal, 'term']
+        assert !used.exists()
+      } finally {
+        process.destroyForcibly()
+      }
+    }
+  }
+
+  @Test void printsTheSameCommandFromALinkedWorktreeAndAPathWithASpace() {
+    def kitchen = launchable(fixture('policy.yaml'), new File(folder.newFolder('a b'), 'kitchen'))
+    def git = { List<String> command -> assert run(kitchen, ['git'] + command)[0] == 0 }
+    git(['add', '-A'])
+    git(['commit', '-q', '-m', 'layout'])
+    git(['worktree', 'add', '-q', '-b', 'wt', 'wt one'])
+    def worktree = new File(kitchen, 'wt one')
+    def settings = { File top -> "${top.canonicalPath}/.agents/runs/worker/claude/settings.json".toString() }
+
+    def printed = { File top -> launch(top, ['--print', 'worker', 'claude']) }
+    def claude = ['claude', '--permission-mode', 'dontAsk', '--settings']
+    assert printed(kitchen) == [0, lines(*claude, settings(kitchen)), '']
+    assert printed(worktree) == [0, lines(*claude, settings(worktree)), '']
+
+    assert launch(worktree, ['worker', 'codex'], [STUB_KEEP: kept().path])[0] == 0
+    assert new File(kept(), 'config.toml').text ==
+    "\n[projects.\"${kitchen.canonicalPath}\"]\ntrust_level = \"trusted\"\n"
+    assert new File(kept(), 'rules/run.rules').text == new File(worktree, WORKER_RULES).text
+  }
+
+  @Test void sweepsCodexHomesOlderThanSevenDays() {
+    def kitchen = launchable(fixture('policy.yaml'))
+    def homes = new File(state(), 'cook/codex')
+    def day = TimeUnit.DAYS.toMillis(1)
+    def old = new File(homes, 'worker.old8')
+    def recent = new File(homes, 'worker.new6')
+    [(old): 8, (recent): 6].each { directory, days ->
+      directory.mkdirs()
+      assert directory.setLastModified(System.currentTimeMillis() - days * day)
+    }
+
+    assert launch(kitchen, ['--print', 'worker', 'codex'])[0] == 0
+
+    assert !old.exists()
+    assert recent.exists()
+  }
+
+  private File launchable(String policy, File directory = folder.newFolder()) {
+    def kitchen = kitchen(policy, directory)
+    assert run(kitchen, ['git', 'init', '-q'])[0] == 0
+    connect(kitchen, ['claude', 'codex']).commit()
+    kitchen
+  }
+
+  private File home() {
+    new File(folder.root, 'home').canonicalFile
+  }
+
+  private File state() {
+    new File(folder.root, 'state').canonicalFile
+  }
+
+  private File log() {
+    new File(folder.root, 'stub.log').canonicalFile
+  }
+
+  private File kept() {
+    new File(folder.root, 'kept').canonicalFile
+  }
+
+  private static String link(File directory, String name) {
+    Files.readSymbolicLink(new File(directory, name).toPath()).toString()
+  }
+
+  private static String lines(Object... values) {
+    values.collect { "${it}\n" }.join('')
+  }
+
+  /** Runs `.agents/bin/launch` in `directory`; returns its exit code, standard output and standard error. */
+  private List launch(File directory, List<String> arguments, Map<String, String> more = [:]) {
+    def process = start(directory, arguments, more)
+    def output = new StringBuilder()
+    def error = new StringBuilder()
+    process.waitForProcessOutput(output, error)
+    [process.exitValue(), output.toString(), error.toString()]
+  }
+
+  /**
+   * Starts the launcher with the stubs first on `PATH`, `HOME` and `XDG_STATE_HOME` in the temporary folder, and no
+   * global or system Git configuration.
+   */
+  private Process start(File directory, List<String> arguments, Map<String, String> more) {
+    def builder = new ProcessBuilder(['.agents/bin/launch'] + arguments).directory(directory)
+    builder.environment().with {
+      remove('CODEX_HOME')
+      remove('COOK_CODEX_BASE')
+      putAll([PATH: "${stubs()}:${System.getenv('PATH')}".toString(), HOME: home().path, XDG_STATE_HOME: state().path,
+        GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', STUB_LOG: log().path, STUB_VERSION: '9.9.9'])
+      putAll(more)
+    }
+    home().mkdirs()
+    builder.start()
+  }
+
+  private String stubs() {
+    def bin = new File(folder.root, 'stubs')
+    ['claude', 'codex'].each {
+      def stub = new File(bin, it)
+
+      if (!stub.exists()) {
+        bin.mkdirs()
+        stub.text = STUB
+        assert stub.setExecutable(true)
+      }
+    }
+    bin.canonicalPath
+  }
+
+  /** Runs a command in `directory` with no global or system Git configuration; returns its exit code and output. */
+  private static List run(File directory, List<String> command) {
+    def environment = (System.getenv() + [GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1',
+      GIT_AUTHOR_NAME: 'Cook', GIT_AUTHOR_EMAIL: 'cook@example.com', GIT_COMMITTER_NAME: 'Cook',
+      GIT_COMMITTER_EMAIL: 'cook@example.com']).collect { name, value -> "${name}=${value}" }
+    def process = command.execute(environment, directory)
+    def output = process.text
+    [process.waitFor(), output]
+  }
+
   private static Proposal connect(File kitchen, List<String> harnesses = ['claude']) {
     cook(kitchen, CONNECT, [harness: harnesses])
   }
@@ -378,8 +649,8 @@ runs:
     CookLock.parse(new File(kitchen, 'cook.lock').text).owned('io.github.lmarqs.cookbook:agents#connect') as Set
   }
 
-  private File kitchen(String policy) {
-    def kitchen = folder.newFolder()
+  private File kitchen(String policy, File kitchen = folder.newFolder()) {
+    kitchen.mkdirs()
     publishDirectory(kitchen, 'agents', [
       'LaunchCheck.groovy': '''package io.github.lmarqs.cookbook.agents
 

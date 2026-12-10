@@ -70,6 +70,8 @@ class Agents {
   private boolean sessionStarted = false
   private Map<String, String> worktreeSettings = [:]
   private List<Harness> ignoredHarnesses = []
+  private List<Harness> permitted = []
+  private Policy permittedPolicy
   private String ignoredBy
 
   /**
@@ -135,6 +137,8 @@ class Agents {
   void permit(Collection<Harness> harnesses, String cookedWith = null) {
     def shared = policy()
     harnesses.each { it.permit(shared, cookedWith) }
+    permitted = (permitted + harnesses).unique()
+    permittedPolicy = shared
   }
 
   /**
@@ -317,6 +321,30 @@ class Agents {
     worktreeSettings.findAll { name, value -> value }.inject(resource('hooks/worktree')) { String script, name, value ->
       script.replace("\n${name.replace('-', '_')}=''\n", "\n${name.replace('-', '_')}=${shellQuoted(value)}\n")
     }
+  }
+
+  /**
+   * `.agents/bin/launch`, executable, once `permit` is given a harness and the policy has a run: run as
+   * `launch [--print] <run> <claude|codex> [args...]` from anywhere in the repository or its worktrees, it starts the
+   * harness with the flags and overlay the run sets, after checking its version floor; Codex gets a fresh home per
+   * launch, removed when it exits. `--print` writes the command, one argument per line, instead. It needs `sh`, `git`,
+   * `mktemp` and POSIX utilities. Each case's lines come from `Harness.launch`, in run order, then harness order.
+   */
+  @File(path = '.agents/bin/launch', mode = '0755')
+  String launcher() {
+    if (!permitted || !permittedPolicy?.runs) {
+      return null
+    }
+
+    def cases = permittedPolicy.runs.values().collectMany { run ->
+      permitted.collectMany { harness ->
+        def lines = harness.launch(run, permittedPolicy)
+        ["  ${run.name}:${harness.name})"] + lines.withIndex().collect { line, index ->
+          "    ${line}${index == lines.size() - 1 ? ' ;;' : ''}"
+        }
+      }
+    }
+    resource('bin/launch').replace('  #cases\n', cases.collect { "${it}\n" }.join(''))
   }
 
   /** Whole files under `.agents/skills/<name>/`, when skills are added. */

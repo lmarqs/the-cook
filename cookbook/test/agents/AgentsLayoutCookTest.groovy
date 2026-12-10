@@ -63,6 +63,7 @@ recipes:
         - file: ".agents/adapters/claude/settings.json"
           path: ["hooks","SessionStart"]
       files:
+        - ".agents/bin/launch"
         - ".agents/hooks/session-start"
       links:
         - ".claude/settings.json"
@@ -338,6 +339,7 @@ recipes:
       '.agents/adapters/claude/settings.json',
       '.agents/adapters/codex/hooks.json',
       '.agents/agents/.gitkeep',
+      '.agents/bin/launch',
       '.agents/hooks/.gitkeep',
       '.agents/hooks/session-start',
       '.agents/memory/.gitkeep',
@@ -399,7 +401,9 @@ recipes:
     assert same.changes == []
 
     def withoutCodex = cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude']])
-    assert withoutCodex.changes == ['.agents/adapters/codex/hooks.json', '.codex/hooks.json', '.gitignore', 'cook.lock']
+    // The launcher drops the attended:codex case.
+    def codexFiles = ['.agents/adapters/codex/hooks.json', '.agents/bin/launch', '.codex/hooks.json']
+    assert withoutCodex.changes == codexFiles + ['.gitignore', 'cook.lock']
     withoutCodex.commit()
     assert !new File(kitchen, '.codex').exists()
     assert !new File(kitchen, '.agents/adapters/codex').exists()
@@ -690,6 +694,7 @@ CLAUDE.local.md
     assert connected.changes == [
       '.agents/adapters/claude/settings.json',
       '.agents/adapters/codex/hooks.json',
+      '.agents/bin/launch',
       '.agents/hooks/session-start',
       '.claude/settings.json',
       '.claude/skills',
