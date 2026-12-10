@@ -66,13 +66,35 @@ td.k{font-weight:700;white-space:nowrap}
 
 <header class="band wrap">
   <h1>Agents policy v3: sets, runs, an optional base and one launcher</h1>
-  <p class="lede"><span class="verdict">Design for issue #140, ready to implement.</span> <code>policy.yaml</code> names command sets and runs. Each run decides <code>allow</code>, <code>ask</code> or <code>deny</code> per set, and may say who answers approvals, what contains it and whether it has network. Every one of those choices is optional: <strong>when the policy leaves one out, Cook writes nothing, and each person's own settings decide.</strong> An optional <code>base: &lt;run&gt;</code> generates the shared config, <code>.claude/settings.json</code> and <code>.codex/</code>, from one run. Every other run gets an overlay and starts through <code>.agents/bin/launch &lt;run&gt; &lt;harness&gt;</code>. Cook checks only that what it renders does what the policy says.</p>
-  <p class="meta">Revision 10, 2026-12-09. Incorporates the counter-design "Agents runs counter-design". Facts tested on Claude Code 2.1.340–2.1.341 and codex-cli 0.171.0. All decisions made; eight behaviours need a test before release (see Release tests).</p>
+  <p class="lede"><span class="verdict">Design for issue #140, implemented on branch <code>agents/policy-v3</code>.</span> <code>policy.yaml</code> names command sets and runs. Each run decides <code>allow</code>, <code>ask</code> or <code>deny</code> per set, and may say who answers approvals, what contains it and whether it has network. Every one of those choices is optional: <strong>when the policy leaves one out, Cook writes nothing, and each person's own settings decide.</strong> An optional <code>base: &lt;run&gt;</code> generates the shared config, <code>.claude/settings.json</code> and <code>.codex/</code>, from one run. Every other run gets an overlay and starts through <code>.agents/bin/launch &lt;run&gt; &lt;harness&gt;</code>. Cook checks only that what it renders does what the policy says.</p>
+  <p class="meta">Revision 11, 2026-12-09. Revision 10 updated after implementation; <a href="#rev11">Changes in revision 11</a> lists what the code does differently. Facts tested on Claude Code 2.1.340–2.1.341, codex-cli 0.171.0 and ralph-tui 0.12.0. Release tests: five passed, one passed with its fallback, three could not run on the test machine (see Release tests).</p>
 </header>
 
 <nav class="scroll" aria-label="Sections">
-  <a href="#principle">Principle</a><a href="#problem">Problem</a><a href="#flow">Overview</a><a href="#schema">Policy schema</a><a href="#validation">Validation</a><a href="#render">Rendering</a><a href="#layering">Shared config</a><a href="#ownership">Ownership</a><a href="#launcher">Launcher</a><a href="#example">Worked example</a><a href="#people">Personal settings</a><a href="#ralph">ralph-tui</a><a href="#security">Security model</a><a href="#why">Rationale</a><a href="#facts">Facts</a><a href="#tests">Release tests</a><a href="#delivery">Delivery</a><a href="#decisions">Decisions</a>
+  <a href="#rev11">Revision 11</a><a href="#principle">Principle</a><a href="#problem">Problem</a><a href="#flow">Overview</a><a href="#schema">Policy schema</a><a href="#validation">Validation</a><a href="#render">Rendering</a><a href="#layering">Shared config</a><a href="#ownership">Ownership</a><a href="#launcher">Launcher</a><a href="#example">Worked example</a><a href="#people">Personal settings</a><a href="#ralph">ralph-tui</a><a href="#security">Security model</a><a href="#why">Rationale</a><a href="#facts">Facts</a><a href="#tests">Release tests</a><a href="#delivery">Delivery</a><a href="#decisions">Decisions</a>
 </nav>
+
+<section class="band" id="rev11"><div class="wrap">
+  <h2>Changes in revision 11: what the implementation does differently</h2>
+  <p>Each row was decided during implementation and reviewed. The sections below are updated where they describe the launcher and the release tests; the rows here are the full list.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Area</th><th>Behaviour in the code</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Run summary</td><td>Written to <code>.agents/runs/README.md</code>, not printed: a recipe has no output at cook time.</td></tr>
+      <tr><td class="k">Claude decision keys</td><td><code>permissions.allow</code>, <code>ask</code> and <code>deny</code> are owned only when the list has entries, so Cook never writes an empty list.</td></tr>
+      <tr><td class="k"><code>.codex/config.toml</code></td><td>Stays linked while the team has keys of its own there. A file Cook cannot parse counts as the team's.</td></tr>
+      <tr><td class="k">Signal trap</td><td><code>kill -TERM "$pid" 2&gt;/dev/null || :</code>. Without <code>|| :</code>, a signal after Codex was reaped exited 1 under <code>set -e</code> and left the home.</td></tr>
+      <tr><td class="k">Sandbox of a contained Codex run</td><td>New. For a Codex run that sets <code>contain</code>, the launcher drops a passed <code>--sandbox &lt;v&gt;</code>, <code>--sandbox=&lt;v&gt;</code> or <code>-s &lt;v&gt;</code>, so the policy owns the sandbox. ralph-tui 0.12 always passes <code>--sandbox workspace-write</code>, which would override <code>contain: external</code>. The base run passes its arguments through.</td></tr>
+      <tr><td class="k">Codex trust in a launched home</td><td>New. The launcher removes the person's own <code>[projects."&lt;main&gt;"]</code> table from the copied config before adding <code>trust_level = "trusted"</code>. A table holding <code>untrusted</code>, written when a person declined trust, made Codex skip <code>.codex/</code>, so a deny the base and the run share was lost. A header written in another form gives a duplicate-table error, which Codex refuses to start on.</td></tr>
+      <tr><td class="k">Keyring login</td><td>Not tested. When the person's Codex home has no <code>auth.json</code>, the launcher warns on stderr and continues; the docs advise file storage for launched runs until the release test passes.</td></tr>
+      <tr><td class="k">Codex home cleanup</td><td>Best effort: <code>rm -rf "$home" 2&gt;/dev/null || :</code>. A Codex plugin clone still writing into the home made <code>rm</code> fail and replace Codex's exit code (seen in 2 of 4 probe runs). A leftover home goes in the 7-day sweep.</td></tr>
+      <tr><td class="k">Missing harness</td><td>Exits 3 for every run, the base run included, also under <code>--print</code>.</td></tr>
+      <tr><td class="k">Harness not connected</td><td>A run that exists without a case for that harness gets <code>launch: run &lt;run&gt; is not connected to &lt;harness&gt;</code>, exit 2; an unknown run still gets <code>no run named</code>.</td></tr>
+      <tr><td class="k">ralph <code>--worker-run</code></td><td>Cook checks only the run name's form and that <code>.agents/bin/launch</code> exists. An unknown run is refused by the launcher when the worker starts.</td></tr>
+      <tr><td class="k">Summary notes</td><td>The MCP <code>disabled_tools</code> note appears for an <code>mcp__</code> rule under <code>ask</code> or <code>deny</code>. A network line appears only for <code>contain: harness</code>; a run that sets every choice that applies reads "every choice is set."</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
 
 <section class="band" id="principle"><div class="wrap">
   <h2>Cook renders choices; it does not make them</h2>
@@ -333,10 +355,11 @@ rank: allow = 1, ask = 2, deny = 3</pre></div>
       <tr><td class="k">Flags</td><td>Only for the choices the run sets, from the rendering table. Arguments after the harness pass through, so a team that wants Claude's <code>dontAsk</code> passes <code>--permission-mode dontAsk</code></td></tr>
       <tr><td class="k">Base run</td><td>Its case adds no flags: its settings are already in the files every session loads. An orchestrator can start every run through the launcher</td></tr>
       <tr><td class="k">Claude</td><td>Adds <code>--settings .agents/runs/&lt;run&gt;/claude/settings.json</code> when the run has an overlay; never <code>--setting-sources</code>, never bypass flags</td></tr>
-      <tr><td class="k">Codex home</td><td>A new directory per launch in <code>${XDG_STATE_HOME:-~/.local/state}/cook/codex/</code>, so parallel runs never share one. It links the person's <code>auth.json</code> when it exists, and <code>sessions/</code>, creating <code>sessions/</code> first; copies the person's <code>config.toml</code>, which carries <code>cli_auth_credentials_store</code> for a person whose login is in the OS keyring and adds trust for the main checkout, which covers every worktree (tested); adds the run's rules. The person's home is kept in <code>COOK_CODEX_BASE</code>, so a run that launches another links the person's login, not its own</td></tr>
-      <tr><td class="k">Signals and cleanup</td><td>Codex runs as a child: TERM, INT and HUP to the launcher are forwarded as TERM, since <code>sh</code> starts a background job with INT ignored (tested), so cancelling a run or losing the ssh connection stops Codex. The home is removed after Codex exits; leftovers older than 7 days are swept at the next launch. Claude runs through <code>exec</code>, so it receives signals directly</td></tr>
+      <tr><td class="k">Codex home</td><td>A new directory per launch in <code>${XDG_STATE_HOME:-~/.local/state}/cook/codex/</code>, so parallel runs never share one. It links the person's <code>auth.json</code> when it exists, and <code>sessions/</code>, creating <code>sessions/</code> first; warns on stderr when <code>auth.json</code> is absent, since a keyring login is untested for launched runs; copies the person's <code>config.toml</code> without its table for the main checkout and adds <code>trust_level = "trusted"</code> for it, which covers every worktree (tested); adds the run's rules. The person's home is kept in <code>COOK_CODEX_BASE</code>, so a run that launches another links the person's login, not its own</td></tr>
+      <tr><td class="k">Signals and cleanup</td><td>Codex runs as a child: TERM, INT and HUP to the launcher are forwarded as TERM, since <code>sh</code> starts a background job with INT ignored (tested), so cancelling a run or losing the ssh connection stops Codex. The home is removed after Codex exits, best effort, keeping Codex's exit code; leftovers older than 7 days are swept at the next launch. Claude runs through <code>exec</code>, so it receives signals directly</td></tr>
       <tr><td class="k">Version floor</td><td>Claude Code 2.1.302 (auto mode in <code>-p</code>) when the run sets <code>approvals</code>; codex-cli 0.171.0 (the tested version). Compared with <code>awk</code>, since <code>sort -V</code> is not POSIX</td></tr>
-      <tr><td class="k">Exit codes</td><td>The harness's own code. <code>2</code>: usage, or an unknown run or harness. <code>3</code>: the harness is missing or older than the floor</td></tr>
+      <tr><td class="k">Exit codes</td><td>The harness's own code. <code>2</code>: usage, or an unknown run or harness. <code>3</code>: the harness is missing, for every run, or older than the floor</td></tr>
+      <tr><td class="k">Sandbox</td><td>For a Codex run that sets <code>contain</code>, a passed <code>--sandbox</code>, <code>--sandbox=</code> or <code>-s</code> is dropped, so the policy owns the sandbox</td></tr>
     </tbody>
   </table></div>
   <div class="file"><header>.agents/bin/launch <span>rendered for the worked example</span> <button class="copy" type="button" data-copy="launch">Copy</button></header>
@@ -346,7 +369,7 @@ rank: allow = 1, ask = 2, deny = 3</pre></div>
 set -eu
 
 usage() { echo 'usage: .agents/bin/launch [--print] &lt;run&gt; &lt;claude|codex&gt; [args...]' &gt;&amp;2; exit 2; }
-print=; [ "${1:-}" = --print ] &amp;&amp; { print=1; shift; }
+print= owned=; [ "${1:-}" = --print ] &amp;&amp; { print=1; shift; }
 [ $# -ge 2 ] || usage
 run=$1 harness=$2; shift 2
 top=$(git rev-parse --show-toplevel) || exit 2
@@ -358,8 +381,9 @@ older() {   # true when version $1 is older than $2
     for (i = 1; i &lt;= 3; i++) { if (x[i] + 0 &lt; y[i] + 0) exit 0; if (x[i] + 0 &gt; y[i] + 0) exit 1 }
     exit 1 }'
 }
+present() { command -v "$1" &gt;/dev/null || { echo "launch: $1 is not on PATH" &gt;&amp;2; exit 3; }; }
 floor() {
-  command -v "$1" &gt;/dev/null || { echo "launch: $1 is not on PATH" &gt;&amp;2; exit 3; }
+  present "$1"
   have=$("$1" --version | grep -Eo '[0-9]+(\.[0-9]+)+' | head -n1)
   ! older "$have" "$2" || { echo "launch: $1 $have is older than $2" &gt;&amp;2; exit 3; }
 }
@@ -370,44 +394,74 @@ codex_home() {
   mkdir -p "$state" "$base/sessions"
   find "$state" -mindepth 1 -maxdepth 1 -mtime +7 -exec rm -rf {} + 2&gt;/dev/null || true
   home=$(mktemp -d "$state/$run.XXXXXX")
-  if [ -e "$base/auth.json" ]; then ln -s "$base/auth.json" "$home/auth.json"; fi   <span class="c"># absent with keyring storage</span>
+  if [ -e "$base/auth.json" ]; then
+    ln -s "$base/auth.json" "$home/auth.json"
+  else   # Codex may key a keyring login by CODEX_HOME, which is new for each launch
+    echo "launch: $base has no auth.json; a keyring login is untested for launched Codex runs," \
+      "so set cli_auth_credentials_store = \"file\" in $base/config.toml and log in again" &gt;&amp;2
+  fi
   ln -s "$base/sessions" "$home/sessions"
-  if [ -f "$base/config.toml" ]; then cp "$base/config.toml" "$home/config.toml"; fi
-  grep -qF "[projects.\"$main\"]" "$home/config.toml" 2&gt;/dev/null ||
-    printf '\n[projects."%s"]\ntrust_level = "trusted"\n' "$main" &gt;&gt;"$home/config.toml"
-  mkdir "$home/rules" &amp;&amp; cp "$overlay/rules/"*.rules "$home/rules/"
+  # Drops the project's table, which holds trust_level = "untrusted" when the person declined to trust it, so Codex
+  # loads .codex/ and its rules.
+  if [ -f "$base/config.toml" ]; then
+    table="[projects.\"$main\"]" awk '
+      /^[ \t]*\[/ { header = $0; sub(/^[ \t]+/, "", header); sub(/[ \t]+$/, "", header)
+        skip = header == ENVIRON["table"] }
+      skip { next }
+      /^[ \t]*$/ { blank++; next }
+      { for (; blank &gt; 0; blank--) print ""; print }' "$base/config.toml" &gt;"$home/config.toml"
+  fi
+  printf '\n[projects."%s"]\ntrust_level = "trusted"\n' "$main" &gt;&gt;"$home/config.toml"
+  mkdir "$home/rules"
+  for rules in "$overlay/rules/"*.rules; do
+    if [ -f "$rules" ]; then cp "$rules" "$home/rules/"; fi
+  done
   export COOK_CODEX_BASE="$base" CODEX_HOME="$home"
 }
 
+run_codex_owned() { owned=1; run_codex "$@"; }   # for a run whose policy sets the sandbox
+
 run_codex() {   # runs Codex, forwards signals to it, removes the home, keeps its exit code
-  if [ -n "$print" ]; then printf '%s\n' codex "$@"; rm -rf "$home"; exit 0; fi
-  exec 3&lt;&amp;0                          <span class="c"># a background job's stdin is /dev/null otherwise</span>
+  # ralph-tui always passes --sandbox, which Codex lets override the -c sandbox_mode of a run that sets contain.
+  if [ -n "${owned:-}" ]; then
+    count=$#
+    while [ "$count" -gt 0 ]; do
+      arg=$1; shift; count=$((count - 1))
+      case $arg in
+        --sandbox|-s) if [ "$count" -gt 0 ]; then shift; count=$((count - 1)); fi ;;
+        --sandbox=*) ;;
+        *) set -- "$@" "$arg" ;;
+      esac
+    done
+  fi
+  if [ -n "$print" ]; then printf '%s\n' codex "$@"; rm -rf "$home" 2&gt;/dev/null || :; exit 0; fi
+  exec 3&lt;&amp;0                          # a background job's stdin is /dev/null otherwise
   codex "$@" &lt;&amp;3 3&lt;&amp;- &amp;
   pid=$!
-  trap 'kill -TERM "$pid" 2&gt;/dev/null' TERM INT HUP   <span class="c"># a background job ignores INT</span>
+  trap 'kill -TERM "$pid" 2&gt;/dev/null || :' TERM INT HUP   # a background job ignores INT
   status=0
   while :; do
     if wait "$pid"; then status=0; break; else status=$?; fi
-    kill -0 "$pid" 2&gt;/dev/null || break   <span class="c"># a trapped signal interrupted wait: keep waiting</span>
+    kill -0 "$pid" 2&gt;/dev/null || break   # a trapped signal interrupted wait: keep waiting
   done
-  rm -rf "$home"
+  rm -rf "$home" 2&gt;/dev/null || :   # best effort: a leftover home is left for the 7-day sweep
   exit "$status"
 }
 
-go() { if [ -n "$print" ]; then printf '%s\n' "$@"; exit 0; fi; exec "$@"; }
+go() { present "$1"; if [ -n "$print" ]; then printf '%s\n' "$@"; exit 0; fi; exec "$@"; }
 
 case "$run:$harness" in
-  attended:claude|attended:codex)
-    go "$harness" "$@" ;;
+  attended:claude)
+    go claude "$@" ;;
+  attended:codex)
+    go codex "$@" ;;
   worker:claude)
     floor claude 2.1.302
-    go claude --permission-mode dontAsk \
-      --settings "$overlay/settings.json" "$@" ;;
+    go claude --permission-mode dontAsk --settings "$overlay/settings.json" "$@" ;;
   worker:codex)
     floor codex 0.171.0
     codex_home
-    run_codex --dangerously-bypass-hook-trust \
-      -c approval_policy=never -c sandbox_mode=danger-full-access "$@" ;;
+    run_codex_owned --dangerously-bypass-hook-trust -c approval_policy=never -c sandbox_mode=danger-full-access "$@" ;;
   *:claude|*:codex)
     echo "launch: no run named $run in .agents/permission/policy.yaml" &gt;&amp;2; exit 2 ;;
   *) usage ;;
@@ -629,20 +683,23 @@ defaultFlags = ["claude", "--permission-prompts", "none",
 </div></section>
 
 <section class="band" id="tests"><div class="wrap">
-  <h2>Release tests: eight behaviours to confirm before tagging</h2>
+  <h2>Release tests: five passed, one passed with its fallback, three could not run here</h2>
   <div class="scroll"><table class="stack">
-    <thead><tr><th>Test</th><th>Passes when</th><th>If it fails</th></tr></thead>
+    <thead><tr><th>Test</th><th>Passes when</th><th>If it fails</th><th>Result</th></tr></thead>
     <tbody>
-      <tr><td class="k">Overlay turns Claude's sandbox off</td><td><code>sandbox.enabled: false</code> in <code>--settings</code> overrides <code>true</code> in the base</td><td>Cook refuses <code>contain: external</code> in a run when the base run sets <code>contain: harness</code></td></tr>
-      <tr><td class="k"><code>dontAsk</code> from project settings</td><td><code>permissions.defaultMode: "dontAsk"</code> in the base starts plain sessions in <code>dontAsk</code></td><td><code>approvals: none</code> on the base run renders nothing for Claude, with a note</td></tr>
-      <tr><td class="k">Denies in an untrusted Claude workspace</td><td>Project deny entries still apply before trust is accepted</td><td>The README requires transport to accept trust before any launch</td></tr>
-      <tr><td class="k">Codex auto reviewer, interactive</td><td>A reviewer answers in an interactive session</td><td><code>approvals: auto</code> renders only <code>on-request</code> for Codex, with a note</td></tr>
-      <tr><td class="k">Claude without auto mode</td><td>A run with <code>approvals: auto</code>, where the base run sets <code>approvals: human</code>, starts in default mode and refuses what would prompt under <code>-p</code></td><td>Cook refuses that combination</td></tr>
-      <tr><td class="k">Cancelling a Codex run</td><td>TERM to the launcher stops Codex at once, removes the home and exits 143; stdin still reaches Codex (shape tested with <code>sh</code> and a stand-in child, not with Codex)</td><td>Fix before release; no fallback</td></tr>
-      <tr><td class="k">Codex login in the OS keyring</td><td>A launched run whose person stores credentials in the keyring starts logged in</td><td>The README tells such a person to use file storage for launched runs</td></tr>
-      <tr><td class="k">Nested launch from a worktree</td><td>A Codex run launched inside another, in a linked worktree, is logged in as the person and applies project and run rules</td><td>Copy <code>auth.json</code> instead of linking it</td></tr>
+      <tr><td class="k">Overlay turns Claude's sandbox off</td><td><code>sandbox.enabled: false</code> in <code>--settings</code> overrides <code>true</code> in the base</td><td>Cook refuses <code>contain: external</code> in a run when the base run sets <code>contain: harness</code></td><td>Passed, Claude Code 2.1.341</td></tr>
+      <tr><td class="k"><code>dontAsk</code> from project settings</td><td><code>permissions.defaultMode: "dontAsk"</code> in the base starts plain sessions in <code>dontAsk</code></td><td><code>approvals: none</code> on the base run renders nothing for Claude, with a note</td><td>Passed, Claude Code 2.1.341</td></tr>
+      <tr><td class="k"><code>dontAsk</code> floor</td><td><code>claude --permission-mode dontAsk -p</code> on 2.1.302 refuses an unlisted command</td><td>Raise the floor to the lowest version that passes</td><td>Not run: only 2.1.341 installed; floor stays 2.1.302</td></tr>
+      <tr><td class="k">Denies in an untrusted Claude workspace</td><td>Project deny entries still apply before trust is accepted</td><td>The README requires transport to accept trust before any launch</td><td>Passed, Claude Code 2.1.341</td></tr>
+      <tr><td class="k">Codex auto reviewer, interactive</td><td>A reviewer answers in an interactive session</td><td><code>approvals: auto</code> renders only <code>on-request</code> for Codex, with a note</td><td>Not run: needs an interactive session</td></tr>
+      <tr><td class="k">Claude without auto mode</td><td>A run with <code>approvals: auto</code>, where the base run sets <code>approvals: human</code>, starts in default mode and refuses what would prompt under <code>-p</code></td><td>Cook refuses that combination</td><td>Cook refuses the combination; no probe needed</td></tr>
+      <tr><td class="k">Cancelling a Codex run</td><td>TERM to the launcher stops Codex at once, removes the home and exits 143; stdin still reaches Codex</td><td>Fix before release; no fallback</td><td>Passed, codex-cli 0.171.0: launcher exited 143 within 0.2 s, Codex and its command gone within 1 s, home removed, piped prompt reached Codex</td></tr>
+      <tr><td class="k">Codex login in the OS keyring</td><td>A launched run whose person stores credentials in the keyring starts logged in</td><td>The launcher warns when <code>auth.json</code> is absent; the docs advise file storage for launched runs</td><td>Not run: the test machine stores the login in a file</td></tr>
+      <tr><td class="k">Nested launch from a worktree</td><td>A Codex run launched inside another, in a linked worktree, is logged in as the person and applies project and run rules</td><td>Copy <code>auth.json</code> instead of linking it</td><td>Passed, codex-cli 0.171.0</td></tr>
+      <tr><td class="k">ralph-tui's Codex plugin and <code>sandbox</code></td><td>With no <code>sandbox</code> option, the plugin passes no <code>--sandbox</code></td><td>The launcher drops a passed <code>--sandbox</code> for a run that sets <code>contain</code></td><td>Failed as worded: the plugin always passes <code>--sandbox</code>. Fallback applied; with it, a contained run reported <code>danger-full-access</code> (ralph-tui 0.12.0)</td></tr>
     </tbody>
   </table></div>
+  <p>A probe also found that a Codex run's home could not always be removed after a normal exit; the launcher now keeps Codex's exit code (see Changes in revision 11).</p>
 </div></section>
 
 <section class="band" id="delivery"><div class="wrap">
