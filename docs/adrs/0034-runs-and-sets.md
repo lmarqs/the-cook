@@ -68,8 +68,8 @@ takes effect in each run it names, as written.
   and never take effect, and a run that leaves out a set the base grants would keep that grant without saying so.
   Refusing these keeps the rendered files equal to the policy. A base with `approvals: human` turns Claude's auto mode
   off in every session, so a run's `auto` could not take effect over it. `network` under an external container has no
-  harness sandbox to apply to. Each refused case is one the team can rewrite; the trade is that a policy with a contradiction
-  renders nothing until it is fixed.
+  harness sandbox to apply to. Each refused case is one the team can rewrite; the trade is that a policy with a
+  contradiction renders nothing until it is fixed.
 - **4.** Leaving a choice out is a decision too, and an unattended run that will stall should be visible in review.
   An ingredient has no other output, so the list is a file in the diff of every cook.
 - **5.** The bypass lock has no Codex form, derives nothing and cannot differ per run, since no `--settings` file lifts

@@ -1,6 +1,6 @@
 ---
 name: agents-layout
-description: Shared .agents/ layout that gives every harness in a repository the same instructions, permissions, skills and subagents. Use it to adopt the layout; change agent instructions, permissions, roles, skills, subagents or memory; investigate an agent that ignores the setup or runs what the team did not expect; or learn why the layout is shaped this way. Not for the repository's own code, or a person's harness settings outside this repository.
+description: Shared .agents/ layout that gives every harness in a repository the same instructions, permissions, skills and subagents. Use it to adopt the layout; change agent instructions, permissions, runs, skills, subagents or memory; investigate an agent that ignores the setup or runs what the team did not expect; or learn why the layout is shaped this way. Not for the repository's own code, or a person's harness settings outside this repository.
 argument-hint: "[adopt | review [--fix]]"
 ---
 
@@ -21,8 +21,9 @@ The words after the skill's name choose a procedure.
 
 One repository, many ways of working: one person runs a harness at the keyboard, another leaves a different one
 working alone, a third has one harness coordinate another's workers through a loop runner. The layout gives all of
-them the same knowledge and the same agreed permissions, and leaves each run free to pick its harness, model, mode
-and role.
+them the same knowledge and the same agreed permissions. The policy names the kinds of run the team uses, such as an
+attended session and an unattended worker, and what each may do; each person still picks the harness and model, and
+every choice the policy leaves out.
 
 ## Owners
 
@@ -33,7 +34,7 @@ Every file here has one owner. Most surprises come from editing a file someone e
 | The team | `AGENTS.md`, `.agents/permission/policy.yaml`, `.agents/skills/`, `hooks/` with its own session-start scripts in `hooks/session-start.d/`, `memory/`, `agents/`, `.agents/README.md`, and every key in the adapter files that Cook does not own | Editing and committing, through review |
 | Cook | `.agents/skills/agents-layout/` | Cooking `io.github.lmarqs.cookbook:agents#seed` with a new release |
 | A tool's recipe | A script in `.agents/hooks/session-start.d/`, at the path the person names by a parameter of that recipe | Cooking that recipe with that parameter |
-| Cook | The renders: from the policy, `permissions` in `.agents/adapters/claude/settings.json`, `sandbox_mode`, `approval_policy` and `sandbox_workspace_write.network_access` in `.agents/adapters/codex/config.toml`, `.agents/adapters/codex/rules/cook.rules` and `.agents/adapters/claude/roles/`; from `.agents/agents/`, `.agents/adapters/<harness>/agents/` | Cooking `io.github.lmarqs.cookbook:agents#connect` after a team file changes |
+| Cook | The renders: from the policy's base run, `permissions.allow`, `ask`, `deny`, `disableAutoMode`, `defaultMode` and `sandbox.enabled` in `.agents/adapters/claude/settings.json`, `approval_policy`, `approvals_reviewer`, `sandbox_mode` and `sandbox_workspace_write.network_access` in `.agents/adapters/codex/config.toml`, and `.agents/adapters/codex/rules/cook.rules`, each only while the policy sets it; from its other runs, `.agents/runs/` and `.agents/bin/launch`; from `.agents/agents/`, `.agents/adapters/<harness>/agents/` | Cooking `io.github.lmarqs.cookbook:agents#connect` after a team file changes |
 | Cook | The wiring: `.agents/hooks/session-start` and `hooks.SessionStart` in `.agents/adapters/claude/settings.json` and `.agents/adapters/codex/hooks.json`; the links in `.claude/` and `.codex/`; the `harnesses` section of `.gitignore` | Cooking `io.github.lmarqs.cookbook:agents#connect` |
 | Each person | `.claude/settings.local.json` | Nobody else; Cook never writes it and git ignores it |
 | A loop runner | Its own configuration and the worktrees it creates | Whoever sets it up; it reads the layout through [the contract](references/design.md#worktrees-and-loop-runners) |
@@ -87,7 +88,7 @@ Everything the team shares with agents, apart from `AGENTS.md` and the policy, g
 | Know what Claude Code or Codex reads, trusts and enforces here, and how it was tested | [references/claude.md](references/claude.md), [references/codex.md](references/codex.md) |
 | Make a change: which file to edit for it, and what to run after | [references/changes.md](references/changes.md) |
 | Understand why the layout is shaped this way, or argue for changing it | [references/design.md](references/design.md) |
-| Know what a term of the layout means, such as role, subagent or adapter | [references/glossary.md](references/glossary.md) |
+| Know what a term of the layout means, such as run, set, subagent or adapter | [references/glossary.md](references/glossary.md) |
 
 ## Guidance
 
@@ -97,8 +98,13 @@ Everything the team shares with agents, apart from `AGENTS.md` and the policy, g
 - **Keep `CLAUDE.md`, `.claude/CLAUDE.md` and `CLAUDE.local.md` out of the repository.** While any of them exists in
   the directory of an `AGENTS.md` or one above, Claude stops reading that `AGENTS.md`. `.gitignore` keeps them out of
   commits; a local one still affects whoever has it.
-- **Widen in `commands`, narrow in roles.** A role only adds denies, so a worker never gets more than a person at the
-  keyboard. When a role needs something `commands` lacks, that is a change for everyone; agree it with the team.
+- **Set a choice only where the team agrees on it.** `approvals`, `contain` and `network` are optional: a run that
+  leaves one out renders nothing for it, and each person's or machine's settings decide. Set one on the base run only
+  when it is right for every person, since every plain session loads it
+  ([references/design.md](references/design.md#choices-are-optional-consistency-is-enforced)).
+- **Start every run but the base through `.agents/bin/launch`.** A run's overlay takes effect only through the
+  launcher; a plain `claude` or `codex` loads the base run alone. After a cook, read `.agents/runs/README.md` for what
+  each run leaves to the machine.
 - **Use `ask` for the commands a person must approve, and for nothing else.** An interactive Claude session
   starts in auto mode, where a classifier decides each command the policy does not list, so `ask` is what brings a
   person in
@@ -111,6 +117,6 @@ Everything the team shares with agents, apart from `AGENTS.md` and the policy, g
 - **Cook every harness the team uses.** `#connect` removes what it wrote for harnesses left out, and those files are
   committed, so cooking only your own harness removes a teammate's.
 - **Keep secrets out of `.agents/`.** Everything there is committed and read by every agent.
-- **Treat the policy as an agreement, not a lock.** While `bypass` is `refuse`, Claude refuses its bypass flags, but
-  `claude --setting-sources user` or `codex exec --ignore-rules` still skips the policy on one machine. A rule every
-  machine must obey belongs in the organization's managed settings.
+- **Treat the policy as an agreement, not a lock.** While the team's `disableBypassPermissionsMode` is `"disable"`,
+  Claude refuses its bypass flags, but `claude --setting-sources user` or `codex exec --ignore-rules` still skips the
+  policy on one machine. A rule every machine must obey belongs in the organization's managed settings.
