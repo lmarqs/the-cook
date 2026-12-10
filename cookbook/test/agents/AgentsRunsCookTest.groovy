@@ -30,6 +30,7 @@ class AgentsRunsCookTest {
   ['approval_policy', 'approvals_reviewer', 'sandbox_mode', 'sandbox_workspace_write']
   private static final String BASE_RUN = "  attended:                # no choices: each person's settings decide\n"
   private static final String LAUNCHER = '.agents/bin/launch'
+  private static final String SUMMARY = '.agents/runs/README.md'
   private static final List<String> WORKER_CODEX =
   '--dangerously-bypass-hook-trust -c approval_policy=never -c sandbox_mode=danger-full-access'.split(' ')
   // Stands in for claude and codex: prints STUB_VERSION, or logs CODEX_HOME and its arguments, copies the home to
@@ -391,8 +392,9 @@ runs:
     allow: [build]
 '''
     connect(kitchen, ['claude', 'codex']).commit()
-    assert !new File(kitchen, '.agents/runs').exists()
-    assert !new File(kitchen, 'cook.lock').text.contains('.agents/runs')
+    assert new File(kitchen, '.agents/runs').list() as List == ['README.md']
+    assert new File(kitchen, 'cook.lock').readLines().findAll { it.contains('.agents/runs') } ==
+    ["        - \"${SUMMARY}\"".toString()]
   }
 
   @Test void rendersTheLauncherForTheWorkedExample() {
@@ -408,6 +410,74 @@ runs:
     new File(kitchen, '.agents/permission/policy.yaml').text = 'version: 3\n'
     connect(kitchen, ['claude', 'codex']).commit()
     assert !launcher.exists()
+  }
+
+  @Test void summarisesWhatEachRunLeavesToThePersonOrTheMachine() {
+    def kitchen = kitchen(fixture('policy.yaml'))
+    def summary = new File(kitchen, SUMMARY)
+
+    connect(kitchen, ['claude', 'codex']).commit()
+
+    assert summary.text == fixture('runs-README.md')
+    assert new FileTarget(SUMMARY) in owned(kitchen)
+
+    connect(kitchen, ['claude']).commit()
+    def withoutCodex = fixture('runs-README.md')
+        .readLines()
+        .findAll { !it.contains('Codex') }
+    assert summary.text == withoutCodex.collect { "${it}\n" }.join('')
+
+    new File(kitchen, '.agents/permission/policy.yaml').text = 'version: 3\n'
+    connect(kitchen, ['claude']).commit()
+    assert !summary.exists()
+  }
+
+  @Test void summarisesAPolicyWithoutABaseAndItsWarnings() {
+    def kitchen = kitchen('''\
+version: 3
+sets:
+  build: [[./gradlew]]
+  github: [[gh], {claude: "mcp__github__*"}]
+runs:
+  attended:
+    allow: [build]
+    ask: [github]
+  online:
+    approvals: auto
+    contain: harness
+    network: on
+    allow: [build]
+  sandboxed:
+    contain: harness
+  open: {}
+''')
+
+    connect(kitchen, ['claude', 'codex']).commit()
+
+    assert new File(kitchen, SUMMARY).text == '''\
+# Runs
+
+Written by io.github.lmarqs.cookbook:agents#connect from .agents/permission/policy.yaml; cook it again to update it.
+Start a run with `.agents/bin/launch <run> <claude|codex> [arguments...]`; `--print` shows the command.
+
+No base: plain sessions follow each person's settings; the policy applies only to launched runs.
+
+- attended: approvals and contain are left to the machine.
+  Codex does not enforce: mcp__github__*.
+  Codex limits MCP tools with mcp_servers.<id>.disabled_tools in .agents/adapters/codex/config.toml.
+- online: every choice is set.
+  Warning: Codex's sandbox with network on reaches a local Docker socket.
+- sandboxed: approvals and network are left to the machine.
+- open: approvals and contain are left to the machine.
+'''
+
+    new File(kitchen, '.agents/permission/policy.yaml').text =
+        'version: 3\nbase: attended\nruns:\n  attended:\n    contain: external\n'
+    connect(kitchen, ['claude', 'codex']).commit()
+    assert new File(kitchen, SUMMARY).readLines().drop(5) == [
+      '- attended (base): approvals is left to each person.',
+      '  Warning: every plain session runs without the harness sandbox.',
+    ]
   }
 
   @Test void printsEachRunsCommand() {

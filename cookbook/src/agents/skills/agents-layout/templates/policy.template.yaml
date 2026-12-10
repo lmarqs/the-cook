@@ -1,23 +1,38 @@
 # What coding agents may do in this repository, whoever runs them, with whichever harness or model. Cooking
-# io.github.lmarqs.cookbook:agents#connect renders this file into each harness's settings under .agents/adapters/;
-# edit it, then cook again. The agents-layout skill in .agents/skills/ documents every field.
+# io.github.lmarqs.cookbook:agents#connect renders this file into each harness's settings under .agents/adapters/,
+# into an overlay per run under .agents/runs/, and into .agents/bin/launch, which starts a run:
+# `.agents/bin/launch <run> <claude|codex>`. Edit this file, then cook again; .agents/runs/README.md then says what
+# each run leaves to each person or the machine. The agents-layout skill in .agents/skills/ documents every field.
 
 # The policy format; only version 3 is read.
 version: 3
 
-# The run the shared config every session loads is generated from. Without it, plain sessions follow each person's
-# settings and the policy applies only to launched runs.
+# Optional: the run the shared config every session loads, .claude/settings.json and .codex/, is generated from.
+# Without it, the shared config gets no permission keys: plain sessions follow each person's settings, and the
+# policy applies only to launched runs.
 base: attended
 
-# Named lists of entries. An entry is the literal words a command starts with: [git, push] covers
-# `git push origin main`; a nested list holds alternatives for one word. {claude: "<rule>"} is a whole Claude rule.
+# Named lists of entries. A set says which commands or tools, never what may happen to them: the runs decide. An
+# entry is the literal words a command starts with: [git, push] covers `git push origin main`; a nested list holds
+# alternatives for one word. {claude: "<rule>"} is a whole Claude rule, which Codex cannot enforce. Every set must
+# be named by a run.
 sets: {}
 
-# Named runs: the sets each allows, asks and denies, and its approvals, contain and network choices.
+# Named runs, each a kind of agent session. A run decides per set: allow, ask or deny list set names. With a base,
+# another run gets none of the sets the base grants unless it lists them, and cannot loosen what the base decides.
+# Each choice is optional; when a run leaves one out, Cook writes nothing for it and each person's settings decide:
+# - approvals: human, auto or none: who answers what would prompt; with none, nobody does and it is refused.
+# - contain: harness or external: the harness's own sandbox, or a container or jail around the run.
+# - network: on or off, whether the harness's sandbox reaches the network; only with contain: harness.
+# This starter's base run grants nothing.
 runs:
   attended: {}
 
-# This starter grants nothing. An example to start from, with a contained worker that the base cannot loosen:
+# Claude's bypass mode is not a policy field: to refuse it in every session, write
+# "permissions": {"disableBypassPermissionsMode": "disable"} in .agents/adapters/claude/settings.json yourself;
+# Cook leaves that key, permissions.disableBypassPermissionsMode, as you write it.
+
+# An example to start from: a base that sets no containment, and a contained worker that the base cannot loosen.
 #
 #   sets:
 #     build:       [[./gradlew], [mise, run, [check, test, lint]]]
@@ -27,12 +42,16 @@ runs:
 #     git-rewrite: [[git, [rebase, reset]], {claude: "Bash(git push * --force*)"}]
 #     github:      [[gh], {claude: "mcp__github__*"}]
 #     packages:    [[npm, install]]
+#
 #   runs:
-#     attended:
+#     attended:                # no choices: each person's settings decide
 #       allow: [build, git-read, git-write, github]
 #       deny:  [git-rewrite]
+#       # git-publish, packages: unlisted, so each person's mode decides
+#
 #     worker:
 #       approvals: none
 #       contain: external
 #       allow: [build, git-read, git-write, git-publish, packages]
 #       deny:  [git-rewrite]
+#       # github is not listed: denied in this run

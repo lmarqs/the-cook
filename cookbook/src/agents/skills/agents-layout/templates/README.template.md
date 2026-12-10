@@ -46,21 +46,18 @@ Cook's own options.
 
 ## Launching
 
-The developer role is the base, with no role file. Add `--model <model>` to any line. The roles below are examples:
-a role exists when `permission/policy.yaml` defines it.
+A run is a kind of session that `permission/policy.yaml` declares under `runs`. Start one through the launcher, which
+adds the flags and the overlay in `runs/<run>/` the run sets; arguments after the harness, such as `--model <model>`,
+pass through to it. `--print` before the run prints the command instead of running it. `runs/README.md` lists each
+run and what it leaves to each person or the machine.
 
-| Harness | Mode | Role | Command |
-| --- | --- | --- | --- |
-| Claude | attended | developer | `claude` |
-| Claude | attended | reviewer | `claude --settings .agents/adapters/claude/roles/reviewer.json` |
-| Claude | unattended | developer | `claude -p --permission-prompts none "<task>"` |
-| Claude | unattended | worker | `claude -p --permission-prompts none --settings .agents/adapters/claude/roles/worker.json "<task>"` |
-| Claude | unattended, auto | worker | `claude -p --permission-mode auto --settings .agents/adapters/claude/roles/worker.json "<task>"` |
-| Codex | attended | developer | `codex` |
-| Codex | unattended | developer | `codex exec -c approval_policy=never "<task>"` |
+| Harness | Command |
+| --- | --- |
+| Claude | `.agents/bin/launch <run> claude [arguments...]` |
+| Codex | `.agents/bin/launch <run> codex [arguments...]` |
 
-Codex has no roles: it has no option that adds a rules file to one run, so every Codex run gets the policy's
-`commands` alone. A role's denies reach only Claude runs.
+A plain `claude` or `codex` loads the settings generated from the policy's base run, when it names one, and each
+person's own settings.
 
 Claude applies the project's allow rules only in a workspace someone has trusted, so start `claude` here once,
 interactively, before relying on unattended runs. Codex loads `.codex/rules` only in a trusted project. A worktree of

@@ -65,6 +65,7 @@ recipes:
       files:
         - ".agents/bin/launch"
         - ".agents/hooks/session-start"
+        - ".agents/runs/README.md"
       links:
         - ".claude/settings.json"
         - ".claude/skills"
@@ -105,6 +106,36 @@ recipes:
     assert new File(kitchen, '.gitignore').readLines()[1] ==
     '# io.github.lmarqs.cookbook:agents#connect --harness=codex'
     assert !new File(kitchen, 'cook.lock').text.contains('.claude/')
+  }
+
+  @Test void theStarterPolicyIsVersion3WithABaseAndItsExampleIsValid() {
+    def kitchen = kitchen()
+    publishDirectory(kitchen, 'agents')
+    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [:]).commit()
+    def policy = new File(kitchen, '.agents/permission/policy.yaml')
+    def starter = policy.text
+    def connect = { -> cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude', 'codex']]) }
+
+    assert starter == new File(TEMPLATES, 'policy.template.yaml').text
+    assert starter.readLines().findAll { it && !it.startsWith('#') } ==
+    ['version: 3', 'base: attended', 'sets: {}', 'runs:', '  attended: {}']
+    assert starter.contains('permissions.disableBypassPermissionsMode')
+    connect().commit()
+    assert new File(kitchen, '.agents/runs/README.md').readLines().drop(5) ==
+    ['- attended (base): approvals and contain are left to each person.']
+
+    // The commented example is the worked example's sets and runs, line for line.
+    def example = starter.readLines()
+        .findAll { it.startsWith('#   ') }
+        .collect { it.substring(4) }
+    def worked = fixture('policy.yaml')
+        .readLines()
+        .drop(2)
+        .findAll { it }
+    assert example == worked
+    policy.text = 'version: 3\nbase: attended\n' + example.join('\n') + '\n'
+    connect().commit()
+    assert new File(kitchen, '.agents/runs/README.md').text == fixture('runs-README.md')
   }
 
   @Test void theAgentsTemplateKeepsItsFixedTextWithinBudgetAndMarksEveryBlankTheSameWay() {
@@ -344,6 +375,7 @@ recipes:
       '.agents/hooks/session-start',
       '.agents/memory/.gitkeep',
       '.agents/permission/policy.yaml',
+      '.agents/runs/README.md',
       '.agents/skills/.gitkeep',
       '.agents/skills/agents-layout/SKILL.md',
       '.agents/skills/agents-layout/agents/openai.yaml',
@@ -696,6 +728,7 @@ CLAUDE.local.md
       '.agents/adapters/codex/hooks.json',
       '.agents/bin/launch',
       '.agents/hooks/session-start',
+      '.agents/runs/README.md',
       '.claude/settings.json',
       '.claude/skills',
       '.codex/hooks.json',

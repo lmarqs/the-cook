@@ -10,9 +10,12 @@ package io.github.lmarqs.cookbook.agents
  * `.agents/permission/policy.yaml`; skill file trees under `.agents/skills/`, each with `SKILL.md` and its supporting
  * resources; the shared directories `.agents/skills/`, `.agents/hooks/`, `.agents/memory/` and `.agents/agents/`,
  * described in `.agents/README.md`; one Markdown file per shared subagent under `.agents/agents/`, front matter with
- * `name`, `description` and a `claude` and a `codex` map, then the prompt; and the POSIX `sh` dispatcher
+ * `name`, `description` and a `claude` and a `codex` map, then the prompt; the POSIX `sh` dispatcher
  * `.agents/hooks/session-start`, which turns the output of the scripts in `.agents/hooks/session-start.d/` into the
- * JSON session context Claude Code 2.1.306 and Codex 0.160.1 both take.
+ * JSON session context Claude Code 2.1.306 and Codex 0.160.1 both take; the POSIX `sh` launcher `.agents/bin/launch`,
+ * which starts each run of the policy on Claude Code 2.1.302 or codex-cli 0.171.0 or later with the flags the run sets
+ * and its overlay, which each harness writes under `.agents/runs/<run>/<harness>/`; and the Markdown summary
+ * `.agents/runs/README.md`, which says what each run leaves to each person or the machine.
  *
  * ## Instances
  *
@@ -225,8 +228,8 @@ class Agents {
 
   /**
    * Seeds `.agents/permission/policy.yaml` with the `agents-layout` skill's `templates/policy.template.yaml` when
-   * absent, once the policy is read: a policy that grants nothing, with comments explaining each field and an
-   * example; never owned.
+   * absent, once the policy is read: a version 3 policy whose base run, `attended`, grants nothing, with comments
+   * explaining each field and the worked example; never owned.
    */
   @Seed(path = '.agents/permission/policy.yaml')
   String starterPolicy() {
@@ -347,12 +350,92 @@ class Agents {
     resource('bin/launch').replace('  #cases\n', cases.collect { "${it}\n" }.join(''))
   }
 
+  /**
+   * `.agents/runs/README.md`, once `permit` is given a harness and the policy has a run: how to start a run, then one
+   * entry per run in policy order. An entry names the choices the run leaves out, to each person for the base run and
+   * to the machine for any other, `network` only under `contain: harness`; for the base run, the sets it leaves to
+   * each person's mode; once Codex is given, the Claude rules its Codex rules cannot enforce, and the Codex key that
+   * limits a denied or asked MCP tool; and a warning for `network: on` and for a base run with `contain: external`.
+   * Without a base, a line saying so opens the list.
+   */
+  @File(path = '.agents/runs/README.md')
+  String runsSummary() {
+    if (!permitted || !permittedPolicy?.runs) {
+      return null
+    }
+
+    def policy = permittedPolicy
+    def codex = permitted.any { it.name == 'codex' }
+    def head = [
+      '# Runs',
+      '',
+      'Written by io.github.lmarqs.cookbook:agents#connect from .agents/permission/policy.yaml; cook it again to ' +
+      'update it.',
+      'Start a run with `.agents/bin/launch <run> <claude|codex> [arguments...]`; `--print` shows the command.',
+      '',
+    ] + (policy.base ? [] : [
+      "No base: plain sessions follow each person's settings; the policy applies only to launched runs.",
+      '',
+    ])
+    def entries = policy.runs.values().collectMany { run -> summary(run, policy, codex) }
+    (head + entries).collect { "${it}\n" }.join('')
+  }
+
   /** Whole files under `.agents/skills/<name>/`, when skills are added. */
   @Files(path = '.agents/skills')
   Map<String, String> skillFiles() {
     skills.collectEntries { name ->
       resources("skills/${name}").collectEntries { path, body -> ["${name}/${path}", body] }
     } ?: null
+  }
+
+  /** The summary lines of `run`: its entry, then each further line indented under it. */
+  private static List<String> summary(Run run, Policy policy, boolean codex) {
+    def base = policy.isBase(run)
+    def applying = ['approvals', 'contain'] + (run.contain == 'harness' ? ['network'] : [])
+    def left = applying.findAll { run[it] == null }
+    def who = base ? 'each person' : 'the machine'
+    def first = left ? "${joined(left)} ${left.size() == 1 ? 'is' : 'are'} left to ${who}." : 'every choice is set.'
+    List<String> more = []
+
+    if (base) {
+      def unlisted = policy.sets.keySet().findAll { !run.decision(it) }
+
+      if (unlisted) {
+        more << "Sets left to each person's mode: ${unlisted.join(', ')}.".toString()
+      }
+    }
+
+    if (codex) {
+      def decisions = base ? run.decisions : policy.overlay(run)
+      def unenforced = ['allow', 'ask', 'deny'].collectMany { decision ->
+        policy.entries(decisions[decision])
+            .findAll { it.claude }
+            .collect { [decision, it.claude] }
+      }
+
+      if (unenforced) {
+        more << "Codex does not enforce: ${unenforced.collect { it[1] }.join(', ')}.".toString()
+      }
+
+      if (unenforced.any { decision, rule -> decision != 'allow' && rule.startsWith('mcp__') }) {
+        more << 'Codex limits MCP tools with mcp_servers.<id>.disabled_tools in .agents/adapters/codex/config.toml.'
+      }
+    }
+
+    if (run.network == 'on') {
+      more << "Warning: Codex's sandbox with network on reaches a local Docker socket."
+    }
+
+    if (base && run.contain == 'external') {
+      more << 'Warning: every plain session runs without the harness sandbox.'
+    }
+
+    ["- ${run.name}${base ? ' (base)' : ''}: ${first}".toString()] + more.collect { "  ${it}".toString() }
+  }
+
+  private static String joined(List<String> words) {
+    words.size() == 1 ? words[0] : "${words[0..-2].join(', ')} and ${words[-1]}"
   }
 
   private static String shellQuoted(String value) {
