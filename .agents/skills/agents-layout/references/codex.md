@@ -58,9 +58,9 @@ for that one launch.
 | Step | What the launcher does | Why |
 | --- | --- | --- |
 | Where | A new directory per launch, `${XDG_STATE_HOME:-~/.local/state}/cook/codex/<run>.XXXXXX` | Parallel runs, such as a loop runner's workers, never share one |
-| Login | Links the person's `auth.json` only when it exists | A login kept in the OS keyring has none |
+| Login | Links the person's `auth.json` when it exists; otherwise warns on standard error and goes on | A login kept in the OS keyring has none, and whether a launched run finds it is untested: until the release test passes, use file storage, `cli_auth_credentials_store = "file"`, for launched runs |
 | Sessions | Links the person's `sessions/`, creating it first, and not `history.jsonl` | Two homes sharing `sessions/` write cleanly, a dangling `sessions` link loses every rollout silently, and `codex exec` writes no history (tested on 0.171.0) |
-| Configuration | Copies the person's `config.toml`, which carries `cli_auth_credentials_store` for a keyring login, and adds trust for the main checkout | Codex trusts a worktree when its own path or the main checkout's is trusted (tested on 0.171.0) |
+| Configuration | Copies the person's `config.toml`, which carries `cli_auth_credentials_store` for a keyring login, without its table for the main checkout, then adds that table with `trust_level = "trusted"` | Codex trusts a worktree when its own path or the main checkout's is trusted (tested on 0.171.0); a person who declined to trust the project has `trust_level = "untrusted"` there, under which Codex skips `.codex/` and `cook.rules` |
 | Rules | Copies the run's `run.rules` into the home's `rules/` | A composed home authenticates and applies both rule sets (tested on 0.171.0) |
 | Nesting | Keeps the person's home in `COOK_CODEX_BASE` | A run that launches another links the person's login, not its own |
 | Cleanup | Removes the home when Codex exits, keeping Codex's exit code if that fails; at each launch, removes homes older than 7 days | A sweep by age alone would delete a long run's home mid-run; a child Codex 0.171.0 leaves behind, such as a plugin marketplace sync, can still be writing into the home |
@@ -76,8 +76,9 @@ is at least 0.171.0, the tested version.
 Tested on 0.171.0 with a real Codex: TERM to the launcher while Codex ran a command stopped Codex and the command
 within 0.2 s and removed the home; a prompt piped to the launcher reached `codex exec -`; and a Codex run launched
 inside another, in a linked worktree, linked the person's login through `COOK_CODEX_BASE`, answered, and refused both
-the project's and the run's `forbidden` commands. Not tested, a release test: that a person whose login is in the OS
-keyring starts a launched run logged in.
+the project's and the run's `forbidden` commands. Not tested, a release test: whether a person whose login is in the
+OS keyring starts a launched run logged in. Codex may key the keyring entry by `CODEX_HOME`, which is new for each
+launch (inference), so use file storage for launched runs until that test passes.
 
 ## Trust
 

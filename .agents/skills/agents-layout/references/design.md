@@ -316,7 +316,8 @@ says what each harness does when a runner keeps its bypass flags.
 
 A harness's bypass mode runs every command that is not denied, without asking, and most loop runners start agents in
 it by default. Claude refuses its bypass flags while `permissions.disableBypassPermissionsMode` is `"disable"` in any
-settings layer, and no flag or `--settings` file lifts it ([claude.md](claude.md#bypass-mode)).
+settings layer; no `--settings` file lifts it, and no flag except `--setting-sources user`, which skips all project
+settings ([claude.md](claude.md#bypass-mode)).
 
 A field belongs in the policy only when Cook translates it per harness, computes something from it, or applies it per
 run. The lock is one Claude key, with no Codex form; nothing derives from it; and it cannot differ per run, since no

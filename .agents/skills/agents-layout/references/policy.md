@@ -154,8 +154,8 @@ never passes `--setting-sources`, `--dangerously-skip-permissions`, `--permissio
 | Exit code | When |
 | --- | --- |
 | The harness's own | The harness ran |
-| `2` | Usage, an unknown harness, or a run the policy does not name: `launch: no run named <run> in .agents/permission/policy.yaml` |
-| `3` | The harness is not on `PATH`, or older than its floor |
+| `2` | Usage, an unknown harness, a run the policy does not name: `launch: no run named <run> in .agents/permission/policy.yaml`, or a harness `#connect` was not given: `launch: run <run> is not connected to <harness>` |
+| `3` | The harness is not on `PATH`, for every run, or older than its floor |
 
 TERM, INT and HUP sent to the launcher reach Codex as TERM; Claude runs in the launcher's place and gets signals
 directly.
