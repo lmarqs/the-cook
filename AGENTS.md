@@ -90,7 +90,7 @@ Commands agents may run are set in `.agents/permission/policy.yaml`. A refusal i
 - How Cook cooks a recipe: [core/README.md](core/README.md); how cookbooks are fetched:
   [infra/README.md](infra/README.md).
 - Known traps by feature: [docs/features/traps.md](docs/features/traps.md).
-- Agent permissions, roles and launch commands: [.agents/README.md](.agents/README.md) and the `agents-layout` skill.
+- Agent permissions, runs and launch commands: [.agents/README.md](.agents/README.md) and the `agents-layout` skill.
 <!-- cook:begin io.github.lmarqs.cookbook:ralph#ralph-tui/ralph-tui -->
 <!-- io.github.lmarqs.cookbook:ralph#ralph-tui --harness=claude --harness=codex --worktree-setup=.worktrees/setup --worktree-teardown=.worktrees/teardown --tracker=beads --tracker=json --instructions=AGENTS.md -->
 - Loop runs: `.ralph-tui/bin/run <name> --agent <entry> --epic <id>`, or `--prd <file>`, runs ralph-tui in

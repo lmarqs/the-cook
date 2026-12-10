@@ -3,7 +3,7 @@ version: 1
 recipes:
   - name: "io.github.lmarqs.cookbook:agents#connect"
     source: "io.github.lmarqs.cookbook:agents:0.0.0#connect"
-    sha256: "67a6f4dba9c76bd5041536517aee770d9555e9448aa17237e7f8523a974be324"
+    sha256: "f0e29b8bc9452aa510e60ef2c09476c4c4fd79bca60b583e80e05f91d783dc18"
     arguments:
       "harness": ["claude","codex"]
       "worktree-setup": [".worktrees/setup"]
@@ -22,27 +22,24 @@ recipes:
         - file: ".agents/adapters/claude/settings.json"
           path: ["hooks","WorktreeRemove"]
         - file: ".agents/adapters/claude/settings.json"
-          path: ["permissions"]
-        - file: ".agents/adapters/codex/config.toml"
-          path: ["approval_policy"]
-        - file: ".agents/adapters/codex/config.toml"
-          path: ["sandbox_mode"]
-        - file: ".agents/adapters/codex/config.toml"
-          path: ["sandbox_workspace_write","network_access"]
+          path: ["permissions","allow"]
+        - file: ".agents/adapters/claude/settings.json"
+          path: ["permissions","deny"]
         - file: ".agents/adapters/codex/hooks.json"
           path: ["hooks","SessionStart"]
       files:
+        - ".agents/bin/launch"
         - ".agents/hooks/session-start"
         - ".agents/hooks/worktree"
+        - ".agents/runs/README.md"
       links:
         - ".claude/settings.json"
         - ".claude/skills"
-        - ".codex/config.toml"
         - ".codex/hooks.json"
         - ".codex/rules"
   - name: "io.github.lmarqs.cookbook:agents#seed"
     source: "io.github.lmarqs.cookbook:agents:0.0.0#seed"
-    sha256: "67a6f4dba9c76bd5041536517aee770d9555e9448aa17237e7f8523a974be324"
+    sha256: "f0e29b8bc9452aa510e60ef2c09476c4c4fd79bca60b583e80e05f91d783dc18"
     arguments: {}
     owns:
       files:
@@ -130,7 +127,7 @@ recipes:
           id: "io.github.lmarqs.cookbook:git#worktrees/worktrees"
   - name: "io.github.lmarqs.cookbook:ralph#ralph-tui"
     source: "io.github.lmarqs.cookbook:ralph:0.0.0#ralph-tui"
-    sha256: "543426c28b13a1d14b950b158a99ac3668785ca8565ded643a091b71892d6da9"
+    sha256: "a419fb40c866b0984bc9beb5f511d86a6eb69645bedafb6b73ddd8ee1f3f5a51"
     arguments:
       "harness": ["claude","codex"]
       "worktree-setup": [".worktrees/setup"]

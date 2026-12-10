@@ -1,22 +1,4 @@
 {
-  "permissions": {
-    "allow": [
-      "Bash(git status *)",
-      "Bash(git diff *)",
-      "Bash(git log *)",
-      "Bash(git push *)",
-      "Bash(./gradlew check *)",
-      "Bash(./gradlew -p core check *)",
-      "Bash(./gradlew -p infra check *)",
-      "Bash(./gradlew -p cli check *)",
-      "Bash(./gradlew -p docs check *)",
-      "Bash(./gradlew -p cookbook check *)"
-    ],
-    "ask": [],
-    "deny": [
-      "Bash(git reset --hard *)"
-    ]
-  },
   "hooks": {
     "SessionStart": [
       {
@@ -47,6 +29,23 @@
           }
         ]
       }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(./gradlew check *)",
+      "Bash(./gradlew -p core check *)",
+      "Bash(./gradlew -p infra check *)",
+      "Bash(./gradlew -p cli check *)",
+      "Bash(./gradlew -p docs check *)",
+      "Bash(./gradlew -p cookbook check *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git push *)"
+    ],
+    "deny": [
+      "Bash(git reset --hard *)"
     ]
   }
 }

@@ -6,11 +6,16 @@ the same thing, the term lists it under Avoid.
 | Term | Meaning | Avoid |
 | --- | --- | --- |
 | Harness | A program that runs an agent, such as Claude Code or Codex | AI Agent, tool |
-| Run | One start of a harness, which fixes its mode, role and model | Session, except in a harness's own names such as `SessionStart` |
+| Run | A kind of agent session, declared under `runs` in `policy.yaml`: the sets it allows, asks about or denies, and the choices it makes; in prose, also one session of that kind | Role, profile |
+| Set | A named list of entries under `sets` in `policy.yaml`: which commands or tools, never what may happen to them | Group |
+| Base run | The run `base` names, from which the shared configuration every session loads is generated | Default run |
+| Overlay | What a launched run adds over the base: its files in `.agents/runs/<run>/<harness>/` and its flags in the launcher | Role file |
+| Choice | A run's `approvals`, `contain` or `network`; optional, and decided by each person or machine when left out | |
+| Launcher | `.agents/bin/launch`, the rendered script that starts a run on a harness | Wrapper |
+| Transport | Whatever gets a launch into a container or jail and its result back, such as ssh, a jail or egress rules; the kitchen's, never the layout's | |
 | Agent | Whatever acts within a run; a word for prose, never a setting | |
-| Mode | Whether someone answers the run's questions: attended or unattended | |
-| Role | A named narrowing of the policy for one kind of run: `roles.<role>.deny` in `policy.yaml`, which only adds denies | Profile |
-| Worker | A run started by a loop runner, usually unattended | |
+| Mode | Whether someone answers a session's questions: attended or unattended; a run's `approvals` names who does | |
+| Worker | A session a loop runner starts, usually unattended, through a run such as `worker` | |
 | Subagent | A helper with its own prompt that an agent delegates a task to, written once in `.agents/agents/<name>.md` | Custom agent, agent role, agent definition |
 | Policy | `.agents/permission/policy.yaml`: what agents may run without asking, what asks, and what never runs | Permissions file |
 | Shared directory | A directory under `.agents/` that any harness can use: `skills/`, `hooks/`, `memory/` or `agents/` | |

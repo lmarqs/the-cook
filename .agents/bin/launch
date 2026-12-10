@@ -1,0 +1,82 @@
+#!/bin/sh
+# Starts a run declared in .agents/permission/policy.yaml.
+# Rendered by io.github.lmarqs.cookbook:agents#connect; cook it again to update it.
+set -eu
+
+usage() { echo 'usage: .agents/bin/launch [--print] <run> <claude|codex> [args...]' >&2; exit 2; }
+print=; [ "${1:-}" = --print ] && { print=1; shift; }
+[ $# -ge 2 ] || usage
+run=$1 harness=$2; shift 2
+top=$(git rev-parse --show-toplevel) || exit 2
+main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+overlay=$top/.agents/runs/$run/$harness
+
+older() {   # true when version $1 is older than $2
+  awk -v a="$1" -v b="$2" 'BEGIN { split(a, x, "."); split(b, y, ".")
+    for (i = 1; i <= 3; i++) { if (x[i] + 0 < y[i] + 0) exit 0; if (x[i] + 0 > y[i] + 0) exit 1 }
+    exit 1 }'
+}
+floor() {
+  command -v "$1" >/dev/null || { echo "launch: $1 is not on PATH" >&2; exit 3; }
+  have=$("$1" --version | grep -Eo '[0-9]+(\.[0-9]+)+' | head -n1)
+  ! older "$have" "$2" || { echo "launch: $1 $have is older than $2" >&2; exit 3; }
+}
+
+codex_home() {
+  base=${COOK_CODEX_BASE:-${CODEX_HOME:-$HOME/.codex}}
+  state=${XDG_STATE_HOME:-$HOME/.local/state}/cook/codex
+  mkdir -p "$state" "$base/sessions"
+  find "$state" -mindepth 1 -maxdepth 1 -mtime +7 -exec rm -rf {} + 2>/dev/null || true
+  home=$(mktemp -d "$state/$run.XXXXXX")
+  if [ -e "$base/auth.json" ]; then ln -s "$base/auth.json" "$home/auth.json"; fi   # absent with keyring storage
+  ln -s "$base/sessions" "$home/sessions"
+  if [ -f "$base/config.toml" ]; then cp "$base/config.toml" "$home/config.toml"; fi
+  grep -qF "[projects.\"$main\"]" "$home/config.toml" 2>/dev/null ||
+    printf '\n[projects."%s"]\ntrust_level = "trusted"\n' "$main" >>"$home/config.toml"
+  mkdir "$home/rules"
+  for rules in "$overlay/rules/"*.rules; do
+    if [ -f "$rules" ]; then cp "$rules" "$home/rules/"; fi
+  done
+  export COOK_CODEX_BASE="$base" CODEX_HOME="$home"
+}
+
+run_codex_owned() { owned=1; run_codex "$@"; }   # for a run whose policy sets the sandbox
+
+run_codex() {   # runs Codex, forwards signals to it, removes the home, keeps its exit code
+  # ralph-tui always passes --sandbox, which Codex lets override the -c sandbox_mode of a run that sets contain.
+  if [ -n "${owned:-}" ]; then
+    count=$#
+    while [ "$count" -gt 0 ]; do
+      arg=$1; shift; count=$((count - 1))
+      case $arg in
+        --sandbox|-s) if [ "$count" -gt 0 ]; then shift; count=$((count - 1)); fi ;;
+        --sandbox=*) ;;
+        *) set -- "$@" "$arg" ;;
+      esac
+    done
+  fi
+  if [ -n "$print" ]; then printf '%s\n' codex "$@"; rm -rf "$home"; exit 0; fi
+  exec 3<&0                          # a background job's stdin is /dev/null otherwise
+  codex "$@" <&3 3<&- &
+  pid=$!
+  trap 'kill -TERM "$pid" 2>/dev/null || :' TERM INT HUP   # a background job ignores INT
+  status=0
+  while :; do
+    if wait "$pid"; then status=0; break; else status=$?; fi
+    kill -0 "$pid" 2>/dev/null || break   # a trapped signal interrupted wait: keep waiting
+  done
+  rm -rf "$home"
+  exit "$status"
+}
+
+go() { if [ -n "$print" ]; then printf '%s\n' "$@"; exit 0; fi; exec "$@"; }
+
+case "$run:$harness" in
+  attended:claude)
+    go claude "$@" ;;
+  attended:codex)
+    go codex "$@" ;;
+  *:claude|*:codex)
+    echo "launch: no run named $run in .agents/permission/policy.yaml" >&2; exit 2 ;;
+  *) usage ;;
+esac
