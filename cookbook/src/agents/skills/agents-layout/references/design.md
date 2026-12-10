@@ -210,11 +210,13 @@ user`, also drops `AGENTS.md`, skills and hooks ([claude.md](claude.md#launched-
 generated from one run, the base, and every other run gets an overlay: a Claude settings file passed with `--settings`,
 and Codex rules in a home built for the launch ([codex.md](codex.md#runs-and-the-launchers-codex-home)).
 
-Both harnesses take the strictest decision across layers, deny over ask over allow, so an overlay can only tighten the
-base. A run looser than the base for a set is refused, because the looser rule would never take effect; the set
-leaves the base run instead, and each person's mode decides it in plain sessions. `base` is optional, because a team
-may want no shared permissions at all: then plain sessions follow each person's settings and the policy applies only
-to launched runs. A change to one run touches one folder, `.agents/runs/<run>/`.
+Both harnesses take the strictest decision across layers, deny over ask over allow, so for a set the base lists an
+overlay can only tighten the base's decision. A set the base leaves out gets the run's own decision, `allow` included,
+so each run's allow list needs its own review. A run looser than the base for a set it lists is refused, because the
+looser rule would never take effect; the set leaves the base run instead, and each person's mode decides it in plain
+sessions. `base` is optional, because a team may want no shared permissions at all: then plain sessions follow each
+person's settings and the policy applies only to launched runs. A change to one run touches one folder,
+`.agents/runs/<run>/`.
 
 ## Why one launcher
 

@@ -125,8 +125,10 @@ strictest decision across the layers, deny over ask over allow, so Cook renders 
 | `deny` | `allow` or `ask` | Refused by Cook | |
 | Nothing | Nothing | Nothing | The harness's mode and sandbox decide |
 
-So a run gets exactly the sets it lists, and never more than the base allows. A set a run must allow while plain
-sessions ask about it stays out of the base run: each person's mode decides it there.
+So a run gets exactly the sets it lists. For a set the base run lists, a run can only tighten the base's decision. A
+set the base run leaves out gets the run's own decision, `allow` included: the example's worker allows `git-publish`
+and `packages`, which the base leaves out. Review each run's `allow` list on its own, not only the base's. A set a run
+must allow while plain sessions ask about it stays out of the base run: each person's mode decides it there.
 
 A choice the run sets overrides the base through its flags or overlay settings; a choice it leaves out keeps the base
 run's value, or each person's when the base run sets none.
