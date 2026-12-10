@@ -5,14 +5,20 @@ package io.github.lmarqs.cookbook.agents
  *
  * ## Writes for
  *
- * Top-level TOML keys and `sandbox_workspace_write.network_access` in `config.toml`, top-level JSON keys and
- * `hooks.SessionStart` alone in `hooks.json`, whose command hooks' printed `hookSpecificOutput.additionalContext` Codex
- * adds to the session, and rule files under `rules/`, all in `.agents/adapters/codex/` and linked from `.codex/`.
+ * Top-level TOML keys in `config.toml`, and from the policy's base run `approval_policy`, `approvals_reviewer`,
+ * `sandbox_mode` and `sandbox_workspace_write.network_access` only when it sets the matching choice; top-level JSON
+ * keys and `hooks.SessionStart` alone in `hooks.json`, whose command hooks' printed
+ * `hookSpecificOutput.additionalContext` Codex adds to the session; and rule files under `rules/`, `cook.rules` only
+ * with a base; all in `.agents/adapters/codex/` and linked from `.codex/`, a team's own `config.toml`, `hooks.json` or
+ * rule files included.
  * Codex reads `AGENTS.md` and `.agents/skills/` natively, and hook settings reach the shared hook scripts by their
  * paths, so no other link is needed. Command rules use the
  * Codex `prefix_rule` syntax: `prefix_rule(pattern = ["git", ["status", "diff"]], decision = "allow")`, where a nested
  * list holds alternatives for one word, with `allow`, `prompt` or `forbidden` decisions. `.codex/` holds only links,
  * so it can be deleted and cooked again.
+ * For each other run, its overlay rules in `.agents/runs/<run>/codex/rules/run.rules`, which the launcher copies into
+ * the run's own Codex home; and for each run, the body of its case in the launcher, which starts `codex` with one `-c`
+ * per choice the run sets.
  *
  * ## Instances
  *
@@ -36,7 +42,8 @@ package io.github.lmarqs.cookbook.agents
  *
  * `io.github.lmarqs.cookbook.agents.Agents` drives this harness through `permit` and `readDirectories`.
  * It supplies the shared policy and paths; Codex translates the policy into its native settings and rules,
- * and checks that the shared paths are the ones it reads natively. The same command prefixes do not mean
+ * and checks that the shared paths are the ones it reads natively. The launcher takes each run's Codex case from
+ * `launch`. The same command prefixes do not mean
  * identical enforcement across harnesses; review the generated rules against Codex's permission model.
  */
 @Ingredient
@@ -50,7 +57,10 @@ class Codex implements Harness {
   private Map<String, String> rules = [:]
   private List<String> commands = []
   private Map<String, String> agentFiles = [:]
+  private Map<String, String> overlays = [:]
   private boolean hooksWritten
+  private boolean configWritten
+  private boolean rulesWritten
 
   /** The hooks file a team may write by hand, which Codex reads through `.codex/hooks.json`. */
   private static final String HOOKS_FILE = '.agents/adapters/codex/hooks.json'
@@ -58,49 +68,93 @@ class Codex implements Harness {
   /** The key path the session-start entry owns in `hooks.json`. */
   private static final List<String> SESSION_START = ['hooks', 'SessionStart']
 
-  /** The key path permissions own in `config.toml`. */
+  /** The configuration file a team may write by hand, which Codex reads through `.codex/config.toml`. */
+  private static final String CONFIG_FILE = '.agents/adapters/codex/config.toml'
+
+  /** The rules directory, where a team may write rule files of its own beside `cook.rules`. */
+  private static final String RULES_DIRECTORY = '.agents/adapters/codex/rules'
+
+  /** The key path `network` owns in `config.toml`. */
   private static final List<String> NETWORK_ACCESS = ['sandbox_workspace_write', 'network_access']
+
+  /** What an overlay's first line names when the recipe gives no arguments. */
+  private static final String DEFAULT_COOKED_WITH = 'io.github.lmarqs.cookbook:agents#connect'
+
+  /** The Codex decision for each policy decision. */
+  private static final Map<String, String> DECISIONS = [allow: 'allow', ask: 'prompt', deny: 'forbidden']
+
+  /** The `approval_policy` and `approvals_reviewer` each `approvals` value sets. */
+  private static final Map<String, Map<String, String>> APPROVALS = [
+    human: [approval_policy: 'on-request', approvals_reviewer: 'user'],
+    auto: [approval_policy: 'on-request', approvals_reviewer: 'auto_review'],
+    none: [approval_policy: 'never'],
+  ]
+
+  /** The `sandbox_mode` each `contain` value sets. */
+  private static final Map<String, String> SANDBOX_MODES = [harness: 'workspace-write', external: 'danger-full-access']
 
   /** None: Codex reads no instruction file in place of `AGENTS.md`. */
   final List<String> ignoredFiles = []
 
   /**
-   * With a base, sets `sandbox_mode` to `workspace-write`, `approval_policy` to `on-request` and
-   * `sandbox_workspace_write.network_access` to false, owning only that key of the `[sandbox_workspace_write]` table,
-   * which Cook adds when absent, and replaces the command rules with one `prefix_rule` per entry of the base run's own
-   * decisions, alternatives kept as nested lists: `allow` stays `allow`, `ask` becomes `prompt` and `deny` becomes
-   * `forbidden`. A Claude rule becomes a comment naming it, since Codex cannot enforce it. Sets nothing without a
-   * base. These settings keys, and a whole `sandbox_workspace_write`, replace values supplied by an earlier `config`
-   * call. `cookedWith`, when given, opens the rules as a comment naming the recipe and the arguments that cook them
-   * again.
+   * With a base, sets from the base run's choices only the keys it makes: `approval_policy` and `approvals_reviewer`
+   * for `approvals`, `sandbox_mode` for `contain`, and `sandbox_workspace_write.network_access` for `network`, owning
+   * only that key of the `[sandbox_workspace_write]` table, which Cook adds when absent. Also replaces the command
+   * rules with one `prefix_rule` per entry of the base run's own decisions, alternatives kept as nested lists: `allow`
+   * stays `allow`, `ask` becomes `prompt` and `deny` becomes `forbidden`, followed by one comment per Claude rule,
+   * which Codex cannot enforce, naming its set and decision. These keys, and a whole `sandbox_workspace_write` when
+   * `network` is set, replace values supplied by an earlier `config` call. `cookedWith`, when given, opens the rules
+   * as a comment naming the recipe and the arguments that cook them again. Renders each other run's overlay rules for
+   * `runFiles`, with or without a base.
    */
+  @Override
   void permit(Policy policy, String cookedWith = null) {
+    def overlaid = policy.runs.values().findAll { !policy.isBase(it) }
+    overlays = overlaid.collectEntries { run ->
+      def lines = ["# ${cookedWith ?: DEFAULT_COOKED_WITH}, run ${run.name}".toString()] +
+      rules(policy, policy.overlay(run), run)
+      ["${run.name}/codex/rules/run.rules".toString(), lines.join('\n') + '\n']
+    }
+
     def base = policy.baseRun
 
     if (!base) {
       return
     }
 
-    config = config.findAll { key, value -> key != 'sandbox_workspace_write' } +
-    [sandbox_mode: 'workspace-write', approval_policy: 'on-request', (NETWORK_ACCESS): false]
-    commands = [allow: 'allow', ask: 'prompt', deny: 'forbidden'].collectMany { decision, codexDecision ->
-      policy.entries(base.decisions[decision]).collect { prefixRule(it, codexDecision) }
+    if (base.network) {
+      config = config.findAll { key, value -> key != 'sandbox_workspace_write' }
     }
+
+    config += choices(base)
+    commands = rules(policy, base.decisions, base)
 
     if (commands && cookedWith) {
       commands.add(0, "# ${cookedWith}".toString())
     }
   }
 
-  /** No lines yet: Task 3 renders Codex's launch case. */
+  /**
+   * The body lines of the launcher's `<run>:codex)` case, without `;;`. The base run starts `codex` with only the
+   * person's arguments, since every session loads its settings. Any other run checks codex-cli is at least 0.171.0,
+   * builds a Codex home holding its overlay rules, then starts Codex with `--dangerously-bypass-hook-trust` and one
+   * `-c` per choice it sets.
+   */
   @Override
   List<String> launch(Run run, Policy policy) {
-    []
+    if (policy.isBase(run)) {
+      return ['go codex "$@"']
+    }
+
+    def flags = choices(run).collect { key, value ->
+      "-c ${key instanceof List ? key.join('.') : key}=${value}"
+    }
+    ['floor codex 0.171.0', 'codex_home', (['run_codex --dangerously-bypass-hook-trust'] + flags + '"$@"').join(' ')]
   }
 
   /**
    * Adds top-level configuration keys; a supplied key replaces its earlier value whole, and a supplied
-   * `sandbox_workspace_write` replaces the `network_access` that permissions set.
+   * `sandbox_workspace_write` replaces the `network_access` that the base run's `network` set.
    */
   void config(Map more) {
     config = config.findAll { key, value -> !(key == NETWORK_ACCESS && 'sandbox_workspace_write' in more) } + more
@@ -148,7 +202,8 @@ class Codex implements Harness {
 
   /**
    * Checks that `skills` is at `.agents/skills`, where Codex discovers skills natively in its own directory; Codex
-   * links no shared directory. Links `.codex/hooks.json` when the team wrote `.agents/adapters/codex/hooks.json`.
+   * links no shared directory. Links `.codex/hooks.json` and `.codex/config.toml` when the team wrote the matching
+   * file under `.agents/adapters/codex/`, and `.codex/rules` when the team wrote a rule file other than `cook.rules`.
    */
   void readDirectories(Map<String, String> paths) {
     if (paths.skills) {
@@ -156,6 +211,8 @@ class Codex implements Harness {
     }
 
     hooksWritten = current(HOOKS_FILE) != null
+    configWritten = current(CONFIG_FILE) != null
+    rulesWritten = currentEntries(RULES_DIRECTORY).any { name, kind -> name != 'cook.rules' }
   }
 
   /** `config.toml`, `hooks.json` and `rules`, the links this instance may make, then `agents` for shared subagents. */
@@ -183,8 +240,9 @@ class Codex implements Harness {
   }
 
   /**
-   * Each supplied top-level key of `.agents/adapters/codex/config.toml`, owned whole, when configuration or permissions
-   * are set; permissions own `sandbox_workspace_write.network_access` alone, so the table's other keys stay the team's.
+   * Each supplied top-level key of `.agents/adapters/codex/config.toml`, owned whole, when configuration is set, and
+   * each key a choice of the base run sets; `network` owns `sandbox_workspace_write.network_access` alone, so the
+   * table's other keys stay the team's.
    */
   @Keys(path = '.agents/adapters/codex/config.toml')
   Map configKeys() {
@@ -207,22 +265,41 @@ class Codex implements Harness {
   }
 
   /**
-   * The `commands` section of `.agents/adapters/codex/rules/cook.rules`, in `#` comment syntax, when the policy has
-   * command rules: the comment naming the recipe and arguments that cook it, when given, then the rules.
+   * The `commands` section of `.agents/adapters/codex/rules/cook.rules`, in `#` comment syntax, when the policy has a
+   * base whose decisions hold entries: the comment naming the recipe and arguments that cook it, when given, then the
+   * rules.
    */
   @Section(path = '.agents/adapters/codex/rules/cook.rules', id = 'commands', comment = '#')
   List<String> commandRules() {
     commands ?: null
   }
 
-  /** One link in `.codex/` per adapter file or directory written: `config.toml`, `hooks.json`, `rules` and `agents`. */
+  /**
+   * `<run>/codex/rules/run.rules` under `.agents/runs/` for each run that is not the base, even one without rules: a
+   * comment naming the recipe, its arguments and the run, then the run's overlay rules in the base rules' form. The
+   * launcher copies it into the run's Codex home.
+   */
+  @Files(path = '.agents/runs')
+  Map<String, String> runFiles() {
+    overlays ?: null
+  }
+
+  /**
+   * One link in `.codex/` per adapter file or directory Cook or the team writes: `config.toml`, `hooks.json`, `rules`
+   * and `agents`.
+   */
   @Links(path = '.codex')
   Map<String, String> links() {
     written().collectEntries { [it, "../.agents/adapters/codex/${it}".toString()] } ?: null
   }
 
   private List<String> written() {
-    ['config.toml': config, 'hooks.json': hooks || hooksWritten, rules: rules || commands, agents: agentFiles]
+    [
+      'config.toml': config || configWritten,
+      'hooks.json': hooks || hooksWritten,
+      rules: rules || commands || rulesWritten,
+      agents: agentFiles,
+    ]
     .findAll { name, declared -> declared }.keySet() as List
   }
 
@@ -232,12 +309,44 @@ class Codex implements Harness {
     }
   }
 
-  private static String prefixRule(Command command, String decision) {
-    if (command.claude) {
-      return "# Not enforced by Codex, Claude-only: ${command.claude}"
+  /**
+   * The rules for the set names under each decision of `decisions`, each set's entries in the order of the policy's
+   * sets, then a comment per Claude rule naming its set and `run`'s own decision for it, `unlisted` when the run does
+   * not list the set.
+   */
+  private static List<String> rules(Policy policy, Map<String, List<String>> decisions, Run run) {
+    List<String> prefixes = []
+    List<String> unenforced = []
+
+    DECISIONS.each { decision, codexDecision ->
+      policy.sets.findAll { name, entries -> name in decisions[decision] }.each { set, entries ->
+        entries.each { Command command ->
+          if (command.claude) {
+            def own = run.decision(set) ?: 'unlisted'
+            unenforced << "# Not enforced by Codex: ${command.claude} (${set}, ${own})".toString()
+          } else {
+            prefixes << "prefix_rule(pattern = ${pattern(command.prefix)}, decision = \"${codexDecision}\")".toString()
+          }
+        }
+      }
     }
 
-    "prefix_rule(pattern = ${pattern(command.prefix)}, decision = \"${decision}\")"
+    prefixes + unenforced
+  }
+
+  /** The Codex keys for the choices `run` sets, in the order the launcher passes them. */
+  private static Map choices(Run run) {
+    Map keys = [:] + (APPROVALS[run.approvals] ?: [:])
+
+    if (run.contain) {
+      keys.sandbox_mode = SANDBOX_MODES[run.contain]
+    }
+
+    if (run.network) {
+      keys[NETWORK_ACCESS] = run.network == 'on'
+    }
+
+    keys
   }
 
   private static String pattern(List words) {

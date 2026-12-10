@@ -5,6 +5,7 @@ import static thecook.Kitchens.cook
 
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
+import groovy.toml.TomlSlurper
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -17,6 +18,11 @@ class AgentsRunsCookTest {
   private static final String LAUNCH = 'io.github.lmarqs.cookbook:agents:0.1.0#launch-check'
   private static final String SETTINGS = '.agents/adapters/claude/settings.json'
   private static final String WORKER = '.agents/runs/worker/claude/settings.json'
+  private static final String CONFIG = '.agents/adapters/codex/config.toml'
+  private static final String COOK_RULES = '.agents/adapters/codex/rules/cook.rules'
+  private static final String WORKER_RULES = '.agents/runs/worker/codex/rules/run.rules'
+  private static final List<String> CODEX_CHOICES =
+  ['approval_policy', 'approvals_reviewer', 'sandbox_mode', 'sandbox_workspace_write']
   private static final String BASE_RUN = "  attended:                # no choices: each person's settings decide\n"
 
   @Rule public TemporaryFolder folder = new TemporaryFolder()
@@ -182,8 +188,148 @@ go claude "$@"
 '''
   }
 
-  private static Proposal connect(File kitchen) {
-    cook(kitchen, CONNECT, [harness: ['claude']])
+  @Test void rendersTheBaseRulesAndAnOverlayForCodex() {
+    def kitchen = kitchen(fixture('policy.yaml'))
+
+    connect(kitchen, ['codex']).commit()
+
+    def rules = new File(kitchen, COOK_RULES).readLines()
+    assert rules.first() == '# cook:begin io.github.lmarqs.cookbook:agents#connect/commands'
+    assert rules[1] == '# io.github.lmarqs.cookbook:agents#connect --harness=codex'
+    assert rules.last() == '# cook:end io.github.lmarqs.cookbook:agents#connect/commands'
+    assert rules[2..-2].join('\n') + '\n' == fixture('codex-commands.rules')
+    assert new File(kitchen, WORKER_RULES).text == fixture('codex-run-worker.rules')
+    assert !new File(kitchen, '.agents/runs/attended').exists()
+    def config = new File(kitchen, CONFIG)
+    assert !config.exists() || CODEX_CHOICES.every { !config.text.contains(it) }
+    assert !owned(kitchen).any { it instanceof KeyTarget && it.file == CONFIG }
+  }
+
+  @Test void writesEachCodexChoiceOnlyWhenTheBaseRunSetsIt() {
+    [
+      'approvals: human': [approval_policy: 'on-request', approvals_reviewer: 'user'],
+      'approvals: auto': [approval_policy: 'on-request', approvals_reviewer: 'auto_review'],
+      'approvals: none': [approval_policy: 'never'],
+      'contain: harness': [sandbox_mode: 'workspace-write'],
+      'contain: external': [sandbox_mode: 'danger-full-access'],
+      'contain: harness\n    network: on': [sandbox_mode: 'workspace-write',
+        sandbox_workspace_write: [network_access: true]],
+      'contain: harness\n    network: off': [sandbox_mode: 'workspace-write',
+        sandbox_workspace_write: [network_access: false]],
+    ].each { choice, expected ->
+      def policy = fixture('policy.yaml').replace(BASE_RUN, "${BASE_RUN}    ${choice}\n")
+      def kitchen = kitchen(policy.replace('    approvals: none\n    contain: external\n', ''))
+      connect(kitchen, ['codex']).commit()
+      assert new TomlSlurper().parse(new File(kitchen, CONFIG)) == expected
+      def owned = owned(kitchen).findAll { it instanceof KeyTarget && it.file == CONFIG }*.path as Set
+      assert owned == expected.collect { key, value -> value instanceof Map ? [key, 'network_access'] : [key] } as Set
+    }
+  }
+
+  @Test void writesNoRulesSectionWithoutABase() {
+    def kitchen = kitchen(fixture('policy.yaml').replace('base: attended\n', ''))
+
+    connect(kitchen, ['codex']).commit()
+
+    assert !new File(kitchen, COOK_RULES).exists()
+    assert !new File(kitchen, CONFIG).exists()
+    assert !owned(kitchen).any { it.toString().contains('cook.rules') }
+    // Nothing loads beneath a run without a base, so each overlay holds the run's own decisions.
+    assert new File(kitchen, '.agents/runs/attended/codex/rules/run.rules').text ==
+    '# io.github.lmarqs.cookbook:agents#connect --harness=codex, run attended\n' + fixture('codex-commands.rules')
+    def worker = new File(kitchen, WORKER_RULES).text
+    assert worker.contains('prefix_rule(pattern = ["git", "push"], decision = "allow")\n')
+    assert !worker.contains('unlisted')
+  }
+
+  @Test void removesTheCodexKeysAVersion2CookOwned() {
+    def kitchen = kitchen(fixture('policy.yaml'))
+    connect(kitchen, ['codex']).commit()
+    def config = new File(kitchen, CONFIG)
+    config.parentFile.mkdirs()
+    config.text = 'approval_policy = "on-request"\nsandbox_mode = "workspace-write"\n\n' +
+        '[sandbox_workspace_write]\nnetwork_access = false\nwritable_roots = ["/tmp"]\n'
+    def lock = new File(kitchen, 'cook.lock')
+    def keys = ['["approval_policy"]', '["sandbox_mode"]', '["sandbox_workspace_write","network_access"]']
+    lock.text = lock.text.replace('      keys:\n', '      keys:\n' + keys.collect {
+      "        - file: \"${CONFIG}\"\n          path: ${it}\n"
+    }.join(''))
+    assert owned(kitchen).count { it instanceof KeyTarget && it.file == CONFIG } == 3
+
+    connect(kitchen, ['codex']).commit()
+
+    assert config.text == '\n[sandbox_workspace_write]\nwritable_roots = ["/tmp"]\n'
+    assert !owned(kitchen).any { it instanceof KeyTarget && it.file == CONFIG }
+    // Cook writes no key, so Codex reads the team's file through the link alone.
+    assert java.nio.file.Files.readSymbolicLink(new File(kitchen, '.codex/config.toml').toPath()).toString() ==
+    '../.agents/adapters/codex/config.toml'
+  }
+
+  @Test void codexLaunchLinesFollowTheRunsChoices() {
+    def kitchen = kitchen(fixture('policy.yaml') + '''\
+  auto:
+    approvals: auto
+  contained:
+    contain: harness
+    network: on
+  plain: {}
+''')
+
+    cook(kitchen, LAUNCH, [:]).commit()
+
+    def run = 'run_codex --dangerously-bypass-hook-trust'
+    assert new File(kitchen, 'CODEX-LAUNCH.txt').text == """\
+attended:
+go codex "\$@"
+worker:
+floor codex 0.171.0
+codex_home
+${run} -c approval_policy=never -c sandbox_mode=danger-full-access "\$@"
+auto:
+floor codex 0.171.0
+codex_home
+${run} -c approval_policy=on-request -c approvals_reviewer=auto_review "\$@"
+contained:
+floor codex 0.171.0
+codex_home
+${run} -c sandbox_mode=workspace-write -c sandbox_workspace_write.network_access=true "\$@"
+plain:
+floor codex 0.171.0
+codex_home
+${run} "\$@"
+"""
+  }
+
+  @Test void removesOnlyTheOverlaysOfARunOrHarnessLeftOut() {
+    def kitchen = kitchen(fixture('policy.yaml'))
+    def claude = new File(kitchen, WORKER)
+    def codex = new File(kitchen, '.agents/runs/worker/codex')
+
+    connect(kitchen, ['claude', 'codex']).commit()
+    assert claude.text == fixture('claude-run-worker.json')
+    assert new File(codex, 'rules/run.rules').text ==
+    fixture('codex-run-worker.rules').replace('--harness=codex', '--harness=claude --harness=codex')
+
+    connect(kitchen, ['claude']).commit()
+    assert !codex.exists()
+    assert claude.text == fixture('claude-run-worker.json')
+
+    new File(kitchen, '.agents/permission/policy.yaml').text = '''\
+version: 3
+base: attended
+sets:
+  build: [[./gradlew]]
+runs:
+  attended:
+    allow: [build]
+'''
+    connect(kitchen, ['claude', 'codex']).commit()
+    assert !new File(kitchen, '.agents/runs').exists()
+    assert !new File(kitchen, 'cook.lock').text.contains('.agents/runs')
+  }
+
+  private static Proposal connect(File kitchen, List<String> harnesses = ['claude']) {
+    cook(kitchen, CONNECT, [harness: harnesses])
   }
 
   private static Set owned(File kitchen) {
@@ -199,23 +345,34 @@ go claude "$@"
 class LaunchCheck {
   Policy policy
   Claude claude
+  Codex codex
   @File(path = 'LAUNCH.txt')
   String lines() {
+    render(claude)
+  }
+  @File(path = 'CODEX-LAUNCH.txt')
+  String codexLines() {
+    render(codex)
+  }
+  private String render(Harness harness) {
     if (!policy) return null
-    policy.runs.values().collect { run -> "${run.name}:\\n" + claude.launch(run, policy).join('\\n') }.join('\\n') +
+    policy.runs.values().collect { run -> "${run.name}:\\n" + harness.launch(run, policy).join('\\n') }.join('\\n') +
         '\\n'
   }
 }
 ''',
-      'launch-check.groovy': '''@help('Prints the Claude launch lines of each run.')
+      'launch-check.groovy': '''@help('Prints the Claude and Codex launch lines of each run.')
 import io.github.lmarqs.cookbook.agents.Agents
 import io.github.lmarqs.cookbook.agents.Claude
+import io.github.lmarqs.cookbook.agents.Codex
 import io.github.lmarqs.cookbook.agents.LaunchCheck
 @ingredient(Agents) def agents
 @ingredient(Claude) def claude
+@ingredient(Codex) def codex
 @ingredient(LaunchCheck) def check
 check.policy = agents.policy()
 check.claude = claude
+check.codex = codex
 ''',
     ])
     def file = new File(kitchen, '.agents/permission/policy.yaml')

@@ -1,0 +1,5 @@
+# io.github.lmarqs.cookbook:agents#connect --harness=codex, run worker
+prefix_rule(pattern = ["git", "push"], decision = "allow")
+prefix_rule(pattern = ["npm", "install"], decision = "allow")
+prefix_rule(pattern = ["gh"], decision = "forbidden")
+# Not enforced by Codex: mcp__github__* (github, unlisted)

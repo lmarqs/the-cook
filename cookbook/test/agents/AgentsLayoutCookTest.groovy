@@ -178,9 +178,10 @@ recipes:
     publishDirectory(kitchen, 'agents')
     def config = new File(kitchen, '.agents/adapters/codex/config.toml'); config.parentFile.mkdirs()
     config.text = '[sandbox_workspace_write]\nnetwork_access = true\nwritable_roots = ["/tmp"]\n'
+    containedBase(kitchen)
 
     cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['codex']]).commit()
-    assert config.text == 'approval_policy = "on-request"\nsandbox_mode = "workspace-write"\n' +
+    assert config.text == 'sandbox_mode = "workspace-write"\n' +
     '[sandbox_workspace_write]\nnetwork_access = false\nwritable_roots = ["/tmp"]\n'
     def lock = CookLock.parse(new File(kitchen, 'cook.lock').text)
     assert new KeyTarget('.agents/adapters/codex/config.toml', ['sandbox_workspace_write', 'network_access']) in
@@ -194,11 +195,11 @@ recipes:
   @Test void codexAddsTheSandboxTableToANewKitchenAndRemovesItWhenDiscarded() {
     def kitchen = kitchen()
     publishDirectory(kitchen, 'agents')
+    containedBase(kitchen)
 
     cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['codex']]).commit()
     def config = new File(kitchen, '.agents/adapters/codex/config.toml')
-    assert config.text == 'approval_policy = "on-request"\nsandbox_mode = "workspace-write"\n\n' +
-    '[sandbox_workspace_write]\nnetwork_access = false\n'
+    assert config.text == 'sandbox_mode = "workspace-write"\n\n[sandbox_workspace_write]\nnetwork_access = false\n'
 
     new CookbookDiscard(kitchen).propose(['io.github.lmarqs.cookbook:agents#connect']).commit()
     assert !config.exists()
@@ -207,17 +208,16 @@ recipes:
   @Test void codexUpgradesAKitchenThatOwnedTheWholeSandboxKey() {
     def kitchen = kitchen()
     publishDirectory(kitchen, 'agents')
+    containedBase(kitchen)
     cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['codex']]).commit()
     def config = new File(kitchen, '.agents/adapters/codex/config.toml')
-    config.text = 'sandbox_workspace_write = { network_access = false }\napproval_policy = "on-request"\n' +
-        'sandbox_mode = "workspace-write"\n'
+    config.text = 'sandbox_workspace_write = { network_access = false }\nsandbox_mode = "workspace-write"\n'
     def lock = new File(kitchen, 'cook.lock')
     lock.text = lock.text.replace('["sandbox_workspace_write","network_access"]', '["sandbox_workspace_write"]')
     assert lock.text.contains('["sandbox_workspace_write"]')
 
     cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['codex']]).commit()
-    assert config.text == 'approval_policy = "on-request"\nsandbox_mode = "workspace-write"\n\n' +
-    '[sandbox_workspace_write]\nnetwork_access = false\n'
+    assert config.text == 'sandbox_mode = "workspace-write"\n\n[sandbox_workspace_write]\nnetwork_access = false\n'
     assert lock.text.contains('["sandbox_workspace_write","network_access"]')
     assert !lock.text.contains('["sandbox_workspace_write"]')
   }
@@ -227,7 +227,19 @@ recipes:
     publishDirectory(kitchen, 'agents')
     cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [:]).commit()
     def connect = { cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude', 'codex']]) }
+    def adapter = new File(kitchen, '.agents/adapters/codex/config.toml')
+    adapter.parentFile.mkdirs()
+    adapter.text = 'web_search = "cached"\n'
+    def teamRules = new File(kitchen, '.agents/adapters/codex/rules/team.rules')
+    teamRules.parentFile.mkdirs()
+    teamRules.text = 'prefix_rule(pattern = ["make"], decision = "allow")\n'
     connect().commit()
+    // The starter's base run sets nothing, so Codex reaches the team's files through the links alone.
+    ['config.toml', 'rules'].each {
+      assert Files.readSymbolicLink(new File(kitchen, ".codex/${it}").toPath()).toString() ==
+      "../.agents/adapters/codex/${it}".toString()
+    }
+    assert !new File(kitchen, '.agents/adapters/codex/rules/cook.rules').exists()
     def settings = new File(kitchen, '.claude/settings.json')
     def json = new groovy.json.JsonSlurper().parse(settings) + [env: [CI: '1']]
     json.hooks.Stop = [[hooks: [[type: 'command', command: '.agents/hooks/stop.sh']]]]
@@ -324,7 +336,6 @@ recipes:
     assert proposal.changes == [
       '.agents/README.md',
       '.agents/adapters/claude/settings.json',
-      '.agents/adapters/codex/config.toml',
       '.agents/adapters/codex/hooks.json',
       '.agents/agents/.gitkeep',
       '.agents/hooks/.gitkeep',
@@ -352,7 +363,6 @@ recipes:
       '.agents/skills/agents-layout/templates/policy.template.yaml',
       '.claude/settings.json',
       '.claude/skills',
-      '.codex/config.toml',
       '.codex/hooks.json',
       '.gitignore',
       'AGENTS.md',
@@ -363,16 +373,11 @@ recipes:
     new File(TEMPLATES, 'policy.template.yaml').text
     assert Files.readSymbolicLink(new File(kitchen, '.claude/settings.json').toPath()).toString() ==
     '../.agents/adapters/claude/settings.json'
-    assert new groovy.json.JsonSlurper().parse(new File(kitchen, '.claude/settings.json')).permissions ==
-    [allow: [], ask: [], deny: [], disableBypassPermissionsMode: 'disable']
-    assert new File(kitchen, '.codex/config.toml').text.contains('sandbox_mode = "workspace-write"')
+    // The starter's base run lists no set and makes no choice, so Cook writes no permission or choice key.
+    assert !new groovy.json.JsonSlurper().parse(new File(kitchen, '.claude/settings.json')).containsKey('permissions')
+    assert !new File(kitchen, '.agents/adapters/codex/config.toml').exists()
+    assert !new File(kitchen, '.agents/adapters/codex/rules').exists()
     assert new File(kitchen, '.agents/adapters/claude/settings.json').text == '''{
-  "permissions": {
-    "allow": [],
-    "ask": [],
-    "deny": [],
-    "disableBypassPermissionsMode": "disable"
-  },
   "hooks": {
     "SessionStart": [
       {
@@ -394,77 +399,10 @@ recipes:
     assert same.changes == []
 
     def withoutCodex = cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude']])
-    assert withoutCodex.changes == [
-      '.agents/adapters/codex/config.toml',
-      '.agents/adapters/codex/hooks.json',
-      '.codex/config.toml',
-      '.codex/hooks.json',
-      '.gitignore',
-      'cook.lock'
-    ]
+    assert withoutCodex.changes == ['.agents/adapters/codex/hooks.json', '.codex/hooks.json', '.gitignore', 'cook.lock']
     withoutCodex.commit()
     assert !new File(kitchen, '.codex').exists()
     assert !new File(kitchen, '.agents/adapters/codex').exists()
-  }
-
-  @Test void rendersThePolicyIntoClaudeSettingsAndOneDenyFilePerRole() {
-    def kitchen = kitchen()
-    publishDirectory(kitchen, 'agents')
-    def policy = new File(kitchen, '.agents/permission/policy.yaml')
-    policy.parentFile.mkdirs()
-    policy.text = fixture('policy.yaml')
-
-    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude']]).commit()
-
-    assert new File(kitchen, '.agents/adapters/claude/settings.json').text == fixture('claude-settings.json')
-    def roles = new File(kitchen, '.agents/adapters/claude/roles')
-    assert roles.list().sort() == ['reviewer.json', 'worker.json']
-    assert new File(roles, 'worker.json').text == fixture('claude-worker.json')
-    assert new File(roles, 'reviewer.json').text == fixture('claude-reviewer.json')
-
-    policy.text = policy.text.replaceAll(/(?s)\nroles:.*/, '\n')
-    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude']]).commit()
-    assert !roles.exists()
-
-    policy.text = policy.text.replaceFirst('version: 2\n', 'version: 2\nbypass: allow\n')
-    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude']]).commit()
-    // A later cook lays the changed value out as the first cook did.
-    assert new File(kitchen, '.agents/adapters/claude/settings.json').text ==
-    fixture('claude-settings.json').replace('],\n    "disableBypassPermissionsMode": "disable"', ']')
-
-    policy.text = policy.text.replaceFirst('bypass: allow\n', 'auto: refuse\n')
-    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude']]).commit()
-    assert new File(kitchen, '.agents/adapters/claude/settings.json').text == fixture('claude-settings.json')
-    .replace('"disableBypassPermissionsMode": "disable"',
-    '"disableBypassPermissionsMode": "disable",\n    "disableAutoMode": "disable"')
-  }
-
-  @Test void rendersThePolicyIntoCodexRulesAndNamesWhatCodexCannotEnforce() {
-    def kitchen = kitchen()
-    publishDirectory(kitchen, 'agents')
-    def policy = new File(kitchen, '.agents/permission/policy.yaml')
-    policy.parentFile.mkdirs()
-    policy.text = fixture('policy.yaml')
-
-    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['codex']]).commit()
-
-    def rules = new File(kitchen, '.agents/adapters/codex/rules/cook.rules').readLines()
-    assert rules.first() == '# cook:begin io.github.lmarqs.cookbook:agents#connect/commands'
-    assert rules.last() == '# cook:end io.github.lmarqs.cookbook:agents#connect/commands'
-    assert rules[1] == '# io.github.lmarqs.cookbook:agents#connect --harness=codex'
-    assert rules[2..-2].join('\n') + '\n' == fixture('codex-commands.rules')
-    // A Codex run cannot add a rules file of its own, so roles render nothing for Codex.
-    assert !new File(kitchen, '.agents/adapters/codex/roles').exists()
-
-    policy.text = policy.text.replaceFirst('version: 2\n', 'version: 2\nbypass: allow\n')
-    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['codex']]).commit()
-    def allowed = new File(kitchen, '.agents/adapters/codex/rules/cook.rules').readLines()
-    assert allowed[1..-2] == [rules[1]] + rules[3..-2]
-
-    // Auto mode is Claude's; Codex renders the same rules whether the policy allows it or refuses it.
-    policy.text = policy.text.replaceFirst('bypass: allow\n', 'auto: refuse\n')
-    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['codex']]).commit()
-    assert new File(kitchen, '.agents/adapters/codex/rules/cook.rules').readLines() == rules
   }
 
   @Test void theLayoutCheckOnlyRecommendsOnAFreshSeedAndOnAFilledAgentsMdNamingWhatIsNotInTheTree() {
@@ -501,7 +439,7 @@ recipes:
     assert filledOutput.readLines().every { it.startsWith('ok ') || it.startsWith('WARN ') }
     assert filledOutput.contains('ok no CLAUDE.md, .claude/CLAUDE.md or CLAUDE.local.md beside or above an AGENTS.md\n')
     assert filledOutput.contains('ok .claude/settings.json is a tracked link that resolves\n')
-    assert filledOutput.contains('ok .codex/config.toml is a tracked link that resolves\n')
+    assert filledOutput.contains('ok .codex/hooks.json is a tracked link that resolves\n')
   }
 
   @Test void theLayoutCheckFailsOnlyOnAClaudeFileBesideOrAboveAnAgentsMdAndNeverOnATrackedLink() {
@@ -671,6 +609,10 @@ recipes:
     assert new File(kitchen, '.agents/skills/agents-layout/SKILL.md').text ==
     new File(COOKBOOK, 'agents/skills/agents-layout/SKILL.md').text
     new File(kitchen, '.agents/permission/policy.yaml').text = fixture('policy.yaml')
+    // The base run sets no choice, so `config.toml` holds only the team's keys.
+    def config = new File(kitchen, '.agents/adapters/codex/config.toml')
+    config.parentFile.mkdirs()
+    config.text = '[features]\nhooks = true\n'
     // A team's own rule ignoring a whole harness directory would hide the links, unless the section re-includes it.
     new File(kitchen, '.gitignore').text = '.claude/\n.codex/\n'
 
@@ -747,12 +689,10 @@ CLAUDE.local.md
     def connected = connect()
     assert connected.changes == [
       '.agents/adapters/claude/settings.json',
-      '.agents/adapters/codex/config.toml',
       '.agents/adapters/codex/hooks.json',
       '.agents/hooks/session-start',
       '.claude/settings.json',
       '.claude/skills',
-      '.codex/config.toml',
       '.codex/hooks.json',
       '.gitignore',
       'cook.lock'
@@ -764,8 +704,8 @@ CLAUDE.local.md
     kitchen.eachFileRecurse(groovy.io.FileType.FILES) { files << it.name }
     assert !('CLAUDE.md' in files)
     assert !new File(kitchen, 'AGENTS.md').text.contains('#codex')
-    assert Files.readSymbolicLink(new File(kitchen, '.codex/config.toml').toPath()).toString() ==
-    '../.agents/adapters/codex/config.toml'
+    assert Files.readSymbolicLink(new File(kitchen, '.codex/hooks.json').toPath()).toString() ==
+    '../.agents/adapters/codex/hooks.json'
     assert connect().changes == []
 
     // `File.deleteDir` would follow the links into `.agents/`; `rm -rf` does not, and neither does this.
@@ -776,11 +716,10 @@ CLAUDE.local.md
     }
     def again = connect()
     def links = ['.claude/settings.json', '.claude/skills']
-    assert again.changes == links + ['.codex/config.toml', '.codex/hooks.json']
+    assert again.changes == links + ['.codex/hooks.json']
     again.commit()
-    // How a session asks is each person's choice, so the shared settings leave out `defaultMode`.
-    assert new groovy.json.JsonSlurper().parse(new File(kitchen, '.claude/settings.json')).permissions ==
-    [allow: [], ask: [], deny: [], disableBypassPermissionsMode: 'disable']
+    // How a session asks is each person's choice, and the starter's base run makes none.
+    assert !new groovy.json.JsonSlurper().parse(new File(kitchen, '.claude/settings.json')).containsKey('permissions')
   }
 
   @Test void linksTheSharedSkillsAndRemovesWhatALaterVersionNoLongerDeclares() {
@@ -844,6 +783,12 @@ agents.connect([claude])
       def output = process.text
       [process.waitFor(), output]
     }
+  }
+
+  private static void containedBase(File kitchen) {
+    def policy = new File(kitchen, '.agents/permission/policy.yaml')
+    policy.parentFile.mkdirs()
+    policy.text = 'version: 3\nbase: attended\nsets: {}\nruns:\n  attended:\n    contain: harness\n    network: off\n'
   }
 
   private File kitchen() {
