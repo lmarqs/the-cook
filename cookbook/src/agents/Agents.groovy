@@ -331,7 +331,8 @@ class Agents {
    * `launch [--print] <run> <claude|codex> [args...]` from anywhere in the repository or its worktrees, it starts the
    * harness with the flags and overlay the run sets, after checking its version floor; Codex gets a fresh home per
    * launch, removed when it exits. `--print` writes the command, one argument per line, instead. It needs `sh`, `git`,
-   * `mktemp` and POSIX utilities. Each case's lines come from `Harness.launch`, in run order, then harness order.
+   * `mktemp` and POSIX utilities. Each case's lines come from `Harness.launch`, in run order, then harness order; a
+   * harness left unconnected gets one case for every run, which exits 2 naming the harnesses connected.
    */
   @File(path = '.agents/bin/launch', mode = '0755')
   String launcher() {
@@ -346,6 +347,12 @@ class Agents {
           "    ${line}${index == lines.size() - 1 ? ' ;;' : ''}"
         }
       }
+    }
+    def connected = permitted*.name
+    (['claude', 'codex'] - connected).each { harness ->
+      def labels = permittedPolicy.runs.keySet().collect { "${it}:${harness}" }.join('|')
+      def message = "launch: run \$run is not connected to ${harness}; it starts with ${connected.join(' and ')}"
+      cases += ["  ${labels})", "    echo \"${message}\" >&2; exit 2 ;;"]*.toString()
     }
     resource('bin/launch').replace('  #cases\n', cases.collect { "${it}\n" }.join(''))
   }

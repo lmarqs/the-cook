@@ -511,6 +511,8 @@ No base: plain sessions follow each person's settings; the policy applies only t
     lines(*(['codex'] + tail + ['a b']))
     assert launch(kitchen, ['--print', 'plain', 'codex'] + passed) ==
     [0, lines(*(['codex', '--dangerously-bypass-hook-trust'] + passed)), warning()]
+    assert launch(kitchen, ['--print', 'plain', 'codex'] + passed, [owned: '1'])[1] ==
+    lines(*(['codex', '--dangerously-bypass-hook-trust'] + passed))
   }
 
   @Test void refusesUsageAnUnknownRunAndAnOldHarness() {
@@ -531,6 +533,32 @@ No base: plain sessions follow each person's settings; the policy applies only t
     }
     assert launch(kitchen, ['worker', 'claude'], [PATH: '/usr/bin:/bin']) ==
     [3, '', 'launch: claude is not on PATH\n']
+  }
+
+  @Test void refusesAHarnessWithoutFloorThatIsNotOnPath() {
+    def kitchen = launchable(fixture('policy.yaml') + '  plain: {}\n')
+
+    ['attended', 'plain'].each { run ->
+      ['claude', 'codex'].each { harness ->
+        assert [run, launch(kitchen, [run, harness], [PATH: '/usr/bin:/bin'])] ==
+        [run, [3, '', "launch: ${harness} is not on PATH\n".toString()]]
+        assert [run, launch(kitchen, ['--print', run, harness], [PATH: '/usr/bin:/bin'])[0]] == [run, 3]
+      }
+    }
+  }
+
+  @Test void tellsARunWithoutTheHarnessFromAnUnknownRun() {
+    def kitchen = kitchen(fixture('policy.yaml'))
+    assert run(kitchen, ['git', 'init', '-q'])[0] == 0
+    connect(kitchen, ['claude']).commit()
+
+    assert launch(kitchen, ['worker', 'codex']) ==
+    [2, '', 'launch: run worker is not connected to codex; it starts with claude\n']
+    assert launch(kitchen, ['attended', 'codex']) ==
+    [2, '', 'launch: run attended is not connected to codex; it starts with claude\n']
+    assert launch(kitchen, ['nope', 'codex']) ==
+    [2, '', 'launch: no run named nope in .agents/permission/policy.yaml\n']
+    assert launch(kitchen, ['--print', 'worker', 'claude'])[0] == 0
   }
 
   @Test void buildsAndRemovesACodexHomePerLaunch() {

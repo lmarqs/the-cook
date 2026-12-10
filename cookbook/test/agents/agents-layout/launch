@@ -4,7 +4,7 @@
 set -eu
 
 usage() { echo 'usage: .agents/bin/launch [--print] <run> <claude|codex> [args...]' >&2; exit 2; }
-print=; [ "${1:-}" = --print ] && { print=1; shift; }
+print= owned=; [ "${1:-}" = --print ] && { print=1; shift; }
 [ $# -ge 2 ] || usage
 run=$1 harness=$2; shift 2
 top=$(git rev-parse --show-toplevel) || exit 2
@@ -16,8 +16,9 @@ older() {   # true when version $1 is older than $2
     for (i = 1; i <= 3; i++) { if (x[i] + 0 < y[i] + 0) exit 0; if (x[i] + 0 > y[i] + 0) exit 1 }
     exit 1 }'
 }
+present() { command -v "$1" >/dev/null || { echo "launch: $1 is not on PATH" >&2; exit 3; }; }
 floor() {
-  command -v "$1" >/dev/null || { echo "launch: $1 is not on PATH" >&2; exit 3; }
+  present "$1"
   have=$("$1" --version | grep -Eo '[0-9]+(\.[0-9]+)+' | head -n1)
   ! older "$have" "$2" || { echo "launch: $1 $have is older than $2" >&2; exit 3; }
 }
@@ -82,7 +83,7 @@ run_codex() {   # runs Codex, forwards signals to it, removes the home, keeps it
   exit "$status"
 }
 
-go() { if [ -n "$print" ]; then printf '%s\n' "$@"; exit 0; fi; exec "$@"; }
+go() { present "$1"; if [ -n "$print" ]; then printf '%s\n' "$@"; exit 0; fi; exec "$@"; }
 
 case "$run:$harness" in
   attended:claude)
