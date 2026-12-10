@@ -101,11 +101,15 @@ class RalphTui {
   /** The launcher `io.github.lmarqs.cookbook:agents#connect` writes, which `workerRun` has each entry call. */
   static final String LAUNCHER = '.agents/bin/launch'
 
+  /** The policy `io.github.lmarqs.cookbook:agents#connect` renders, whose base run no worker run may name. */
+  private static final String POLICY = '.agents/permission/policy.yaml'
+
   private static final String CONFIG_PATH = '.ralph-tui/config.toml'
 
   /** The worker wrapper `workerCheck` writes, which each seeded entry then names as its `command`. */
   static final String WORKER = '.ralph-tui/bin/worker'
 
+  /** Each harness's own flags and options; `sandbox` is the option a worker run leaves to the policy. */
   private static final Map<String, Map<String, List<String>>> AGENTS = [
     claude: [
       flags: ['--permission-prompts', 'none', '--permission-mode', 'acceptEdits'],
@@ -119,7 +123,8 @@ class RalphTui {
         '-c',
         'sandbox_workspace_write.network_access=false'
       ],
-      options: ['fullAuto = false', 'sandbox = "workspace-write"'],
+      options: ['fullAuto = false'],
+      sandbox: ['sandbox = "workspace-write"'],
     ],
   ]
 
@@ -228,7 +233,8 @@ class RalphTui {
    * 1. `cookedWith` is blank;
    * 2. a harness is not `claude` or `codex`, or none is given;
    * 3. a tracker is not `beads`, `beads-bv` or `json`, or none is given, or both `beads` and `beads-bv` are;
-   * 4. the worker run is not a run name, or `.agents/bin/launch` is not in the draft;
+   * 4. the worker run is not a run name, or names the base of `.agents/permission/policy.yaml`, or `.agents/bin/launch`
+   *    is not in the draft;
    * 5. the worktree setup, worktree teardown or worker check is under `.ralph-tui/`, which in a run worktree holds only
    *    what this recipe writes;
    * 6. `.ralph-tui/config.toml` exists and is not TOML, or lacks what an argument needs, checked in this order: an
@@ -435,24 +441,19 @@ class RalphTui {
     trackers.find { it in EPIC_TRACKERS }
   }
 
+  // ralph-tui runs the entry's command with its defaultFlags; the worker wrapper runs its first flag as the agent.
   private List<String> entry(String harness) {
-    def defaultFlags = flags(harness).collect { quoted(it) }
-    ['[[agents]]', "name = \"${harness}\"", "plugin = \"${harness}\""] + command() +
-    ["defaultFlags = [${defaultFlags.join(', ')}]", '', '[agents.options]'] + options(harness)
+    def start = start(harness)
+    def command = workerCheck ? WORKER : workerRun ? LAUNCHER : null
+    def defaultFlags = (workerCheck ? start : start.tail()).collect { quoted(it) }
+    def options = AGENTS[harness].options + (workerRun ? [] : AGENTS[harness].sandbox ?: [])
+    ['[[agents]]', "name = \"${harness}\"", "plugin = \"${harness}\""] + (command ? ["command = \"${command}\""] : []) +
+    ["defaultFlags = [${defaultFlags.join(', ')}]", '', '[agents.options]'] + options
   }
 
-  private List<String> command() {
-    workerCheck ? ["command = \"${WORKER}\""] : workerRun ? ["command = \"${LAUNCHER}\""] : []
-  }
-
-  // The worker wrapper runs its first argument as the agent, so with a worker check that argument is the launcher.
-  private List<String> flags(String harness) {
-    def agent = workerRun ? LAUNCHER : harness
-    (workerCheck ? [agent] : []) + (workerRun ? [workerRun, harness] : AGENTS[harness].flags)
-  }
-
-  private List<String> options(String harness) {
-    workerRun ? AGENTS[harness].options.findAll { !it.startsWith('sandbox') } : AGENTS[harness].options
+  /** The program that starts `harness`'s agent, then its arguments: the launcher with the run, or the harness. */
+  private List<String> start(String harness) {
+    workerRun ? [LAUNCHER, workerRun, harness] : [harness] + AGENTS[harness].flags
   }
 
   private void checkWorkerRun() {
@@ -471,6 +472,19 @@ class RalphTui {
       '  cook io.github.lmarqs.cookbook:agents#connect first, or before this recipe in the same invocation, with ' +
       'the run in the policy')
     }
+
+    if (workerRun == policyBase()) {
+      throw new IllegalArgumentException("--worker-run=${workerRun} names the policy's base run\n" +
+      '  the launcher starts the base run with only the arguments given, so the workers would carry none of ' +
+      'their own flags\n  name another run under runs in .agents/permission/policy.yaml')
+    }
+  }
+
+  /** The `base` of `.agents/permission/policy.yaml`, or null when the file, or its base, is absent. */
+  private Object policyBase() {
+    def text = current(POLICY)
+    def policy = text == null ? null : new YamlSlurper().parseText(text)
+    policy instanceof Map ? policy.base : null
   }
 
   private void checkHarnesses() {
@@ -516,7 +530,7 @@ class RalphTui {
     }
 
     harnesses.each { harness ->
-      def run = [workerRun, harness]
+      def run = start(harness).tail()
 
       if (workerRun && !agents.any { it.plugin == harness && containsRun(it.defaultFlags, run) }) {
         notApplied("--worker-run=${workerRun}", "no [[agents]] entry there with plugin = \"${harness}\" has " +
@@ -525,7 +539,7 @@ class RalphTui {
     }
 
     harnesses.each { harness ->
-      def first = workerRun ? LAUNCHER : harness
+      def first = start(harness).first()
 
       if (workerCheck && !agents.any { it.plugin == harness && it.command == WORKER && firstFlag(it) == first }) {
         notApplied("--worker-check=${workerCheck}", "no [[agents]] entry there with plugin = \"${harness}\" has " +

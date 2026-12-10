@@ -184,25 +184,26 @@ sets:
   git-rewrite: [[git, [rebase, reset]], {claude: "Bash(git push * --force*)"}]
   github:      [[gh], {claude: "mcp__github__*"}]
   packages:    [[npm, install]]
+  edit:        [{claude: "Edit"}, {claude: "Write"}]
 
 runs:
   attended:                # no choices: each person's settings decide
     allow: [build, git-read, git-write, github]
     deny:  [git-rewrite]
-    # git-publish, packages: unlisted, so each person's mode decides
+    # git-publish, packages, edit: unlisted, so each person's mode decides
 
   worker:
     approvals: none
     contain: external
-    allow: [build, git-read, git-write, git-publish, packages]
+    allow: [build, git-read, git-write, git-publish, packages, edit]
     deny:  [git-rewrite]
     # github is not listed: denied in this run
 ```
 
-The worker's Claude overlay allows `Bash(git push *)` and `Bash(npm install *)`, denies `Bash(gh *)` and
-`mcp__github__*`, and turns Claude's sandbox off; its Codex `run.rules` allows `git push` and `npm install` and forbids
-`gh`. `.agents/bin/launch worker claude -p "<task>"` starts it with `--permission-mode dontAsk`, so only what it allows
-runs. Without `base`, the shared files would carry no permission keys and no `cook.rules`, and the worker's overlay
+The worker's Claude overlay allows `Bash(git push *)`, `Bash(npm install *)`, `Edit` and `Write`, denies `Bash(gh *)`
+and `mcp__github__*`, and turns Claude's sandbox off; its Codex `run.rules` allows `git push` and `npm install` and
+forbids `gh`. `.agents/bin/launch worker claude -p "<task>"` starts it with `--permission-mode dontAsk`, so only what
+it allows runs: without the `edit` set it could not change a file. Codex's sandbox, not a rule, decides its edits. Without `base`, the shared files would carry no permission keys and no `cook.rules`, and the worker's overlay
 would hold all of its own decisions with no closed-world denies.
 
 Claude's bypass mode is not a policy field. To refuse it in every session, the team writes

@@ -210,6 +210,27 @@ recipes:
     ]
   }
 
+  @Test void refusesAWorkerRunThatIsThePolicysBase() {
+    def kitchen = kitchen()
+    executable(kitchen, '.agents/bin/launch', '#!/bin/sh\n')
+    def policy = new File(kitchen, '.agents/permission/policy.yaml')
+    policy.parentFile.mkdirs()
+    policy.text = 'version: 3\nbase: attended\nruns:\n  attended: {}\n  worker: {}\n'
+
+    def error = shouldFail(IllegalArgumentException) {
+      cook(kitchen, RALPH, [harness: ['codex'], 'worker-run': ['attended']])
+    }
+
+    assert error.message.readLines() == [
+      "io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-run=attended names the policy's base run",
+      '  the launcher starts the base run with only the arguments given, so the workers would carry none of their ' +
+      'own flags',
+      '  name another run under runs in .agents/permission/policy.yaml',
+    ]
+    def accepted = cook(kitchen, RALPH, [harness: ['codex'], 'worker-run': ['worker']])
+    assert accepted.changes.contains('.ralph-tui/config.toml')
+  }
+
   @Test void takesTheLauncherAgentsConnectRendersEarlierInTheInvocation() {
     def kitchen = kitchen()
     publishDirectory(kitchen, 'agents')

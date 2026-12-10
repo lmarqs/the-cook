@@ -2,7 +2,9 @@
   "permissions": {
     "allow": [
       "Bash(git push *)",
-      "Bash(npm install *)"
+      "Bash(npm install *)",
+      "Edit",
+      "Write"
     ],
     "deny": [
       "Bash(gh *)",

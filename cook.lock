@@ -3,7 +3,7 @@ version: 1
 recipes:
   - name: "io.github.lmarqs.cookbook:agents#connect"
     source: "io.github.lmarqs.cookbook:agents:0.0.0#connect"
-    sha256: "e0636ed01911f7712dc75f3f7c98a85625395e9f5bacd512b7aa990b6f9c697c"
+    sha256: "3a1d59878749596a3f3aca6d2c7a0a6b456fe4605c1ac73521734851c7c37a3f"
     arguments:
       "harness": ["claude","codex"]
       "worktree-setup": [".worktrees/setup"]
@@ -39,7 +39,7 @@ recipes:
         - ".codex/rules"
   - name: "io.github.lmarqs.cookbook:agents#seed"
     source: "io.github.lmarqs.cookbook:agents:0.0.0#seed"
-    sha256: "e0636ed01911f7712dc75f3f7c98a85625395e9f5bacd512b7aa990b6f9c697c"
+    sha256: "3a1d59878749596a3f3aca6d2c7a0a6b456fe4605c1ac73521734851c7c37a3f"
     arguments: {}
     owns:
       files:
@@ -127,7 +127,7 @@ recipes:
           id: "io.github.lmarqs.cookbook:git#worktrees/worktrees"
   - name: "io.github.lmarqs.cookbook:ralph#ralph-tui"
     source: "io.github.lmarqs.cookbook:ralph:0.0.0#ralph-tui"
-    sha256: "a419fb40c866b0984bc9beb5f511d86a6eb69645bedafb6b73ddd8ee1f3f5a51"
+    sha256: "c8f1740146760eb860439171057bfd17d1ad711bd89e0920a4962a40629d7784"
     arguments:
       "harness": ["claude","codex"]
       "worktree-setup": [".worktrees/setup"]

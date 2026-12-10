@@ -2,4 +2,6 @@
 prefix_rule(pattern = ["git", "push"], decision = "allow")
 prefix_rule(pattern = ["npm", "install"], decision = "allow")
 prefix_rule(pattern = ["gh"], decision = "forbidden")
+# Not enforced by Codex: Edit (edit, allow)
+# Not enforced by Codex: Write (edit, allow)
 # Not enforced by Codex: mcp__github__* (github, unlisted)

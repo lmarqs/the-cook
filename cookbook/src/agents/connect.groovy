@@ -182,14 +182,16 @@ always exits 0. Name a script with a number first, such as `20-<tool>.sh`, to pl
 starts the harness with only the arguments given, since every session loads its settings. Any other run's case checks
 the harness's version, then adds a flag for each choice the run sets and its overlay. Claude Code replaces the
 launcher, through `exec`. For Codex, the launcher builds a Codex home of its own for the launch, under
-`${XDG_STATE_HOME:-~/.local/state}/cook/codex/`: it links the person's `auth.json`, when it exists, and `sessions/`,
-copies the person's `config.toml`, trusts the main checkout, which covers its worktrees, and copies the run's rules.
-Without an `auth.json` it warns on standard error and goes on: a login kept in the OS keyring is untested for launched
-runs.
+`${XDG_STATE_HOME:-~/.local/state}/cook/codex/`: it links the person's `auth.json`, `sessions/`, `AGENTS.md`,
+`skills/`, `prompts/` and rule files, each when it exists, copies the person's `config.toml`, trusts the main
+checkout, which covers its worktrees, and copies the run's rules, refusing to start without them. Without an
+`auth.json` it warns on standard error and goes on: a login kept in the OS keyring is untested for launched runs.
 It keeps the person's Codex home in `COOK_CODEX_BASE`, so a run launched from a run uses the person's login. Codex
 runs as a child: `TERM`, `INT` and `HUP` to the launcher reach it as `TERM`, and the home is removed once Codex exits;
-homes older than seven days are removed at the next launch. The launcher exits with the harness's code, 2 for a usage
-error or an unknown run or harness, and 3 when the harness is missing or older than the run needs.
+a home older than seven days whose launcher has exited is removed at the next launch. `--print` builds no home.
+`--version` alone prints each connected harness's version, as a loop runner checks its agent command. The launcher
+exits with the harness's code, 2 for a usage error, an unknown run or harness, or a run's missing rules, and 3 when
+the harness is missing or older than the run needs.
 
 `.agents/hooks/worktree create` reads `name` from its input; the branch is `<branch-prefix><name>`, and its worktree
 `<root>/<branch>`, under the main checkout, the first entry of `git worktree list`. When the hook created that worktree,

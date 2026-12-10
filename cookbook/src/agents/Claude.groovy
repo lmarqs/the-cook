@@ -63,13 +63,16 @@ class Claude implements Harness {
   /** The policy decisions, each rendered under `permissions`. */
   private static final List<String> DECISIONS = ['allow', 'ask', 'deny']
 
-  /** The key path `approvals: human` owns in the base settings. */
-  private static final List<String> DISABLE_AUTO_MODE = ['permissions', 'disableAutoMode']
-
-  /** The key path `approvals: none` owns in the base settings. */
+  /** The key path `approvals: none` sets in the base settings. */
   private static final List<String> DEFAULT_MODE = ['permissions', 'defaultMode']
 
-  /** The key path `contain` owns in the base settings. */
+  /** The settings key each `approvals` value sets, by key path. */
+  private static final Map<String, Map<List<String>, String>> APPROVALS = [
+    human: [(['permissions', 'disableAutoMode']): 'disable'],
+    none: [(DEFAULT_MODE): 'dontAsk'],
+  ]
+
+  /** The key path `contain` sets. */
   private static final List<String> SANDBOX = ['sandbox', 'enabled']
 
   /** The `--permission-mode` each `approvals` value launches a run with. */
@@ -100,32 +103,18 @@ class Claude implements Harness {
    */
   @Override
   void permit(Policy policy, String cookedWith = null) {
-    def overlaid = policy.runs.values().findAll { !policy.isBase(it) && overlay(it, policy) }
-    overlays = overlaid.collectEntries { run ->
-      ["${run.name}/claude/settings.json".toString(), json(overlay(run, policy), '') + '\n']
-    }
+    overlays = policy.runs.values()
+        .findAll { !policy.isBase(it) }
+        .collectEntries { run ->
+          def keys = overlay(run, policy)
+          keys ? ["${run.name}/claude/settings.json".toString(), json(nested(keys), '') + '\n'] : [:]
+        }
 
     def base = policy.baseRun
 
-    if (!base) {
-      return
+    if (base) {
+      settings = settings.findAll { key, value -> key != 'permissions' } + keys(base, policy)
     }
-
-    Map keys = DECISIONS.collectEntries { decision ->
-      [(['permissions', decision]): policy.entries(base.decisions[decision]).collectMany { rules(it) }]
-    }.findAll { key, rules -> rules }
-
-    if (base.approvals == 'human') {
-      keys[DISABLE_AUTO_MODE] = 'disable'
-    } else if (base.approvals == 'none') {
-      keys[DEFAULT_MODE] = 'dontAsk'
-    }
-
-    if (base.contain) {
-      keys[SANDBOX] = base.contain == 'harness'
-    }
-
-    settings = settings.findAll { key, value -> key != 'permissions' } + keys
   }
 
   /**
@@ -250,18 +239,31 @@ class Claude implements Harness {
     settings + (sessionStart ? [(['hooks', 'SessionStart']): sessionStart] : [:]) + worktreeHooks
   }
 
-  private static Map overlay(Run run, Policy policy) {
-    Map<String, List<String>> decisions = policy.overlay(run).findAll { decision, sets -> sets }
-    Map permissions = decisions.collectEntries { decision, sets ->
-      [decision, policy.entries(sets).collectMany { rules(it) }]
-    }
+  /**
+   * The settings keys `run` sets once layered over the base run, by key path: `permissions.allow`, `ask` and `deny`
+   * when they have rules, `disableAutoMode` for `approvals: human`, `defaultMode` for `approvals: none` and
+   * `sandbox.enabled` for `contain`.
+   */
+  private static Map<List<String>, Object> keys(Run run, Policy policy) {
+    Map<String, List<String>> decisions = policy.layered(run)
+    Map<List<String>, Object> keys = DECISIONS.collectEntries { decision ->
+      [(['permissions', decision]): policy.entries(decisions[decision]).collectMany { rules(it) }]
+    }.findAll { key, rules -> rules } + (APPROVALS[run.approvals] ?: [:])
 
-    if (run.approvals == 'human') {
-      permissions.disableAutoMode = 'disable'
-    }
+    run.contain ? keys + [(SANDBOX): run.contain == 'harness'] : keys
+  }
 
-    def sandbox = run.contain ? [enabled: run.contain == 'harness'] : [:]
-    (permissions ? [permissions: permissions] : [:]) + (sandbox ? [sandbox: sandbox] : [:])
+  // The launcher passes the mode as --permission-mode, so an overlay carries no defaultMode.
+  private static Map<List<String>, Object> overlay(Run run, Policy policy) {
+    keys(run, policy).findAll { path, value -> path != DEFAULT_MODE }
+  }
+
+  private static Map nested(Map<List<String>, Object> keys) {
+    keys.inject([:]) { Map tree, List<String> path, value ->
+      Map table = tree[path[0]] ?: (tree[path[0]] = [:])
+      table[path[1]] = value
+      tree
+    }
   }
 
   // Each object member and array item on its own line, as Cook lays out the keys it writes in settings.json.

@@ -14,7 +14,7 @@ class AgentsPolicyCookTest {
 
   private static final String WORKED_EXAMPLE = '''\
 attended allow=[build, git-read, git-write, github] ask=[] deny=[git-rewrite] approvals=null contain=null network=null
-worker allow=[git-publish, packages] ask=[] deny=[github] approvals=none contain=external network=null
+worker allow=[git-publish, packages, edit] ask=[] deny=[github] approvals=none contain=external network=null
 base=attended
 '''
 
@@ -27,7 +27,7 @@ base=attended
   @Test void withoutABaseEachRunKeepsItsOwnDecisions() {
     assert summary(fixture('policy.yaml').replace('base: attended\n', '')) == '''\
 attended allow=[build, git-read, git-write, github] ask=[] deny=[git-rewrite] approvals=null contain=null network=null
-worker allow=[build, git-read, git-write, git-publish, packages] ask=[] deny=[git-rewrite] approvals=none \
+worker allow=[build, git-read, git-write, git-publish, packages, edit] ask=[] deny=[git-rewrite] approvals=none \
 contain=external network=null
 base=none
 '''
@@ -166,7 +166,7 @@ class PolicyCheck {
   String summary() {
     if (!policy) return null
     def lines = policy.runs.values().collect { run ->
-      def overlay = policy.overlay(run)
+      def overlay = policy.layered(run)
       "${run.name} allow=${overlay.allow} ask=${overlay.ask} deny=${overlay.deny} approvals=${run.approvals} " +
           "contain=${run.contain} network=${run.network}"
     }

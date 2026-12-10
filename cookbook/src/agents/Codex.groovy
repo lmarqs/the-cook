@@ -115,7 +115,7 @@ class Codex implements Harness {
     def overlaid = policy.runs.values().findAll { !policy.isBase(it) }
     overlays = overlaid.collectEntries { run ->
       def lines = ["# ${cookedWith ?: DEFAULT_COOKED_WITH}, run ${run.name}".toString()] +
-      rules(policy, policy.overlay(run), run)
+      rules(policy, policy.layered(run), run)
       ["${run.name}/codex/rules/run.rules".toString(), lines.join('\n') + '\n']
     }
 
@@ -130,7 +130,7 @@ class Codex implements Harness {
     }
 
     config += choices(base)
-    commands = rules(policy, base.decisions, base)
+    commands = rules(policy, policy.layered(base), base)
 
     if (commands && cookedWith) {
       commands.add(0, "# ${cookedWith}".toString())
@@ -141,7 +141,7 @@ class Codex implements Harness {
    * The body lines of the launcher's `<run>:codex)` case, without `;;`. The base run starts `codex` with only the
    * person's arguments, since every session loads its settings. Any other run checks codex-cli is at least 0.171.0,
    * builds a Codex home holding its overlay rules, then starts Codex with `--dangerously-bypass-hook-trust` and one
-   * `-c` per choice it sets. A run that sets `contain` starts it through `run_codex_owned`, which drops a `--sandbox`,
+   * `-c` per choice it sets. A run that sets `contain` starts it with `run_codex contained`, which drops a `--sandbox`,
    * `--sandbox=<mode>` or `-s <mode>` the caller passes, since that flag would override the `sandbox_mode` the policy
    * sets.
    */
@@ -154,8 +154,8 @@ class Codex implements Harness {
     def flags = choices(run).collect { key, value ->
       "-c ${key instanceof List ? key.join('.') : key}=${value}"
     }
-    def start = run.contain ? 'run_codex_owned' : 'run_codex'
-    ['floor codex 0.171.0', 'codex_home', ([start + ' --dangerously-bypass-hook-trust'] + flags + '"$@"').join(' ')]
+    def start = "run_codex ${run.contain ? 'contained' : 'open'} --dangerously-bypass-hook-trust"
+    ['floor codex 0.171.0', 'codex_home', ([start] + flags + '"$@"').join(' ')]
   }
 
   /**

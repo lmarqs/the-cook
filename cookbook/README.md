@@ -410,11 +410,15 @@ cook replicate io.github.lmarqs.cookbook:ralph#ralph-tui
 cook io.github.lmarqs.cookbook:ralph:<version>#ralph-tui --harness=claude --instructions=AGENTS.md
 ```
 
-`--worker-run` names a run of `.agents/permission/policy.yaml`, such as `worker`, and has each agent entry call
+`--worker-run` names a run of `.agents/permission/policy.yaml` other than its base, such as `worker`, and has each
+agent entry call
 `.agents/bin/launch <run> <harness>`, which `io.github.lmarqs.cookbook:agents#connect` writes: the policy's run, not the
 entry, sets the mode, sandbox and approvals, so the entry carries none of its own and the Codex entry has no `sandbox`
 option: ralph-tui then passes its default `--sandbox workspace-write`, which the launcher drops for a run that sets
-`contain` and keeps for one that does not. Model and effort stay per entry. Without it the entries keep their own flags.
+`contain` and keeps for one that does not. A Claude worker under a run with `approvals: none` starts with
+`--permission-mode dontAsk`, which refuses every tool no allow rule lists, edits included, so that run allows a set
+holding `{claude: "Edit"}` and `{claude: "Write"}`, as the `edit` set of the policy's commented example does. Model and
+effort stay per entry. Without it the entries keep their own flags.
 `--worktree-root` names the directory, by its path from the repository root, under whose `ralph/`
 run worktrees go, as `io.github.lmarqs.cookbook:agents#connect --worktree-root` does for Claude Code's; `.worktrees` by
 default. `--worktree-setup` and `--worktree-teardown` each name a committed executable by its path from the repository

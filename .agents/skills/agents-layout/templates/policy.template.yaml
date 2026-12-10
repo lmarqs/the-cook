@@ -42,16 +42,17 @@ runs:
 #     git-rewrite: [[git, [rebase, reset]], {claude: "Bash(git push * --force*)"}]
 #     github:      [[gh], {claude: "mcp__github__*"}]
 #     packages:    [[npm, install]]
+#     edit:        [{claude: "Edit"}, {claude: "Write"}]
 #
 #   runs:
 #     attended:                # no choices: each person's settings decide
 #       allow: [build, git-read, git-write, github]
 #       deny:  [git-rewrite]
-#       # git-publish, packages: unlisted, so each person's mode decides
+#       # git-publish, packages, edit: unlisted, so each person's mode decides
 #
 #     worker:
 #       approvals: none
 #       contain: external
-#       allow: [build, git-read, git-write, git-publish, packages]
+#       allow: [build, git-read, git-write, git-publish, packages, edit]
 #       deny:  [git-rewrite]
 #       # github is not listed: denied in this run

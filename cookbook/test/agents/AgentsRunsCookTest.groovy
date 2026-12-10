@@ -129,6 +129,8 @@ exit "${STUB_EXIT:-0}"
         'Bash(git branch *)',
         'Bash(git push *)',
         'Bash(npm install *)',
+        'Edit',
+        'Write',
       ],
       deny: ['Bash(git rebase *)', 'Bash(git reset *)', 'Bash(git push * --force*)'],
     ]
@@ -345,8 +347,8 @@ go claude "$@"
 
     cook(kitchen, LAUNCH, [:]).commit()
 
-    def run = 'run_codex --dangerously-bypass-hook-trust'
-    def owned = 'run_codex_owned --dangerously-bypass-hook-trust'
+    def run = 'run_codex open --dangerously-bypass-hook-trust'
+    def owned = 'run_codex contained --dangerously-bypass-hook-trust'
     assert new File(kitchen, 'CODEX-LAUNCH.txt').text == """\
 attended:
 go codex "\$@"
@@ -506,13 +508,11 @@ No base: plain sessions follow each person's settings; the policy applies only t
     ]
 
     assert launch(kitchen, ['--print', 'worker', 'codex'] + passed) ==
-    [0, lines(*(['codex'] + tail + ['exec', '--json', '-'])), warning()]
+    [0, lines(*(['codex'] + tail + ['exec', '--json', '-'])), '']
     assert launch(kitchen, ['--print', 'worker', 'codex', '--sandbox=read-only', '-s', 'x', 'a b', '-s'])[1] ==
     lines(*(['codex'] + tail + ['a b']))
     assert launch(kitchen, ['--print', 'plain', 'codex'] + passed) ==
-    [0, lines(*(['codex', '--dangerously-bypass-hook-trust'] + passed)), warning()]
-    assert launch(kitchen, ['--print', 'plain', 'codex'] + passed, [owned: '1'])[1] ==
-    lines(*(['codex', '--dangerously-bypass-hook-trust'] + passed))
+    [0, lines(*(['codex', '--dangerously-bypass-hook-trust'] + passed)), '']
   }
 
   @Test void refusesUsageAnUnknownRunAndAnOldHarness() {
@@ -581,7 +581,7 @@ No base: plain sessions follow each person's settings; the policy applies only t
     assert new File(person, 'sessions').directory
     def trust = "[projects.\"${kitchen.canonicalPath}\"]\ntrust_level = \"trusted\"\n"
     assert new File(kept(), 'config.toml').text == "model = \"o3\"\n\n${trust}"
-    assert new File(kept(), 'rules/run.rules').text == new File(kitchen, WORKER_RULES).text
+    assert new File(kept(), 'rules/cook-run.rules').text == new File(kitchen, WORKER_RULES).text
 
     new File(person, 'config.toml').text = "model = \"o3\"\n\n${trust}"
     kept().deleteDir()
@@ -736,7 +736,7 @@ exit 7
     assert launch(worktree, ['worker', 'codex'], [STUB_KEEP: kept().path])[0] == 0
     assert new File(kept(), 'config.toml').text ==
     "\n[projects.\"${kitchen.canonicalPath}\"]\ntrust_level = \"trusted\"\n"
-    assert new File(kept(), 'rules/run.rules').text == new File(worktree, WORKER_RULES).text
+    assert new File(kept(), 'rules/cook-run.rules').text == new File(worktree, WORKER_RULES).text
   }
 
   @Test void sweepsCodexHomesOlderThanSevenDays() {
@@ -750,10 +750,74 @@ exit 7
       assert directory.setLastModified(System.currentTimeMillis() - days * day)
     }
 
-    assert launch(kitchen, ['--print', 'worker', 'codex'])[0] == 0
+    assert launch(kitchen, ['worker', 'codex'])[0] == 0
 
     assert !old.exists()
     assert recent.exists()
+  }
+
+  @Test void sweepsNoOldCodexHomeWhoseLauncherStillRuns() {
+    def kitchen = launchable(fixture('policy.yaml'))
+    def busy = new File(state(), 'cook/codex/worker.busy')
+    busy.mkdirs()
+    def live = start(kitchen, ['worker', 'codex'], [STUB_SLEEP: '30'])
+
+    try {
+      new File(busy, 'launcher.pid').text = "${live.pid()}\n"
+      assert busy.setLastModified(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(8))
+
+      assert launch(kitchen, ['worker', 'codex'])[0] == 0
+
+      assert busy.exists()
+    } finally {
+      live.destroy()
+      live.waitFor()
+    }
+  }
+
+  @Test void printsTheCommandWithoutBuildingACodexHome() {
+    def kitchen = launchable(fixture('policy.yaml'))
+    def old = new File(state(), 'cook/codex/worker.old8')
+    old.mkdirs()
+    assert old.setLastModified(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(8))
+
+    assert launch(kitchen, ['--print', 'worker', 'codex'])[0, 2] == [0, '']
+
+    assert new File(state(), 'cook/codex').list() as List == ['worker.old8']
+  }
+
+  @Test void refusesACodexRunWhoseOverlayRulesAreMissing() {
+    def kitchen = launchable(fixture('policy.yaml'))
+    def rules = new File(kitchen, WORKER_RULES)
+    assert rules.delete()
+
+    assert launch(kitchen, ['worker', 'codex']) ==
+    [2, '', "launch: ${rules.canonicalPath} is missing; cook io.github.lmarqs.cookbook:agents#connect again\n"]
+    assert !log().exists()
+  }
+
+  @Test void keepsThePersonsCodexRulesAndInstructionsInTheRunsHome() {
+    def kitchen = launchable(fixture('policy.yaml'))
+    def person = new File(home(), '.codex')
+    new File(person, 'rules').mkdirs()
+    new File(person, 'skills').mkdirs()
+    new File(person, 'rules/default.rules').text = 'prefix_rule(pattern = ["rm", "-rf"], decision = "forbidden")\n'
+    new File(person, 'AGENTS.md').text = '# Mine\n'
+
+    assert launch(kitchen, ['worker', 'codex'], [STUB_KEEP: kept().path])[0] == 0
+
+    assert link(kept(), 'rules/default.rules') == new File(person, 'rules/default.rules').path
+    assert link(kept(), 'AGENTS.md') == new File(person, 'AGENTS.md').path
+    assert link(kept(), 'skills') == new File(person, 'skills').path
+    assert !new File(kept(), 'prompts').exists()
+    assert new File(kept(), 'rules').list() as Set == ['cook-run.rules', 'default.rules'] as Set
+  }
+
+  @Test void answersAVersionCheckWithEachConnectedHarnesssVersion() {
+    def kitchen = launchable(fixture('policy.yaml'))
+
+    assert launch(kitchen, ['--version']) == [0, 'stub 9.9.9\nstub 9.9.9\n', '']
+    assert launch(kitchen, ['--version'], [PATH: '/usr/bin:/bin'])[0] != 0
   }
 
   private File launchable(String policy, File directory = folder.newFolder()) {
