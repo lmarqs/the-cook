@@ -30,7 +30,7 @@ issue, never on the page, and a description of current behavior in a README stay
 | [Architecture](architecture.md) | It is about the whole of Cook: its responsibilities, operations, boundaries and distribution, and the numbered requirements | Names each part and how it depends on the others, so the other pages can cite it |
 | [Philosophy](philosophy.md) | It is why Cook exists: the problem, who has it, what they get, what Cook is and is not | Lets a reader describe Cook to someone who has not used it, and check each claim against the page that backs it |
 | [Contributing](contributing.md) | It is a tenet that rules out proposals across the design | Lets a reader judge a new responsibility for Cook against its purpose |
-| [Decisions](adrs/README.md) | Reversing it changes more than one feature or module, or is hard to reverse, and it came from a real trade-off | States the decision, every reason behind it and each alternative at its best; the [guide](adrs/README.md) gives the bar and the template |
+| [Decisions](adrs/README.md) | It binds Cook itself or every recipe, reversing it changes more than one feature or module or is hard to reverse, and it came from a real trade-off; the [guide](adrs/README.md#cook-or-one-artifact) draws the line against a cookbook artifact's own decisions | States the decision, every reason behind it and each alternative at its best; the [guide](adrs/README.md) gives the bar and the template |
 | [Features](features/README.md) | It states what a command or operation does for its user: cooking, check, discard, replicate, update, install | Lets a reader predict what a command proposes, records and refuses without reading the code |
 | [Standards](ux/README.md) | It constrains every artifact of one sort that a person writes: a command, a message, a configuration file, generated content, a skill, a page | Carries each rule with its reason, so it applies to a case its words leave open |
 | [Traps](features/traps.md) | It is a [trap](features/glossary.md) of Cook: a setup that looks right and is not, or a guarantee a reader assumes Cook gives and it does not | Gives the symptom, why it happens, what Cook is responsible for and what the reader reviews |
@@ -59,6 +59,8 @@ Each page links the others rather than restating them.
 
 - A command, flag or file field written as a decision. Giveaway: its alternatives had to be invented; it belongs on a
   feature page or in a standard.
+- A decision about one cookbook artifact written as an ADR. Giveaway: undoing it changes only that artifact's
+  recipes, models and docs; it belongs in the artifact, as the [guide](adrs/README.md#cook-or-one-artifact) says.
 - Implementation progress written into a page. Giveaway: "not yet", a phase or a status; it belongs in an issue.
 - Build and run instructions for today's code written here. Giveaway: steps a user follows to build or run the current
   code; they belong in the root or module README.

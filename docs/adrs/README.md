@@ -85,6 +85,25 @@ something the tool does, it is not an ADR.
 
 One ADR holds one decision. If its points serve two decisions, it is two ADRs.
 
+### Cook or one artifact
+
+An ADR records a decision about Cook itself or about every recipe: core, infra and the command line; the contract
+between Cook and a recipe, a cookbook or the kitchen; and a rule that each recipe follows, such as how recipes connect
+to each other's files ([0030](0030-recipe-connections.md)). Undoing it changes Cook, or more than one artifact.
+
+A decision whose undoing changes only one cookbook artifact's recipes, models and docs is that artifact's, however
+large it is. It ships in the artifact, with the reasons beside the behavior they explain: the agents artifact keeps its
+own in the `agents-layout` skill's `references/design.md`. The artifact's page links an ADR for a rule of Cook's it
+applies, and states its own reasons itself.
+
+When a decision starts in one artifact and a second artifact comes to depend on it, it becomes Cook's: it moves to an
+ADR, and each artifact's page keeps a link.
+
+Reasons: a reader of `docs/` changes Cook, and an artifact's decision there is one they must read past and cannot act
+on. A reader of an artifact has the artifact and not this repository: `cook help` and its skill are what reach them,
+so reasons kept here never reach the people who apply them. An artifact also releases on its own; reasons kept outside
+it describe whichever version the repository holds, not the one the reader runs.
+
 ## Naming
 
 - **File:** `NNNN-<topic>.md`. The number is a permanent identifier, never reused or reassigned; a number missing from
@@ -197,4 +216,3 @@ Must be maintained:
 | [0031](0031-drift-check.md) | How does a team find committed files that no longer follow from cook.lock? | Check compares the kitchen with what cook.lock records |
 | [0032](0032-recipe-updates.md) | When may Cook choose a newer recipe release? | Cook moves a recipe to a newer release on request |
 | [0033](0033-existing-files.md) | What does Cook do with a template file that already exists? | Cook never replaces an existing template file without the caller's choice |
-| [0034](0034-runs-and-sets.md) | What does the agents policy decide for each run, and what does it leave to each machine? | Cook renders only the run choices a policy states, checked for consistency |

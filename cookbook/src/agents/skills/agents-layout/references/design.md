@@ -187,6 +187,10 @@ Writing a value nobody chose would make Cook decide how people work, which
 [ADR 0028](https://github.com/lmarqs/the-cook/blob/main/docs/adrs/0028-place-of-the-tool.md) rules out; version 2 did
 it with Codex's network, fixed off for everyone, and a trusted project's value outranks each person's.
 
+Requiring every run to state all three choices would show each value in review and make no run depend on what a
+machine holds, with no summary needed. It loses because places that load the same files need different values:
+requiring one per run commits a per-machine value for everyone, which is the fault optional choices remove.
+
 Consistency rules make the rendered files do what the policy says, and Cook enforces them: a set no run names, a set
 name no set defines, a set under two decisions in one run, a run looser than the base, `approvals: auto` over a base
 with `approvals: human`, and `network` without a harness sandbox. A rule a harness silently ignores would make the
@@ -194,6 +198,14 @@ policy say one thing and the run do another. The cost: a contradiction renders n
 
 Leaving a choice out is still a decision, and an unattended run that will stall on its first prompt should be seen
 before it runs. `.agents/runs/README.md` lists, after every cook, what each run leaves to each person or the machine.
+
+## Version 3 only
+
+Cook reads only version 3 of the policy and converts no earlier version. Version 2 wrote a sandbox, approval and
+network value into every kitchen; reading or converting it would keep rendering those values without the team choosing
+them again, and would keep two schemas, their refusals and their tests in step for every later change. The rewrite is
+when each team reviews them. The cost: a kitchen on version 2 fails to cook until its policy is rewritten by hand, as
+[policy.md](policy.md#rewriting-a-version-2-policy-by-hand) shows.
 
 ## Sets carry no decision
 
@@ -342,7 +354,5 @@ Containment comes from the harness's sandbox, or from the container or jail the 
 a sandbox or network value only for a run that sets `contain` or `network`, and leaves the rest to each person. An
 organization that must fix containment for everyone uses the harnesses' managed settings, which outrank every file a
 repository holds. Rules every contribution must obey belong where nobody can skip them: the organization's managed
-settings, branch protection and CI. Cook's own decisions on this are [ADR 0028, Cook supports shared setup without
-controlling how people work](https://github.com/lmarqs/the-cook/blob/main/docs/adrs/0028-place-of-the-tool.md), and
-[ADR 0034, Cook renders only the run choices a policy states, checked for
-consistency](https://github.com/lmarqs/the-cook/blob/main/docs/adrs/0034-runs-and-sets.md).
+settings, branch protection and CI. Cook's own decision on this is [ADR 0028, Cook supports shared setup without
+controlling how people work](https://github.com/lmarqs/the-cook/blob/main/docs/adrs/0028-place-of-the-tool.md).

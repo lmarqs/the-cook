@@ -245,6 +245,10 @@ public member or annotated member, naming it.
 
 A directory README is the artifact's front page: one paragraph on the topic, holding nothing that code holds.
 
+Why an artifact is shaped as it is ships in the artifact too, beside the behavior it explains, as the `agents-layout`
+skill's `references/design.md` does; [Cook or one artifact](../docs/adrs/README.md#cook-or-one-artifact) says when a
+decision is Cook's instead, and an ADR.
+
 ### Recipe texts
 
 A recipe file opens with its texts, annotations on its first import, in this order: `@help`, `@confirm`, `@yield`.
