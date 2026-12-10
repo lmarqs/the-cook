@@ -184,6 +184,8 @@ the harness's version, then adds a flag for each choice the run sets and its ove
 launcher, through `exec`. For Codex, the launcher builds a Codex home of its own for the launch, under
 `${XDG_STATE_HOME:-~/.local/state}/cook/codex/`: it links the person's `auth.json`, when it exists, and `sessions/`,
 copies the person's `config.toml`, trusts the main checkout, which covers its worktrees, and copies the run's rules.
+Without an `auth.json` it warns on standard error and goes on: a login kept in the OS keyring is untested for launched
+runs.
 It keeps the person's Codex home in `COOK_CODEX_BASE`, so a run launched from a run uses the person's login. Codex
 runs as a child: `TERM`, `INT` and `HUP` to the launcher reach it as `TERM`, and the home is removed once Codex exits;
 homes older than seven days are removed at the next launch. The launcher exits with the harness's code, 2 for a usage
@@ -242,6 +244,9 @@ run, the choice or the rules, until the recipe is cooked again.
 - Claude Code ignores the project's allow rules in a workspace nobody has trusted, as a fresh container is (tested on
   2.1.341), and Codex loads `.codex/rules` only in a trusted project: start each once, interactively, in the main
   checkout, and have whatever moves a launch into a container accept the trust before launching.
+- A launched Codex run whose person keeps the login in the OS keyring is untested and may start logged out: use file
+  storage, `cli_auth_credentials_store = "file"` in `~/.codex/config.toml`, then `codex login`, until the release test
+  passes.
 - Claude's bypass mode stays available until the team writes `"disableBypassPermissionsMode": "disable"` under
   `permissions` in `.agents/adapters/claude/settings.json`; no flag or `--settings` file lifts it then. The launcher
   never starts a run in bypass mode.

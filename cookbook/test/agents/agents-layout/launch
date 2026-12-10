@@ -28,7 +28,12 @@ codex_home() {
   mkdir -p "$state" "$base/sessions"
   find "$state" -mindepth 1 -maxdepth 1 -mtime +7 -exec rm -rf {} + 2>/dev/null || true
   home=$(mktemp -d "$state/$run.XXXXXX")
-  if [ -e "$base/auth.json" ]; then ln -s "$base/auth.json" "$home/auth.json"; fi   # absent with keyring storage
+  if [ -e "$base/auth.json" ]; then
+    ln -s "$base/auth.json" "$home/auth.json"
+  else   # Codex may key a keyring login by CODEX_HOME, which is new for each launch
+    echo "launch: $base has no auth.json; a keyring login is untested for launched Codex runs," \
+      "so set cli_auth_credentials_store = \"file\" in $base/config.toml and log in again" >&2
+  fi
   ln -s "$base/sessions" "$home/sessions"
   # Drops the project's table, which holds trust_level = "untrusted" when the person declined to trust it, so Codex
   # loads .codex/ and its rules.

@@ -506,11 +506,11 @@ No base: plain sessions follow each person's settings; the policy applies only t
     ]
 
     assert launch(kitchen, ['--print', 'worker', 'codex'] + passed) ==
-    [0, lines(*(['codex'] + tail + ['exec', '--json', '-'])), '']
+    [0, lines(*(['codex'] + tail + ['exec', '--json', '-'])), warning()]
     assert launch(kitchen, ['--print', 'worker', 'codex', '--sandbox=read-only', '-s', 'x', 'a b', '-s'])[1] ==
     lines(*(['codex'] + tail + ['a b']))
     assert launch(kitchen, ['--print', 'plain', 'codex'] + passed) ==
-    [0, lines(*(['codex', '--dangerously-bypass-hook-trust'] + passed)), '']
+    [0, lines(*(['codex', '--dangerously-bypass-hook-trust'] + passed)), warning()]
   }
 
   @Test void refusesUsageAnUnknownRunAndAnOldHarness() {
@@ -540,7 +540,8 @@ No base: plain sessions follow each person's settings; the policy applies only t
     new File(person, 'auth.json').text = '{}\n'
     new File(person, 'config.toml').text = 'model = "o3"\n'
 
-    assert launch(kitchen, ['worker', 'codex', 'exec', 'hi'], [STUB_EXIT: '7', STUB_KEEP: kept().path])[0] == 7
+    assert launch(kitchen, ['worker', 'codex', 'exec', 'hi'], [STUB_EXIT: '7', STUB_KEEP: kept().path])[0, 2] ==
+    [7, '']
 
     def logged = log().readLines()
     assert logged.drop(1) == WORKER_CODEX + ['exec', 'hi']
@@ -561,10 +562,10 @@ No base: plain sessions follow each person's settings; the policy applies only t
     assert new File(state(), 'cook/codex').list() == [] as String[]
   }
 
-  @Test void startsCodexWithoutAnAuthFile() {
+  @Test void startsCodexWithoutAnAuthFileAndWarnsAKeyringLoginIsUntested() {
     def kitchen = launchable(fixture('policy.yaml'))
 
-    assert launch(kitchen, ['worker', 'codex'], [STUB_KEEP: kept().path])[0] == 0
+    assert launch(kitchen, ['worker', 'codex'], [STUB_KEEP: kept().path]) == [0, '', warning()]
 
     assert !Files.exists(new File(kept(), 'auth.json').toPath(), LinkOption.NOFOLLOW_LINKS)
     assert link(kept(), 'sessions') == new File(home(), '.codex/sessions').path
@@ -732,6 +733,13 @@ exit 7
     assert run(kitchen, ['git', 'init', '-q'])[0] == 0
     connect(kitchen, ['claude', 'codex']).commit()
     kitchen
+  }
+
+  /** What the launcher writes when the person's Codex home holds no `auth.json`. */
+  private String warning() {
+    def base = new File(home(), '.codex').path
+    "launch: ${base} has no auth.json; a keyring login is untested for launched Codex runs, so set " +
+    "cli_auth_credentials_store = \"file\" in ${base}/config.toml and log in again\n"
   }
 
   private File home() {
