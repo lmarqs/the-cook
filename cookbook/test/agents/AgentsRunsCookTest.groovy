@@ -346,13 +346,14 @@ go claude "$@"
     cook(kitchen, LAUNCH, [:]).commit()
 
     def run = 'run_codex --dangerously-bypass-hook-trust'
+    def owned = 'run_codex_owned --dangerously-bypass-hook-trust'
     assert new File(kitchen, 'CODEX-LAUNCH.txt').text == """\
 attended:
 go codex "\$@"
 worker:
 floor codex 0.171.0
 codex_home
-${run} -c approval_policy=never -c sandbox_mode=danger-full-access "\$@"
+${owned} -c approval_policy=never -c sandbox_mode=danger-full-access "\$@"
 auto:
 floor codex 0.171.0
 codex_home
@@ -360,7 +361,7 @@ ${run} -c approval_policy=on-request -c approvals_reviewer=auto_review "\$@"
 contained:
 floor codex 0.171.0
 codex_home
-${run} -c sandbox_mode=workspace-write -c sandbox_workspace_write.network_access=true "\$@"
+${owned} -c sandbox_mode=workspace-write -c sandbox_workspace_write.network_access=true "\$@"
 plain:
 floor codex 0.171.0
 codex_home
@@ -491,6 +492,25 @@ No base: plain sessions follow each person's settings; the policy applies only t
       ''
     ]
     assert launch(kitchen, ['--print', 'attended', 'codex']) == [0, 'codex\n', '']
+  }
+
+  @Test void aContainedCodexRunDropsASandboxFlagThePolicyOwns() {
+    def kitchen = launchable(fixture('policy.yaml') + '  plain: {}\n')
+    def passed = ['exec', '--json', '--sandbox', 'workspace-write', '-']
+    def tail = [
+      '--dangerously-bypass-hook-trust',
+      '-c',
+      'approval_policy=never',
+      '-c',
+      'sandbox_mode=danger-full-access'
+    ]
+
+    assert launch(kitchen, ['--print', 'worker', 'codex'] + passed) ==
+    [0, lines(*(['codex'] + tail + ['exec', '--json', '-'])), '']
+    assert launch(kitchen, ['--print', 'worker', 'codex', '--sandbox=read-only', '-s', 'x', 'a b', '-s'])[1] ==
+    lines(*(['codex'] + tail + ['a b']))
+    assert launch(kitchen, ['--print', 'plain', 'codex'] + passed) ==
+    [0, lines(*(['codex', '--dangerously-bypass-hook-trust'] + passed)), '']
   }
 
   @Test void refusesUsageAnUnknownRunAndAnOldHarness() {

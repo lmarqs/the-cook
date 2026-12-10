@@ -155,8 +155,9 @@ class RalphTui {
   /**
    * Has each seeded `[[agents]]` entry run `.agents/bin/launch <run> <harness>`, the launcher
    * `io.github.lmarqs.cookbook:agents#connect` writes: the launcher sets the mode, sandbox and approvals from the
-   * policy's run, so the entry carries none of its own and the Codex entry has no `sandbox` option. Model and effort
-   * stay per entry. `null` or blank means the entries keep their own flags.
+   * policy's run, so the entry carries none of its own and the Codex entry has no `sandbox` option; a run that sets
+   * `contain` owns the sandbox, which the launcher enforces by dropping the `--sandbox` ralph-tui passes. Model and
+   * effort stay per entry. `null` or blank means the entries keep their own flags.
    */
   void workerRun(String run) {
     workerRun = run?.trim() ? run : null

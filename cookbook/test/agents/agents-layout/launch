@@ -40,7 +40,21 @@ codex_home() {
   export COOK_CODEX_BASE="$base" CODEX_HOME="$home"
 }
 
+run_codex_owned() { owned=1; run_codex "$@"; }   # for a run whose policy sets the sandbox
+
 run_codex() {   # runs Codex, forwards signals to it, removes the home, keeps its exit code
+  # ralph-tui always passes --sandbox, which Codex lets override the -c sandbox_mode of a run that sets contain.
+  if [ -n "${owned:-}" ]; then
+    count=$#
+    while [ "$count" -gt 0 ]; do
+      arg=$1; shift; count=$((count - 1))
+      case $arg in
+        --sandbox|-s) if [ "$count" -gt 0 ]; then shift; count=$((count - 1)); fi ;;
+        --sandbox=*) ;;
+        *) set -- "$@" "$arg" ;;
+      esac
+    done
+  fi
   if [ -n "$print" ]; then printf '%s\n' codex "$@"; rm -rf "$home"; exit 0; fi
   exec 3<&0                          # a background job's stdin is /dev/null otherwise
   codex "$@" <&3 3<&- &
@@ -68,7 +82,7 @@ case "$run:$harness" in
   worker:codex)
     floor codex 0.171.0
     codex_home
-    run_codex --dangerously-bypass-hook-trust -c approval_policy=never -c sandbox_mode=danger-full-access "$@" ;;
+    run_codex_owned --dangerously-bypass-hook-trust -c approval_policy=never -c sandbox_mode=danger-full-access "$@" ;;
   *:claude|*:codex)
     echo "launch: no run named $run in .agents/permission/policy.yaml" >&2; exit 2 ;;
   *) usage ;;

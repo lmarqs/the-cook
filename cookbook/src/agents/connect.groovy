@@ -260,6 +260,8 @@ run, the choice or the rules, until the recipe is cooked again.
 - With `network: on`, Codex's sandbox reaches a local Docker socket, and so does a person's own
   `sandbox_workspace_write.network_access = true` when a run leaves `network` out (tested on 0.171.0): set it only
   where no socket is reachable.
+- A Codex run that sets `contain` ignores a `--sandbox` or `-s` the caller passes, such as ralph-tui's own: the policy
+  owns the sandbox, and the launcher drops the flag. A run that leaves `contain` out keeps it.
 - The worktree hooks cover only worktrees Claude Code itself creates: a `git worktree add` an agent runs through Bash
   bypasses them, and Codex's own worktrees go where Codex puts them.
 - Claude Code keeps the worktrees of subagents and workflows and never runs `WorktreeRemove` for them: run

@@ -34,7 +34,8 @@ cook io.github.lmarqs.cookbook:ralph:<version>#ralph-tui --harness=claude --inst
 `--worker-run` names a run of `.agents/permission/policy.yaml`, such as `worker`, and has each agent entry call
 `.agents/bin/launch <run> <harness>`, which `io.github.lmarqs.cookbook:agents#connect` writes: the policy's run, not the
 entry, sets the mode, sandbox and approvals, so the entry carries none of its own and the Codex entry has no `sandbox`
-option. Model and effort stay per entry. Without it the entries keep their own flags.
+option: ralph-tui then passes its default `--sandbox workspace-write`, which the launcher drops for a run that sets
+`contain` and keeps for one that does not. Model and effort stay per entry. Without it the entries keep their own flags.
 `--worktree-root` names the directory, by its path from the repository root, under whose `ralph/`
 run worktrees go, as `io.github.lmarqs.cookbook:agents#connect --worktree-root` does for Claude Code's; `.worktrees` by
 default. `--worktree-setup` and `--worktree-teardown` each name a committed executable by its path from the repository
@@ -111,8 +112,9 @@ The Codex entry runs
 or not anyone trusted them, since Codex skips an untrusted or changed hook without a message and the session start
 would lose its context; the hooks are the main checkout's committed `.codex/hooks.json`.
 With `--worker-run=<run>`, each entry instead runs `.agents/bin/launch <run> <harness>`, whose mode, sandbox and
-approvals come from the policy's run, and the Codex entry has no `sandbox` option. Neither sets a model or an effort:
-those stay per entry.
+approvals come from the policy's run, and the Codex entry has no `sandbox` option; a run that sets `contain` owns
+the sandbox, and one that does not keeps ralph-tui's `--sandbox workspace-write`. Neither sets a model or an
+effort: those stay per entry.
 
 Never touches: `.agents/permission/policy.yaml`, version pins, remotes, pull requests, the
 tracker's state, and the rest of each `--instructions` file.

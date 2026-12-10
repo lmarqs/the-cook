@@ -141,7 +141,9 @@ class Codex implements Harness {
    * The body lines of the launcher's `<run>:codex)` case, without `;;`. The base run starts `codex` with only the
    * person's arguments, since every session loads its settings. Any other run checks codex-cli is at least 0.171.0,
    * builds a Codex home holding its overlay rules, then starts Codex with `--dangerously-bypass-hook-trust` and one
-   * `-c` per choice it sets.
+   * `-c` per choice it sets. A run that sets `contain` starts it through `run_codex_owned`, which drops a `--sandbox`,
+   * `--sandbox=<mode>` or `-s <mode>` the caller passes, since that flag would override the `sandbox_mode` the policy
+   * sets.
    */
   @Override
   List<String> launch(Run run, Policy policy) {
@@ -152,7 +154,8 @@ class Codex implements Harness {
     def flags = choices(run).collect { key, value ->
       "-c ${key instanceof List ? key.join('.') : key}=${value}"
     }
-    ['floor codex 0.171.0', 'codex_home', (['run_codex --dangerously-bypass-hook-trust'] + flags + '"$@"').join(' ')]
+    def start = run.contain ? 'run_codex_owned' : 'run_codex'
+    ['floor codex 0.171.0', 'codex_home', ([start + ' --dangerously-bypass-hook-trust'] + flags + '"$@"').join(' ')]
   }
 
   /**
