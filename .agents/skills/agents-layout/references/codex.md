@@ -44,7 +44,7 @@ removes the keys version 2 wrote, unless the base run sets them again.
 | `workspace-write` with network on reaches a local Docker socket, `/var/run/docker.sock`, with HTTP 200 | `.agents/runs/README.md` warns on `network: on`; set the person's own `network_access = true` only where no socket is reachable | Tested on 0.171.0 |
 | Codex applies `forbidden` over `prompt` over `allow`, across rule files and within one | The base and an overlay layer as for Claude | Tested on 0.171.0; Codex's rules docs, which call rules experimental |
 | Rules match shell commands only: MCP calls and `apply_patch` meet no rule. MCP tools, web search and image tools have configuration keys, such as `mcp_servers.<id>.disabled_tools`, that work in a project and through `-c`; `apply_patch` has no switch | A Claude rule has no Codex form; the team writes those keys | Tested on 0.171.0 |
-| `approvals_reviewer = "auto_review"` answers in an interactive session | `approvals: auto` for an interactive Codex run | Not tested; a release test |
+| `approvals_reviewer = "auto_review"` answers in an interactive session | `approvals: auto` for an interactive Codex run | Not tested; a release test, which needs an interactive session |
 
 ## Runs and the launcher's Codex home
 
@@ -69,13 +69,15 @@ for that one launch.
 Every launch but the base's passes `--dangerously-bypass-hook-trust`, so the project's hooks run in a home that holds
 no hook trust ([Trust](#trust)), and one `-c` per choice the run sets. For a run that sets `contain`, the launcher drops
 a caller's `--sandbox <mode>`, `--sandbox=<mode>` and `-s <mode>`, which would override the `sandbox_mode` the policy
-sets: ralph-tui 0.12 always passes `--sandbox`. A run that leaves `contain` out keeps it. The launcher checks codex-cli
+sets: ralph-tui 0.12 always passes `--sandbox`. With ralph-tui's arguments, `exec --json --sandbox workspace-write -`,
+a run with `contain: external` ran `danger-full-access` (tested on 0.171.0). A run that leaves `contain` out keeps it. The launcher checks codex-cli
 is at least 0.171.0, the tested version.
 
-Not tested, and release tests: that TERM stops a real Codex at once, removes the home and still passes stdin to Codex
-(the shape was tested with `sh` and a stand-in child); that a person whose login is in the OS keyring starts a launched
-run logged in; and that a Codex run launched inside another, in a linked worktree, is logged in as the person and
-applies both the project's and the run's rules.
+Tested on 0.171.0 with a real Codex: TERM to the launcher while Codex ran a command stopped Codex and the command
+within 0.2 s and removed the home; a prompt piped to the launcher reached `codex exec -`; and a Codex run launched
+inside another, in a linked worktree, linked the person's login through `COOK_CODEX_BASE`, answered, and refused both
+the project's and the run's `forbidden` commands. Not tested, a release test: that a person whose login is in the OS
+keyring starts a launched run logged in.
 
 ## Trust
 

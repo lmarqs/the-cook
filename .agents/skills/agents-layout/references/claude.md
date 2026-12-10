@@ -40,9 +40,9 @@ whichever file each comes from; a deny from `--settings` wins over an allow in t
 | --- | --- |
 | `permissions.defaultMode` accepts `default`, `acceptEdits`, `plan`, `auto`, `dontAsk` and `bypassPermissions`; `auto` and `bypassPermissions` take effect only from user or managed settings, never from a project's | Tested on 2.1.341; [permission modes](https://code.claude.com/docs/en/permission-modes) |
 | `dontAsk` refuses every command no rule allows, and still loads the project's instructions | Tested on 2.1.341, with `CLAUDE.md`; Claude's docs |
-| `permissions.defaultMode: "dontAsk"` in a project's settings starts a plain session in `dontAsk` | Not tested; a release test |
+| `permissions.defaultMode: "dontAsk"` in a project's settings starts a plain session in `dontAsk`, even in a workspace nobody trusted | Tested on 2.1.341: `claude -p` started in `dontAsk` and refused an unlisted command |
 | A `--settings` file can turn Claude's sandbox on, and the sandbox then blocked a local Docker socket | Tested, turning it on only |
-| `sandbox.enabled: false` in a `--settings` file turns off a sandbox the project settings turn on | Not tested; a release test |
+| `sandbox.enabled: false` in a `--settings` file turns off a sandbox the project settings turn on | Tested on 2.1.341, in a workspace nobody trusted: the project's sandbox blocked `curl https://example.com`, and the run's overlay let it through |
 
 ## Auto mode
 
@@ -98,8 +98,8 @@ Claude ignores the project's `permissions.allow` in a workspace nobody has trust
 `Ignoring 1 permissions.allow entry ... workspace has not been trusted`. Start `claude` in the main checkout once,
 interactively, and accept the trust question. A fresh container is such a workspace (tested on 2.1.341): whatever
 moves a launch into one accepts the trust before launching. It runs the project's hooks even in a workspace nobody
-trusted (tested with `claude --print`). Whether the project's `deny` entries apply before the workspace is trusted was
-not tested; it is a release test.
+trusted (tested with `claude --print`), and applies the project's `deny` entries there: a project deny refused a
+command `--allowedTools` allowed (tested on 2.1.341).
 
 ## Hooks
 
@@ -134,7 +134,7 @@ directly ([policy.md](policy.md#the-launcher)).
 Under `dontAsk`, only what the run allows runs. Under `auto`, the classifier decides each unlisted command instead of
 refusing it, an `ask` entry is still refused (tested), and a command the classifier blocks does not run while the run
 goes on (Claude's docs). Whether `--permission-mode dontAsk` refuses an unlisted command on 2.1.302, the floor, is a
-release test.
+release test not yet run: only 2.1.341 was at hand.
 
 `--setting-sources user` would skip the project's settings, but it also drops `CLAUDE.md`, `AGENTS.md`, skills,
 subagents and the project's hooks (tested), so the launcher never passes it: every launched run loads the shared
