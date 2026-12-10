@@ -349,8 +349,9 @@ class Agents {
       }
     }
     def connected = permitted*.name
+    def runs = permittedPolicy.runs.keySet()
     (['claude', 'codex'] - connected).each { harness ->
-      def labels = permittedPolicy.runs.keySet().collect { "${it}:${harness}" }.join('|')
+      def labels = runs.collect { "${it}:${harness}" }.join('|')
       def message = "launch: run \$run is not connected to ${harness}; it starts with ${connected.join(' and ')}"
       cases += ["  ${labels})", "    echo \"${message}\" >&2; exit 2 ;;"]*.toString()
     }
