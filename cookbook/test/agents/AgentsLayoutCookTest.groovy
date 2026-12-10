@@ -368,7 +368,9 @@ recipes:
     assert proposal.changes == [
       '.agents/README.md',
       '.agents/adapters/claude/settings.json',
+      '.agents/adapters/codex/config.toml',
       '.agents/adapters/codex/hooks.json',
+      '.agents/adapters/codex/rules/.gitkeep',
       '.agents/agents/.gitkeep',
       '.agents/bin/launch',
       '.agents/hooks/.gitkeep',
@@ -397,7 +399,9 @@ recipes:
       '.agents/skills/agents-layout/templates/policy.template.yaml',
       '.claude/settings.json',
       '.claude/skills',
+      '.codex/config.toml',
       '.codex/hooks.json',
+      '.codex/rules',
       '.gitignore',
       'AGENTS.md',
       'cook.lock'
@@ -409,8 +413,8 @@ recipes:
     '../.agents/adapters/claude/settings.json'
     // The starter's base run lists no set and makes no choice, so Cook writes no permission or choice key.
     assert !new groovy.json.JsonSlurper().parse(new File(kitchen, '.claude/settings.json')).containsKey('permissions')
-    assert !new File(kitchen, '.agents/adapters/codex/config.toml').exists()
-    assert !new File(kitchen, '.agents/adapters/codex/rules').exists()
+    assert new File(kitchen, '.agents/adapters/codex/config.toml').text == '\n'
+    assert new File(kitchen, '.agents/adapters/codex/rules').list() == ['.gitkeep'] as String[]
     assert new File(kitchen, '.agents/adapters/claude/settings.json').text == '''{
   "hooks": {
     "SessionStart": [
@@ -434,11 +438,18 @@ recipes:
 
     def withoutCodex = cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude']])
     // The launcher drops the attended:codex case.
-    def codexFiles = ['.agents/adapters/codex/hooks.json', '.agents/bin/launch', '.codex/hooks.json']
+    def codexFiles = [
+      '.agents/adapters/codex/hooks.json',
+      '.agents/bin/launch',
+      '.codex/config.toml',
+      '.codex/hooks.json',
+      '.codex/rules'
+    ]
     assert withoutCodex.changes == codexFiles + ['.gitignore', 'cook.lock']
     withoutCodex.commit()
     assert !new File(kitchen, '.codex').exists()
-    assert !new File(kitchen, '.agents/adapters/codex').exists()
+    // Seeds are the team's once written, so the empty adapter files stay.
+    assert new File(kitchen, '.agents/adapters/codex').list() as Set == ['config.toml', 'rules'] as Set
   }
 
   @Test void theLayoutCheckOnlyRecommendsOnAFreshSeedAndOnAFilledAgentsMdNamingWhatIsNotInTheTree() {
@@ -725,13 +736,17 @@ CLAUDE.local.md
     def connected = connect()
     assert connected.changes == [
       '.agents/adapters/claude/settings.json',
+      '.agents/adapters/codex/config.toml',
       '.agents/adapters/codex/hooks.json',
+      '.agents/adapters/codex/rules/.gitkeep',
       '.agents/bin/launch',
       '.agents/hooks/session-start',
       '.agents/runs/README.md',
       '.claude/settings.json',
       '.claude/skills',
+      '.codex/config.toml',
       '.codex/hooks.json',
+      '.codex/rules',
       '.gitignore',
       'cook.lock'
     ]
@@ -754,7 +769,7 @@ CLAUDE.local.md
     }
     def again = connect()
     def links = ['.claude/settings.json', '.claude/skills']
-    assert again.changes == links + ['.codex/hooks.json']
+    assert again.changes == links + ['.codex/config.toml', '.codex/hooks.json', '.codex/rules']
     again.commit()
     // How a session asks is each person's choice, and the starter's base run makes none.
     assert !new groovy.json.JsonSlurper().parse(new File(kitchen, '.claude/settings.json')).containsKey('permissions')

@@ -119,7 +119,9 @@ prefix entry of the base run's decisions, then a comment per Claude rule, which 
 | `.agents/runs/<run>/codex/rules/run.rules` | The run's overlay rules, after a line naming the recipe, its arguments \
 and the run; the launcher copies it into the run's own Codex home | `--harness=codex` and a run, not the base | owned |
 | `.codex/config.toml`, `.codex/hooks.json`, `.codex/rules` | Links to the files of the same names in \
-`../.agents/adapters/codex/` | `--harness=codex`, each while Cook or the team writes its target | link |
+`../.agents/adapters/codex/` | `--harness=codex` | link |
+| `.agents/adapters/codex/config.toml`, `.agents/adapters/codex/rules/.gitkeep` | Empty, so the links always resolve | \
+`--harness=codex`, when absent and Cook writes nothing into it | seed |
 | `.agents/adapters/codex/agents/<name>.toml` | Each subagent in `.agents/agents/`, in Codex's custom agent format | \
 `--harness=codex` and a subagent exists | owned |
 | `.codex/agents` | A link to `../.agents/adapters/codex/agents` | `--harness=codex` and a subagent exists | link |

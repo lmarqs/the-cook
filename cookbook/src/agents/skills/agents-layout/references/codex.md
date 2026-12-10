@@ -11,8 +11,8 @@ says it was not tested. [design.md](design.md) says why the layout is shaped aro
 | --- | --- |
 | `AGENTS.md` | The instructions, natively; it ignores `.codex/AGENTS.md` (tested) |
 | `.agents/skills/` | Skills, natively; a skill invoked as `$agents-layout review --fix` gets the prompt as typed (tested) |
-| `.codex/config.toml`, a link to `.agents/adapters/codex/config.toml` | The project configuration: the approval, sandbox and network keys the base run sets, and every other key the team writes. Linked while either holds a key; a file Cook cannot parse counts as the team's |
-| `.codex/rules`, a link to `.agents/adapters/codex/rules/` | The command rules, loaded whole: `cook.rules`, rendered from the base run, and any rule file the team writes. Linked while one of them exists |
+| `.codex/config.toml`, a link to `.agents/adapters/codex/config.toml` | The project configuration: the approval, sandbox and network keys the base run sets, and every other key the team writes. Seeded empty and always linked |
+| `.codex/rules`, a link to `.agents/adapters/codex/rules/` | The command rules, loaded whole: `cook.rules`, rendered from the base run, and any rule file the team writes. Kept by a seeded `.gitkeep` and always linked |
 | `.codex/hooks.json`, a link to `.agents/adapters/codex/hooks.json` | The hooks, read from the main checkout even in a worktree ([Worktrees](#worktrees)) |
 | `.codex/agents`, a link to `.agents/adapters/codex/agents/` | The shared subagents as custom agents, rendered from `.agents/agents/` ([subagents.md](subagents.md)); Codex reads every `*.toml` below it, as its source shows, once the project is trusted; it lists a rendered one among its roles (tested) |
 

@@ -9,8 +9,8 @@ package io.github.lmarqs.cookbook.agents
  * `sandbox_mode` and `sandbox_workspace_write.network_access` only when it sets the matching choice; top-level JSON
  * keys and `hooks.SessionStart` alone in `hooks.json`, whose command hooks' printed
  * `hookSpecificOutput.additionalContext` Codex adds to the session; and rule files under `rules/`, `cook.rules` only
- * with a base; all in `.agents/adapters/codex/` and linked from `.codex/`, a team's own `config.toml`, `hooks.json` or
- * rule files included.
+ * with a base; all in `.agents/adapters/codex/`. Connecting seeds an empty `config.toml` and `rules/.gitkeep`, and
+ * always links `config.toml`, `hooks.json` and `rules` from `.codex/`, whatever Cook writes into them.
  * Codex reads `AGENTS.md` and `.agents/skills/` natively, and hook settings reach the shared hook scripts by their
  * paths, so no other link is needed. Command rules use the
  * Codex `prefix_rule` syntax: `prefix_rule(pattern = ["git", ["status", "diff"]], decision = "allow")`, where a nested
@@ -58,21 +58,10 @@ class Codex implements Harness {
   private List<String> commands = []
   private Map<String, String> agentFiles = [:]
   private Map<String, String> overlays = [:]
-  private boolean hooksWritten
-  private boolean configWritten
-  private Set<String> teamRuleFiles = [] as Set
-
-  /** The hooks file a team may write by hand, which Codex reads through `.codex/hooks.json`. */
-  private static final String HOOKS_FILE = '.agents/adapters/codex/hooks.json'
+  private boolean connected
 
   /** The key path the session-start entry owns in `hooks.json`. */
   private static final List<String> SESSION_START = ['hooks', 'SessionStart']
-
-  /** The configuration file a team may write by hand, which Codex reads through `.codex/config.toml`. */
-  private static final String CONFIG_FILE = '.agents/adapters/codex/config.toml'
-
-  /** The rules directory, where a team may write rule files of its own beside `cook.rules`. */
-  private static final String RULES_DIRECTORY = '.agents/adapters/codex/rules'
 
   /** The key path `network` owns in `config.toml`. */
   private static final List<String> NETWORK_ACCESS = ['sandbox_workspace_write', 'network_access']
@@ -89,9 +78,6 @@ class Codex implements Harness {
     auto: [approval_policy: 'on-request', approvals_reviewer: 'auto_review'],
     none: [approval_policy: 'never'],
   ]
-
-  /** The top-level keys `approvals` and `contain` write in `config.toml`. */
-  private static final List<String> CHOICE_KEYS = ['approval_policy', 'approvals_reviewer', 'sandbox_mode']
 
   /** The `sandbox_mode` each `contain` value sets. */
   private static final Map<String, String> SANDBOX_MODES = [harness: 'workspace-write', external: 'danger-full-access']
@@ -208,18 +194,30 @@ class Codex implements Harness {
 
   /**
    * Checks that `skills` is at `.agents/skills`, where Codex discovers skills natively in its own directory; Codex
-   * links no shared directory. Links `.codex/hooks.json` when the team wrote `.agents/adapters/codex/hooks.json`,
-   * `.codex/config.toml` when the team's `config.toml` holds a key besides those a base run's choices write, and
-   * `.codex/rules` when the team wrote a rule file other than `cook.rules` and those added with `rule`.
+   * links no shared directory. Places the adapter's `config.toml`, `hooks.json` and `rules/` and links each from
+   * `.codex/`, whether or not Cook writes anything into them.
    */
   void readDirectories(Map<String, String> paths) {
     if (paths.skills) {
       readsNatively(paths.skills, '.agents/skills')
     }
 
-    hooksWritten = current(HOOKS_FILE) != null
-    configWritten = teamKeys(current(CONFIG_FILE))
-    teamRuleFiles = currentEntries(RULES_DIRECTORY).keySet() - 'cook.rules'
+    connected = true
+  }
+
+  /**
+   * Seeds `.agents/adapters/codex/config.toml` when absent, once connected and writing no key into it, as an empty
+   * document; never owned.
+   */
+  @Seed(path = '.agents/adapters/codex/config.toml')
+  String configSeed() {
+    connected && !config ? '\n' : null
+  }
+
+  /** Seeds `.agents/adapters/codex/rules/.gitkeep` so Git keeps the rules directory, once connected; never owned. */
+  @Seed(path = '.agents/adapters/codex/rules/.gitkeep')
+  String keepRules() {
+    connected ? '' : null
   }
 
   /** `config.toml`, `hooks.json` and `rules`, the links this instance may make, then `agents` for shared subagents. */
@@ -292,22 +290,12 @@ class Codex implements Harness {
   }
 
   /**
-   * One link in `.codex/` per adapter file or directory Cook or the team writes: `config.toml`, `hooks.json`, `rules`
-   * and `agents`.
+   * One link in `.codex/` per adapter file or directory, once connected: `config.toml`, `hooks.json` and `rules`, then
+   * `agents` for shared subagents.
    */
   @Links(path = '.codex')
   Map<String, String> links() {
-    written().collectEntries { [it, "../.agents/adapters/codex/${it}".toString()] } ?: null
-  }
-
-  private List<String> written() {
-    [
-      'config.toml': config || configWritten,
-      'hooks.json': hooks || hooksWritten,
-      rules: rules || commands || teamRuleFiles - rules.keySet(),
-      agents: agentFiles,
-    ]
-    .findAll { name, declared -> declared }.keySet() as List
+    connected ? linkNames.collectEntries { [it, "../.agents/adapters/codex/${it}".toString()] } : null
   }
 
   private static void readsNatively(String path, String expected) {
@@ -339,28 +327,6 @@ class Codex implements Harness {
     }
 
     prefixes + unenforced
-  }
-
-  /**
-   * Whether `text` holds a key besides those a base run's choices write, which a later cook withdraws once no choice
-   * sets them; a file Cook cannot parse counts as the team's.
-   */
-  private static boolean teamKeys(String text) {
-    if (text == null) {
-      return false
-    }
-
-    Map keys
-
-    try {
-      keys = new TomlSlurper().parseText(text) as Map
-    } catch (Exception ignored) {
-      return true
-    }
-
-    def (table, key) = NETWORK_ACCESS
-    def onlyNetwork = keys[table] instanceof Map && (keys[table] as Map).keySet() == [key] as Set
-    !(keys.keySet() - CHOICE_KEYS - (onlyNetwork ? [table] : [])).isEmpty()
   }
 
   /** The Codex keys for the choices `run` sets, in the order the launcher passes them. */

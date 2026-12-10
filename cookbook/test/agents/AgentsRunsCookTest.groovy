@@ -260,7 +260,7 @@ go claude "$@"
     connect(kitchen, ['codex']).commit()
 
     assert !new File(kitchen, COOK_RULES).exists()
-    assert !new File(kitchen, CONFIG).exists()
+    assert new File(kitchen, CONFIG).text == '\n'
     assert !owned(kitchen).any { it.toString().contains('cook.rules') }
     // Nothing loads beneath a run without a base, so each overlay holds the run's own decisions.
     assert new File(kitchen, '.agents/runs/attended/codex/rules/run.rules').text ==
@@ -300,38 +300,33 @@ go claude "$@"
     config.parentFile.mkdirs()
     config.text = 'approval_policy = "on-request"\nsandbox_mode = "workspace-write"\n\n' +
         '[sandbox_workspace_write]\nnetwork_access = false\n'
-    def link = new File(kitchen, '.codex/config.toml').toPath()
-    java.nio.file.Files.createSymbolicLink(link, java.nio.file.Paths.get('../.agents/adapters/codex/config.toml'))
     def keys = ['["approval_policy"]', '["sandbox_mode"]', '["sandbox_workspace_write","network_access"]']
     def lock = new File(kitchen, 'cook.lock')
     lock.text = lock.text.replace('      keys:\n', '      keys:\n' + keys.collect {
       "        - file: \"${CONFIG}\"\n          path: ${it}\n"
-    }.join('')).replace('      links:\n', '      links:\n        - ".codex/config.toml"\n')
-    assert lock.text.contains('- ".codex/config.toml"')
+    }.join(''))
 
     connect(kitchen, ['codex']).commit()
 
-    assert !config.exists()
-    assert !java.nio.file.Files.exists(link, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+    assert new File(kitchen, '.codex/config.toml').text.trim() == ''
     assert connect(kitchen, ['codex']).changes == []
   }
 
-  @Test void linksCodexRulesOnlyWhileTheTeamHasARuleFileOfItsOwn() {
+  @Test void placesAndLinksEveryCodexAdapterFileEvenWhenCookWritesNothingIntoIt() {
     def kitchen = kitchen(fixture('policy.yaml').replace('base: attended\n', ''))
-    def rules = new File(kitchen, '.codex/rules').toPath()
 
     connect(kitchen, ['codex']).commit()
-    assert !java.nio.file.Files.exists(rules, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+
+    ['config.toml', 'hooks.json', 'rules'].each {
+      assert link(new File(kitchen, '.codex'), it) == "../.agents/adapters/codex/${it}".toString()
+      assert new File(kitchen, ".codex/${it}").exists()
+    }
+    assert new File(kitchen, '.agents/adapters/codex/rules/.gitkeep').exists()
 
     def team = new File(kitchen, '.agents/adapters/codex/rules/team.rules')
-    team.parentFile.mkdirs()
     team.text = 'prefix_rule(pattern = ["make"], decision = "allow")\n'
-    connect(kitchen, ['codex']).commit()
-    assert java.nio.file.Files.readSymbolicLink(rules).toString() == '../.agents/adapters/codex/rules'
-
-    team.delete()
-    connect(kitchen, ['codex']).commit()
-    assert !java.nio.file.Files.exists(rules, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+    def sandbox = new File(kitchen, CONFIG)
+    sandbox.text = 'sandbox_mode = "read-only"\n'
     assert connect(kitchen, ['codex']).changes == []
   }
 
