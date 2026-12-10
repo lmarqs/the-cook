@@ -45,7 +45,7 @@ run_codex() {   # runs Codex, forwards signals to it, removes the home, keeps it
   exec 3<&0                          # a background job's stdin is /dev/null otherwise
   codex "$@" <&3 3<&- &
   pid=$!
-  trap 'kill -TERM "$pid" 2>/dev/null' TERM INT HUP   # a background job ignores INT
+  trap 'kill -TERM "$pid" 2>/dev/null || :' TERM INT HUP   # a background job ignores INT
   status=0
   while :; do
     if wait "$pid"; then status=0; break; else status=$?; fi

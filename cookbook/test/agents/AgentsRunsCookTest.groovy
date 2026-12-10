@@ -523,6 +523,43 @@ runs:
     }
   }
 
+  @Test void keepsCodexsExitCodeWhenASignalArrivesAfterCodexExits() {
+    def kitchen = launchable(fixture('policy.yaml'))
+    // An rm first on PATH holds the launcher in its cleanup, after it has reaped Codex, until the test releases it.
+    def bin = new File(folder.root, 'held')
+    def held = new File(folder.root, 'rm.held')
+    def release = new File(folder.root, 'rm.release')
+    bin.mkdirs()
+    def rm = new File(bin, 'rm')
+    rm.text = """#!/bin/sh
+: >'${held.canonicalPath}'
+while [ ! -e '${release.canonicalPath}' ]; do sleep 0.02; done
+exec /bin/rm "\$@"
+"""
+    assert rm.setExecutable(true)
+    def path = "${bin.canonicalPath}:${stubs()}:${System.getenv('PATH')}".toString()
+    def process = start(kitchen, ['worker', 'codex'], [PATH: path, STUB_EXIT: '5'])
+
+    try {
+      def deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+
+      while (!held.exists() && System.nanoTime() < deadline && process.alive) {
+        Thread.sleep(20)
+      }
+
+      assert held.exists()
+      def used = new File(log().readLines()[0])
+      assert ['kill', '-TERM', "${process.pid()}"].execute().waitFor() == 0
+      release.text = ''
+
+      assert process.waitFor(5, TimeUnit.SECONDS)
+      assert process.exitValue() == 5
+      assert !used.exists()
+    } finally {
+      process.destroyForcibly()
+    }
+  }
+
   @Test void printsTheSameCommandFromALinkedWorktreeAndAPathWithASpace() {
     def kitchen = launchable(fixture('policy.yaml'), new File(folder.newFolder('a b'), 'kitchen'))
     def git = { List<String> command -> assert run(kitchen, ['git'] + command)[0] == 0 }
