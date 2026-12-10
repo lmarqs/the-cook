@@ -21,12 +21,12 @@ package io.github.lmarqs.cookbook.ralph
  * `.ralph-tui/bin/run <run> --agent <name>`:
  *
  * ```toml
- * # A Claude worker bound to a role's denies, beside the seeded entries.
+ * # A Claude worker launched through a run of the policy, beside the seeded entries.
  * [[agents]]
  * name = "claude-worker"
  * plugin = "claude"
- * defaultFlags = ["--permission-prompts", "none", "--permission-mode", "acceptEdits",
- *                 "--settings", ".agents/adapters/claude/roles/worker.json"]
+ * command = ".agents/bin/launch"
+ * defaultFlags = ["worker", "claude"]
  *
  * [agents.options]
  * skipPermissions = false
@@ -55,13 +55,12 @@ package io.github.lmarqs.cookbook.ralph
  * @ingredient(RalphTui) def ralph
  *
  * ralph.harnesses(['claude', 'codex'])
- * ralph.workerRoles(['claude:worker'])
- * ralph.workerSettings(['codex:ralph-codex.toml'])
+ * ralph.workerRun('worker')
  * ralph.worktreeRoot('.worktrees')
  * ralph.worktreeSetup('.worktrees/setup')
  * ralph.share('team')
  * ralph.install('io.github.lmarqs.cookbook:ralph#ralph-tui --harness=claude --harness=codex ' +
- *     '--worker-role=claude:worker --worker-settings=codex:ralph-codex.toml --worktree-root=.worktrees ' +
+ *     '--worker-run=worker --worktree-root=.worktrees ' +
  *     '--worktree-setup=.worktrees/setup --share=team')
  * ```
  *
@@ -70,8 +69,8 @@ package io.github.lmarqs.cookbook.ralph
  * None: ralph-tui names the other tools only by path. Run worktrees follow `io.github.lmarqs.cookbook:git#worktrees`'s
  * rule `.worktrees/<branch>` by default, and `worktreeRoot` moves them as `io.github.lmarqs.cookbook:agents#connect
  * --worktree-root` moves Claude Code's; the launcher runs a setup file only when `setup` names one, such as that
- * recipe's `.worktrees/setup`; `--worker-role` reads the Claude role files `io.github.lmarqs.cookbook:agents#connect`
- * renders.
+ * recipe's `.worktrees/setup`; `--worker-run` calls the launcher `io.github.lmarqs.cookbook:agents#connect`
+ * writes.
  */
 @Ingredient
 class RalphTui {
@@ -99,6 +98,9 @@ class RalphTui {
    */
   static final List<String> SHARES = ['team', 'clone']
 
+  /** The launcher `io.github.lmarqs.cookbook:agents#connect` writes, which `workerRun` has each entry call. */
+  static final String LAUNCHER = '.agents/bin/launch'
+
   private static final String CONFIG_PATH = '.ralph-tui/config.toml'
 
   /** The worker wrapper `workerCheck` writes, which each seeded entry then names as its `command`. */
@@ -123,9 +125,7 @@ class RalphTui {
 
   private List<String> harnesses = []
   private List<String> trackers = DEFAULT_TRACKERS
-  private List<String> workerRoles = []
-  private List<String> workerSettings = []
-  private Map<String, WorkerBinding> workerBindings = [:]
+  private String workerRun
   private String worktreeRoot = WORKTREE_ROOT
   private String share = 'team'
   private String worktreeSetup
@@ -153,23 +153,13 @@ class RalphTui {
   }
 
   /**
-   * Binds roles to harnesses, each value `<harness>:<role>`, where the harness is `claude`: the Claude entry passes
-   * the settings `io.github.lmarqs.cookbook:agents#connect` renders for the role,
-   * `.agents/adapters/claude/roles/<role>.json`, as `"--settings", "<that path>"`. Codex has no roles, since it loads
-   * no rules for one run. `null` binds none. Stored as given; `install` resolves them.
+   * Has each seeded `[[agents]]` entry run `.agents/bin/launch <run> <harness>`, the launcher
+   * `io.github.lmarqs.cookbook:agents#connect` writes: the launcher sets the mode, sandbox and approvals from the
+   * policy's run, so the entry carries none of its own and the Codex entry has no `sandbox` option. Model and effort
+   * stay per entry. `null` or blank means the entries keep their own flags.
    */
-  void workerRoles(List<String> roles) {
-    workerRoles = roles ?: []
-  }
-
-  /**
-   * Binds settings files to harnesses, each value `<harness>:<path>`, the path from the repository root: the `claude`
-   * entry passes `"--settings", "<path>"`, and nothing reads or writes the file at cook time; the `codex` entry passes
-   * one `"-c", "<key>=<value>"` per key of the TOML file, which is read from the draft when cooking. `null` binds none.
-   * Stored as given; `install` resolves them.
-   */
-  void workerSettings(List<String> files) {
-    workerSettings = files ?: []
+  void workerRun(String run) {
+    workerRun = run?.trim() ? run : null
   }
 
   /**
@@ -237,18 +227,14 @@ class RalphTui {
    * 1. `cookedWith` is blank;
    * 2. a harness is not `claude` or `codex`, or none is given;
    * 3. a tracker is not `beads`, `beads-bv` or `json`, or none is given, or both `beads` and `beads-bv` are;
-   * 4. a worker role or settings value is not `<harness>:<x>`, or names a harness that is not `claude` or `codex` or
-   *    that no `--harness` gives, or a role binds `codex`, or one param names a harness twice;
-   * 5. a role and a settings file both bind one harness;
-   * 6. a role name is not a role name, or its `.agents/adapters/claude/roles/<name>.json` is not in the draft;
-   * 7. a settings path is absolute or has a `..` segment, or a `codex` settings file is not in the draft, is not TOML,
-   *    or holds a key or value `-c <key>=<value>` cannot carry;
-   * 8. the worktree setup, worktree teardown or worker check is under `.ralph-tui/`, which in a run worktree holds only
+   * 4. the worker run is not a run name, or `.agents/bin/launch` is not in the draft;
+   * 5. the worktree setup, worktree teardown or worker check is under `.ralph-tui/`, which in a run worktree holds only
    *    what this recipe writes;
-   * 9. `.ralph-tui/config.toml` exists and is not TOML, or lacks what an argument needs, checked in this order: an
-   *    `[[agents]]` entry with each harness's plugin; one with each worker role or settings file's flags as a run in
-   *    its `defaultFlags`; one with the worker as its `command` and the harness first in its `defaultFlags`, for
-   *    each harness, with a worker check; and a `tracker` or `defaultTracker` starting with `beads` with the `beads`
+   * 6. `.ralph-tui/config.toml` exists and is not TOML, or lacks what an argument needs, checked in this order: an
+   *    `[[agents]]` entry with each harness's plugin; one with the run and harness in its `defaultFlags`, for each
+   *    harness, with a worker run; one with the worker as its `command` and the
+   *    launcher, or without a worker run the harness, first in its `defaultFlags`, for each harness, with a worker
+   *    check; and a `tracker` or `defaultTracker` starting with `beads` with the `beads`
    *    tracker, or equal to `beads-bv` with the `beads-bv` tracker. The configuration is seeded once, so a refused cook
    *    writes nothing.
    */
@@ -259,7 +245,7 @@ class RalphTui {
 
     checkHarnesses()
     checkTrackers()
-    workerBindings = resolveWorkers()
+    checkWorkerRun()
     outsideRalphTui('worktree-setup', worktreeSetup, '.worktrees/setup')
     outsideRalphTui('worktree-teardown', worktreeTeardown, '.worktrees/teardown')
     outsideRalphTui('worker-check', workerCheck, 'scripts/check')
@@ -449,14 +435,41 @@ class RalphTui {
   }
 
   private List<String> entry(String harness) {
-    def defaultFlags = ((workerCheck ? [harness] : []) + flags(harness)).collect { quoted(it) }
-    ['[[agents]]', "name = \"${harness}\"", "plugin = \"${harness}\""] +
-    (workerCheck ? ["command = \"${WORKER}\""] : []) +
-    ["defaultFlags = [${defaultFlags.join(', ')}]", '', '[agents.options]'] + AGENTS[harness].options
+    def defaultFlags = flags(harness).collect { quoted(it) }
+    ['[[agents]]', "name = \"${harness}\"", "plugin = \"${harness}\""] + command() +
+    ["defaultFlags = [${defaultFlags.join(', ')}]", '', '[agents.options]'] + options(harness)
   }
 
+  private List<String> command() {
+    workerCheck ? ["command = \"${WORKER}\""] : workerRun ? ["command = \"${LAUNCHER}\""] : []
+  }
+
+  // The worker wrapper runs its first argument as the agent, so with a worker check that argument is the launcher.
   private List<String> flags(String harness) {
-    AGENTS[harness].flags + (workerBindings[harness]?.flags ?: [])
+    def agent = workerRun ? LAUNCHER : harness
+    (workerCheck ? [agent] : []) + (workerRun ? [workerRun, harness] : AGENTS[harness].flags)
+  }
+
+  private List<String> options(String harness) {
+    workerRun ? AGENTS[harness].options.findAll { !it.startsWith('sandbox') } : AGENTS[harness].options
+  }
+
+  private void checkWorkerRun() {
+    if (workerRun == null) {
+      return
+    }
+
+    if (!(workerRun ==~ /[a-z][a-z0-9-]*/)) {
+      throw new IllegalArgumentException("--worker-run=${workerRun} is not a run name\n" +
+      '  a run is a key under runs in .agents/permission/policy.yaml: lower-case letters, digits and hyphens, ' +
+      'starting with a letter')
+    }
+
+    if (current(LAUNCHER) == null) {
+      throw new IllegalArgumentException("--worker-run=${workerRun} needs ${LAUNCHER}\n" +
+      '  cook io.github.lmarqs.cookbook:agents#connect first, or before this recipe in the same invocation, with ' +
+      'the run in the policy')
+    }
   }
 
   private void checkHarnesses() {
@@ -502,19 +515,20 @@ class RalphTui {
     }
 
     harnesses.each { harness ->
-      def binding = workerBindings[harness]
+      def run = [workerRun, harness]
 
-      if (binding?.flags && !agents.any { it.plugin == harness && containsRun(it.defaultFlags, binding.flags) }) {
-        def flags = binding.flags.collect { quoted(it) }.join(', ')
-        notApplied(binding.argument(), "no [[agents]] entry there with plugin = \"${harness}\" has ${flags} in " +
-            'its defaultFlags')
+      if (workerRun && !agents.any { it.plugin == harness && containsRun(it.defaultFlags, run) }) {
+        notApplied("--worker-run=${workerRun}", "no [[agents]] entry there with plugin = \"${harness}\" has " +
+            "${run.collect { quoted(it) }.join(', ')} in its defaultFlags")
       }
     }
 
     harnesses.each { harness ->
-      if (workerCheck && !agents.any { it.plugin == harness && it.command == WORKER && firstFlag(it) == harness }) {
+      def first = workerRun ? LAUNCHER : harness
+
+      if (workerCheck && !agents.any { it.plugin == harness && it.command == WORKER && firstFlag(it) == first }) {
         notApplied("--worker-check=${workerCheck}", "no [[agents]] entry there with plugin = \"${harness}\" has " +
-            "command = \"${WORKER}\" and \"${harness}\" first in its defaultFlags")
+            "command = \"${WORKER}\" and ${quoted(first)} first in its defaultFlags")
       }
     }
 
@@ -552,171 +566,6 @@ class RalphTui {
     throw new IllegalArgumentException("${argument} is not applied in ${CONFIG_PATH}\n  ${cause}\n  the " +
     'configuration is seeded once and never rewritten, so a later cook cannot add it\n  add it there, or ' +
     "delete ${CONFIG_PATH} and cook again")
-  }
-
-  /** One binding of a worker role or settings file to a harness, with the argument as the person gave it. */
-  private static class WorkerBinding {
-    String param
-    String value
-    String harness
-    String operand
-    List<String> flags = []
-
-    String argument() {
-      "--${param}=${value}"
-    }
-  }
-
-  private Map<String, WorkerBinding> resolveWorkers() {
-    def roles = bindings('worker-role', workerRoles, '<role>', 'the role binds', 'claude:worker')
-    def settings = bindings('worker-settings', workerSettings, '<path>', 'the file binds', 'claude:ralph-claude.json')
-
-    (roles + settings).each { binding ->
-      if (!(binding.harness in HARNESSES)) {
-        throw new IllegalArgumentException("${binding.argument()} names ${binding.harness}, which is not one of: " +
-        HARNESSES.join(', '))
-      }
-
-      if (!(binding.harness in harnesses)) {
-        throw new IllegalArgumentException("${binding.argument()} names ${binding.harness}, which no --harness " +
-        'gives\n  add --harness=' + binding.harness + ', or leave it out')
-      }
-
-      if (binding.param == 'worker-role' && binding.harness == 'codex') {
-        throw new IllegalArgumentException("${binding.argument()} binds a role to codex, which has no roles\n" +
-        '  Codex loads no rules for one run, so a role\'s denies reach Claude only\n' +
-        '  give the Codex entry settings with --worker-settings=codex:<path>')
-      }
-    }
-
-    checkOnePerHarness(roles + settings)
-    roles.each { it.flags = roleFlags(it) }
-    settings.each { it.flags = settingsFlags(it, it.operand) }
-    (roles + settings).collectEntries { [(it.harness): it] }
-  }
-
-  private static List<WorkerBinding> bindings(String param, List<String> values, String operand, String binds,
-      String example) {
-    values.collect { value ->
-      def colon = value.indexOf(':')
-      def harness = colon < 0 ? '' : value.substring(0, colon)
-      def rest = colon < 0 ? '' : value.substring(colon + 1)
-
-      if (!harness.trim() || !rest.trim()) {
-        throw new IllegalArgumentException("--${param}=${value} is not <harness>:${operand}\n  name the harness " +
-        "${binds}, as --${param}=${example}")
-      }
-
-      new WorkerBinding(param: param, value: value, harness: harness, operand: rest)
-    }
-  }
-
-  private static void checkOnePerHarness(List<WorkerBinding> bindings) {
-    bindings.groupBy { it.harness }.each { harness, bound ->
-      def repeated = bound.find { binding -> bound.count { it.param == binding.param } > 1 }
-
-      if (repeated) {
-        throw new IllegalArgumentException("--${repeated.param} names ${harness} twice\n  give one file per harness")
-      }
-
-      if (bound.size() > 1) {
-        throw new IllegalArgumentException("${bound[0].argument()} and ${bound[1].argument()} both set ${harness}'s " +
-        'settings\n  give one of them; to combine a role with more settings, write a settings file that holds both')
-      }
-    }
-  }
-
-  private List<String> roleFlags(WorkerBinding binding) {
-    def role = binding.operand
-
-    if (!(role ==~ /[a-z][a-z0-9-]*/)) {
-      throw new IllegalArgumentException("${binding.argument()} is not a role name\n" +
-      '  a role is a key under roles in .agents/permission/policy.yaml: lower-case letters, digits and hyphens, ' +
-      'starting with a letter')
-    }
-
-    def file = ".agents/adapters/claude/roles/${role}.json".toString()
-
-    if (current(file) == null) {
-      throw new IllegalArgumentException("${binding.argument()} needs ${file}\n  the role file is not in the " +
-      "draft\n  define roles.${role} in .agents/permission/policy.yaml, then cook " +
-      'io.github.lmarqs.cookbook:agents#connect --harness=claude')
-    }
-
-    settingsFlags(binding, file)
-  }
-
-  private List<String> settingsFlags(WorkerBinding binding, String given) {
-    def segments = given.split('/').findAll { it && it != '.' }
-
-    if (given.startsWith('/') || '..' in segments || !segments) {
-      throw new IllegalArgumentException("${binding.argument()} is not a path from the repository root\n" +
-      '  name a file inside the repository, without .. segments')
-    }
-
-    def path = segments.join('/')
-    binding.harness == 'claude' ? ['--settings', path] : codexFlags(binding, path)
-  }
-
-  private List<String> codexFlags(WorkerBinding binding, String path) {
-    def text = current(path)
-
-    if (text == null) {
-      throw new IllegalArgumentException("${binding.argument()} needs ${path} in the draft\n" +
-      '  Codex settings are read when cooking\n  write the file, then cook again')
-    }
-
-    def flags = []
-    flatten(parsedToml(path, text, []), '', path).each { key, value ->
-      def rendered = render(value)
-
-      if (rendered == null) {
-        throw new IllegalArgumentException("${path}: ${key} cannot be passed as -c ${key}=<value>\n" +
-        '  use strings, numbers, booleans or lists of them')
-      }
-
-      flags += ['-c', "${key}=${rendered}".toString()]
-    }
-    flags
-  }
-
-  // A -c key is a dotted path to nested tables, and in <key>=<value> a key's own = reads as the separator, so a TOML
-  // key holding either, such as "my.server", would set another key than the file's.
-  private static Map<String, Object> flatten(Map table, String prefix, String path) {
-    def flat = [:]
-    table.each { key, value ->
-      def name = "${prefix}${key}".toString()
-
-      if (!key || key.contains('.') || key.contains('=')) {
-        throw new IllegalArgumentException("${path}: ${prefix}${quoted(key.toString())} cannot be passed as " +
-        '-c <key>=<value>\n  -c reads each . in a key as a nested table and an = as the end of the key; use keys ' +
-        'without them')
-      }
-
-      if (value instanceof Map) {
-        flat += flatten(value, "${name}.", path)
-      } else {
-        flat[name] = value
-      }
-    }
-    flat
-  }
-
-  private static String render(Object value) {
-    if (value instanceof CharSequence) {
-      return quoted(value.toString())
-    }
-
-    if (value instanceof Number || value instanceof Boolean) {
-      return value.toString()
-    }
-
-    if (value instanceof List) {
-      def items = value.collect { it instanceof List ? null : render(it) }
-      return null in items ? null : "[${items.join(', ')}]".toString()
-    }
-
-    null
   }
 
   // In a run worktree, .ralph-tui/ holds only what this recipe writes, so a team's script there would never be found.

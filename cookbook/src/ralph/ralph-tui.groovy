@@ -10,11 +10,8 @@ sets up and cleans the run's worktree.
 cook io.github.lmarqs.cookbook:ralph:<version>#ralph-tui --harness=claude
 # Claude Code and Codex workers, each run picking one with --agent
 cook io.github.lmarqs.cookbook:ralph:<version>#ralph-tui --harness=claude --harness=codex
-# Claude workers bound to the agents layout's role worker
-cook io.github.lmarqs.cookbook:ralph:<version>#ralph-tui --harness=claude --worker-role=claude:worker
-# Claude and Codex workers with a settings file each, which the team writes
-cook io.github.lmarqs.cookbook:ralph:<version>#ralph-tui --harness=claude --harness=codex \
---worker-settings=claude:ralph-claude.json --worker-settings=codex:ralph-codex.toml
+# Claude and Codex workers started through .agents/bin/launch with the policy's run worker
+cook io.github.lmarqs.cookbook:ralph:<version>#ralph-tui --harness=claude --harness=codex --worker-run=worker
 # Claude workers in run worktrees under worktrees/ralph/ instead of .worktrees/ralph/
 cook io.github.lmarqs.cookbook:ralph:<version>#ralph-tui --harness=claude --worktree-root=worktrees
 # Claude workers in run worktrees the launcher sets up and tears down with the team's scripts
@@ -34,11 +31,10 @@ cook replicate io.github.lmarqs.cookbook:ralph#ralph-tui
 cook io.github.lmarqs.cookbook:ralph:<version>#ralph-tui --harness=claude --instructions=AGENTS.md
 ```
 
-`--worker-role` and `--worker-settings` each take `<harness>:<x>`, once per harness, and the harness is one `--harness`
-gives: `claude:<path>` makes the Claude entry pass `--settings <path>`, and `codex:<path>` makes the Codex entry pass
-one `-c <key>=<value>` for each key of the TOML file at `<path>`, which is read when cooking. A role binds `claude`
-only, as Codex has no roles. A role and a settings file do not bind the same harness; to combine them, write a settings
-file that holds both. `--worktree-root` names the directory, by its path from the repository root, under whose `ralph/`
+`--worker-run` names a run of `.agents/permission/policy.yaml`, such as `worker`, and has each agent entry call
+`.agents/bin/launch <run> <harness>`, which `io.github.lmarqs.cookbook:agents#connect` writes: the policy's run, not the
+entry, sets the mode, sandbox and approvals, so the entry carries none of its own and the Codex entry has no `sandbox`
+option. Model and effort stay per entry. Without it the entries keep their own flags. `--worktree-root` names the directory, by its path from the repository root, under whose `ralph/`
 run worktrees go, as `io.github.lmarqs.cookbook:agents#connect --worktree-root` does for Claude Code's; `.worktrees` by
 default. `--worktree-setup` and `--worktree-teardown` each name a committed executable by its path from the repository
 root, outside `.ralph-tui/`; without them, `bin/run` runs no setup and `bin/clean` no teardown. `--worker-check` names
@@ -68,15 +64,9 @@ as Run-time effects says |
 - ralph-tui 0.12.0 and Git at run time; Claude Code 2.1.306 and codex-cli 0.160.1 as workers. `bd` 1.3.1 only for a
   run with `--epic`, which reads the Beads database; a run with `--prd` needs no `bd`. `bv` 0.25.2 only for a run with
   `--epic` under `--tracker=beads-bv`; without it, ralph-tui takes the plain beads order.
-- `.agents/adapters/claude/roles/<name>.json` in the draft, with `--worker-role=claude:<name>`: written by
-  `io.github.lmarqs.cookbook:agents#connect --harness=claude` from `roles.<name>` in `.agents/permission/policy.yaml`.
-  Without it, cooking is refused and names both.
-- The `--worker-settings=claude:<path>` path as given: written into the configuration, never read or written at cook
-  time. Workers resolve it in the run worktree, so it names a committed file by its path from the repository root,
-  without `..` segments and outside `.ralph-tui/`, where Git ignores all but the configuration, prompts and launcher.
-- The `--worker-settings=codex:<path>` file in the draft: read at cook time, and its keys
-  written into the configuration as `-c` flags. Without the file, or when it is not TOML, or holds a key or value `-c`
-  cannot carry, cooking is refused.
+- `.agents/bin/launch` in the draft, with `--worker-run=<run>`: written by `io.github.lmarqs.cookbook:agents#connect`
+  from the runs of `.agents/permission/policy.yaml`, which also decide the run's mode, sandbox and approvals. Without
+  it, cooking is refused and names both. Whether the policy has the run is the launcher's to say, when a worker starts.
 - The `--worktree-setup` file, at run time, only with `--worktree-setup`: `bin/run` runs it in each run worktree it
   creates and fails the run when it is missing there, not executable or fails. Never read or written at cook time.
 - The `--worktree-teardown` file, at run time, only with `--worktree-teardown`: `bin/clean` runs it in the run worktree
@@ -114,26 +104,25 @@ prompts and launcher, and `/<worktree root>/ralph/` | `--share=team`, the defaul
 
 The Claude entry runs `claude --permission-prompts none --permission-mode acceptEdits --print`: edits are accepted, and
 any command the settings do not allow is refused rather than asked, with `skipPermissions = false`.
-`--worker-role=claude:<role>` or `--worker-settings=claude:<path>` adds `--settings <file>` to it. The Codex entry runs
+The Codex entry runs
 `codex --dangerously-bypass-hook-trust -c approval_policy=never -c sandbox_workspace_write.network_access=false exec
 --sandbox workspace-write`: no approvals, no network, writes only in the worktree, and the project's hooks run whether
 or not anyone trusted them, since Codex skips an untrusted or changed hook without a message and the session start
 would lose its context; the hooks are the main checkout's committed `.codex/hooks.json`.
-`--worker-settings=codex:<path>` adds one `-c <key>=<value>` for each key of the file, after the entry's own, so they
-win. Neither sets a model or an effort.
+With `--worker-run=<run>`, each entry instead runs `.agents/bin/launch <run> <harness>`, whose mode, sandbox and
+approvals come from the policy's run, and the Codex entry has no `sandbox` option. Neither sets a model or an effort:
+those stay per entry.
 
-Never touches: `.agents/permission/policy.yaml`, any settings or role file, version pins, remotes, pull requests, the
+Never touches: `.agents/permission/policy.yaml`, version pins, remotes, pull requests, the
 tracker's state, and the rest of each `--instructions` file.
 
 ## Connections
 
 | Contact | Made by |
 | --- | --- |
-| What a Claude worker may do | The person, by `--worker-role=claude:<role>` or `--worker-settings=claude:<path>`; the \
-team, by adding entries to the configuration; the session, by `bin/run --agent <entry>` |
-| What a Codex worker may do | The person, by `--worker-settings=codex:<path>`; the team, in the seeded entry, \
-which sets Codex's `workspace-write` sandbox; `--agent codex` runs with only what `--worker-settings=codex:` gave the \
-Codex entry |
+| What a worker may do | The person, by `--worker-run=<run>`, which has each entry start through the run's choices \
+in the policy; the team, by writing the run in `.agents/permission/policy.yaml` or adding entries to the \
+configuration; the session, by `bin/run --agent <entry>` |
 | The tracker a run takes tasks from | The session: `--epic <id>` runs the Beads epic, `--prd <file>` the JSON PRD; \
 the person, by `--tracker=beads-bv`, has `bv` order the epic's beads |
 | Where a run's configuration and prompts come from | The team, by committing `.ralph-tui/` with `--share=team`; \
@@ -152,8 +141,8 @@ appended at the file's end, and stays where the team moves it |
 | Delivering the run branch | The session: the launcher never pushes, merges or opens a pull request |
 
 `io.github.lmarqs.cookbook:git#worktrees` ignores and documents `.worktrees/`; cook the two in either order.
-With `--worker-role=<harness>:<role>`, cook `io.github.lmarqs.cookbook:agents#connect --harness=<harness>` first,
-or before this recipe in the same invocation, with the role defined in the policy.
+With `--worker-run=<run>`, cook `io.github.lmarqs.cookbook:agents#connect` first, or before this recipe in the same
+invocation, with the run in the policy: it writes `.agents/bin/launch`.
 
 ## Run-time effects
 
@@ -220,10 +209,9 @@ The seeds are never rewritten or removed, so a narrower `--tracker`
 leaves a prompt seeded earlier in place, and a cook without `--tracker` takes `json`: re-cooking for `--epic` repeats
 `--tracker=beads` or `--tracker=beads-bv`, or the launcher's usage line and the instructions section offer only `--prd`.
 A cook whose arguments the existing `.ralph-tui/config.toml` lacks is refused and writes nothing: an agent entry for
-each `--harness`, the flags of each `--worker-role` or `--worker-settings`, the worker as the `command` of each entry
+each `--harness`, the `<run>` and harness in the flags of each entry for `--worker-run`, the worker as the `command` of each entry
 for `--worker-check`, a beads `tracker` for `--tracker=beads`, and `tracker = "beads-bv"` for `--tracker=beads-bv`. Edit
-the file or delete it and cook again; a Codex settings file is copied into the configuration when seeding, so editing
-one means deleting `config.toml` and cooking again. A newer version's prompts are taken by deleting them and cooking
+the file or delete it and cook again. A newer version's prompts are taken by deleting them and cooking
 again, and a newer version's entry flags, such as the Codex entry's `--dangerously-bypass-hook-trust`, by adding them to
 the entry by hand. A newer version rewrites the launcher and the sections. Every cook rewrites `.ralph-tui/bin/`, so a
 team never edits it: to use scripts of its own, it runs its own launcher instead of `bin/run` and `bin/clean`, or points
@@ -233,8 +221,7 @@ rewritten.
 ## Traps
 
 - Claude Code ignores the project's `permissions.allow` in a workspace nobody has trusted, and a fresh clone or a new
-  worktree may be one: an unattended Claude worker's allows come through `--worker-role=claude:<role>` or
-  `--worker-settings=claude:<path>`.
+  worktree may be one: `--worker-run` has `.agents/bin/launch` start the worker with the run's allows and denies.
 - ralph-tui 0.12 completes and commits a task when the agent's output holds `<promise>COMPLETE</promise>` anywhere, in
   any case and with any whitespace inside the tags, even in a sentence saying it is not done, whatever the checks say.
   `--worker-check` gates it on the team's check; the artifact's README, under Gating completion, says how a team writes
@@ -268,14 +255,6 @@ rewritten.
   with `bd close`. `--tracker=beads-bv` seeds `beads-bv.hbs`.
 - ralph-tui 0.12's `beads-bv` takes the plain beads order, and says so nowhere, when `bv` is missing or fails, or picks
   a bead outside the epic; its parallel mode never asks `bv`, so `bv` orders serial runs only.
-- Codex has no roles: it loads no rules for one run, so a role's denies reach Claude workers only, and
-  `--worker-role=codex:<role>` is refused. A Codex worker's limits come from its sandbox and the project's rules, and
-  `--worker-settings=codex:<path>` sets its sandbox.
-- A Codex `workspace-write` worker has no network, localhost included, so tests that reach local services fail, and
-  writes only in the worktree and `/tmp`, so a tool that caches under the home directory fails: every `mise run`
-  stops with `Read-only file system (os error 30)`. A `--worker-settings=codex:<path>` file with
-  `sandbox_workspace_write.network_access = true` and `shell_environment_policy.set.MISE_CACHE_DIR = "/tmp/<name>"`
-  opens both; its flags follow the entry's `network_access=false`, and Codex takes the last.
 - Codex runs the hooks of the main checkout's `.codex/hooks.json`, not the run worktree's, so a hook changed on the
   run branch takes effect only once the main checkout has the change.
 - A Codex `workspace-write` worker can neither read nor write the Beads database, nor write `.git`: ralph-tui commits
@@ -317,12 +296,9 @@ import io.github.lmarqs.cookbook.ralph.RalphTui
 @param(value = ['harness'], choices = ['claude', 'codex'], many = true, sorted = true,
     doc = 'Harnesses ralph-tui drives, one agent entry each; each run picks one with --agent')
     String[] harness
-@param(value = ['worker-role'], many = true, default = [],
-    doc = 'claude:<role>, a role of the agents layout whose rendered settings the Claude entry passes')
-    String[] workerRole
-@param(value = ['worker-settings'], many = true, default = [],
-    doc = '<harness>:<path>, a settings file of the team\'s that harness\'s entry passes')
-    String[] workerSettings
+@param(value = ['worker-run'], default = [],
+    doc = 'A run of .agents/permission/policy.yaml: each agent entry starts through .agents/bin/launch with it')
+    String workerRun
 @param(value = ['worktree-root'], default = ['.worktrees'], path = true,
     doc = 'The directory, from the repository root, under whose ralph/ bin/run puts each run worktree')
     String worktreeRoot
@@ -350,8 +326,7 @@ import io.github.lmarqs.cookbook.ralph.RalphTui
 
 ralph.harnesses(harness as List<String>)
 ralph.trackers(tracker as List<String>)
-ralph.workerRoles(workerRole as List<String>)
-ralph.workerSettings(workerSettings as List<String>)
+ralph.workerRun(workerRun)
 ralph.worktreeRoot(worktreeRoot)
 ralph.worktreeSetup(worktreeSetup)
 ralph.worktreeTeardown(worktreeTeardown)

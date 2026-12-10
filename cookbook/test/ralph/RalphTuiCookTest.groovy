@@ -146,263 +146,93 @@ recipes:
     assert prompt.text == 'Our prompt for {{taskId}}\n'
   }
 
-  @Test void aRoleAddsItsRenderedSettingsToTheClaudeEntryOnly() {
+  @Test void aWorkerRunMakesEachEntryCallTheLauncher() {
     def kitchen = kitchen()
-    write(kitchen, '.agents/adapters/claude/roles/worker.json', '{"permissions":{"deny":["Bash(git push *)"]}}\n')
+    executable(kitchen, '.agents/bin/launch', '#!/bin/sh\n')
 
     cook(kitchen, RALPH,
-        [harness: ['claude', 'codex'], 'worker-role': ['claude:worker'], tracker: ['beads', 'json']]).commit()
+        [harness: ['claude', 'codex'], 'worker-run': ['worker'], tracker: ['beads', 'json']]).commit()
 
     def config = new File(kitchen, '.ralph-tui/config.toml').text
-    assert config == CONFIG.replace(CLAUDE_FLAGS, CLAUDE_FLAGS.replace(']',
-    ', "--settings", ".agents/adapters/claude/roles/worker.json"]'))
+    assert config == CONFIG
+    .replace(CLAUDE_FLAGS, 'command = ".agents/bin/launch"\ndefaultFlags = ["worker", "claude"]')
+    .replace('defaultFlags = ["--dangerously-bypass-hook-trust", "-c", "approval_policy=never", "-c", ' +
+    '"sandbox_workspace_write.network_access=false"]', 'command = ".agents/bin/launch"\n' +
+    'defaultFlags = ["worker", "codex"]')
+    .replace('fullAuto = false\nsandbox = "workspace-write"\n', 'fullAuto = false\n')
+    assert !config.contains('sandbox')
     assert new File(kitchen, '.gitignore').readLines()[1] ==
-    '# io.github.lmarqs.cookbook:ralph#ralph-tui --harness=claude --harness=codex --worker-role=claude:worker ' +
+    '# io.github.lmarqs.cookbook:ralph#ralph-tui --harness=claude --harness=codex --worker-run=worker ' +
     '--tracker=beads --tracker=json'
-    assert new File(kitchen, '.agents/adapters/claude/roles/worker.json').text ==
-    '{"permissions":{"deny":["Bash(git push *)"]}}\n'
   }
 
-  @Test void refusesARoleWhoseRenderedSettingsAreNotInTheDraft() {
+  @Test void aWorkerRunGoesThroughTheWorkerCheck() {
+    def kitchen = kitchen()
+    executable(kitchen, '.agents/bin/launch', '#!/bin/sh\n')
+
+    cook(kitchen, RALPH,
+        [harness: ['claude', 'codex'], 'worker-run': ['worker'], 'worker-check': ['scripts/check']]).commit()
+
+    def config = new File(kitchen, '.ralph-tui/config.toml').text
+    assert config.contains('name = "claude"\nplugin = "claude"\ncommand = ".ralph-tui/bin/worker"\n' +
+    'defaultFlags = [".agents/bin/launch", "worker", "claude"]\n')
+    assert config.contains('name = "codex"\nplugin = "codex"\ncommand = ".ralph-tui/bin/worker"\n' +
+    'defaultFlags = [".agents/bin/launch", "worker", "codex"]\n')
+  }
+
+  @Test void refusesAWorkerRunWithoutTheLauncher() {
     def kitchen = kitchen()
 
     def error = shouldFail(IllegalArgumentException) {
-      cook(kitchen, RALPH, [harness: ['claude'], 'worker-role': ['claude:worker']])
+      cook(kitchen, RALPH, [harness: ['claude'], 'worker-run': ['worker']])
     }
 
     assert error.message.readLines() == [
-      'io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-role=claude:worker needs ' +
-      '.agents/adapters/claude/roles/worker.json',
-      '  the role file is not in the draft',
-      '  define roles.worker in .agents/permission/policy.yaml, then cook ' +
-      'io.github.lmarqs.cookbook:agents#connect --harness=claude',
+      'io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-run=worker needs .agents/bin/launch',
+      '  cook io.github.lmarqs.cookbook:agents#connect first, or before this recipe in the same invocation, with the ' +
+      'run in the policy',
     ]
     assert files(kitchen) == []
   }
 
-  @Test void takesTheRoleFileAgentsConnectRendersEarlierInTheInvocation() {
+  @Test void refusesAWorkerRunThatIsNotARunName() {
+    def kitchen = kitchen()
+    executable(kitchen, '.agents/bin/launch', '#!/bin/sh\n')
+
+    def error = shouldFail(IllegalArgumentException) {
+      cook(kitchen, RALPH, [harness: ['claude'], 'worker-run': ['Worker one']])
+    }
+
+    assert error.message.readLines() == [
+      'io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-run=Worker one is not a run name',
+      '  a run is a key under runs in .agents/permission/policy.yaml: lower-case letters, digits and hyphens, ' +
+      'starting with a letter',
+    ]
+  }
+
+  @Test void takesTheLauncherAgentsConnectRendersEarlierInTheInvocation() {
     def kitchen = kitchen()
     publishDirectory(kitchen, 'agents')
-    write(kitchen, '.agents/permission/policy.yaml', new File(COOKBOOK,
-        'agents/skills/agents-layout/templates/policy.template.yaml').text + '''\
-roles:
-  worker:
-    deny:
-      - [git, push]
-''')
+    write(kitchen, '.agents/permission/policy.yaml',
+        RalphTuiCookTest.getResource('/agents/agents-layout/policy.yaml').text)
 
     cook(kitchen, [
       'io.github.lmarqs.cookbook:agents:0.1.0#connect': [harness: ['claude']],
-      (RALPH): [harness: ['claude'], 'worker-role': ['claude:worker']],
+      (RALPH): [harness: ['claude'], 'worker-run': ['worker']],
     ]).commit()
 
-    assert new File(kitchen, '.agents/adapters/claude/roles/worker.json').text.contains('Bash(git push *)')
+    assert Files.isExecutable(new File(kitchen, '.agents/bin/launch').toPath())
     assert new File(kitchen, '.ralph-tui/config.toml').text.contains(
-    '"--settings", ".agents/adapters/claude/roles/worker.json"]')
+    'command = ".agents/bin/launch"\ndefaultFlags = ["worker", "claude"]')
   }
 
-  @Test void aSettingsFileIsPassedAsGivenAndNeverWritten() {
+  @Test void withoutAWorkerRunTheEntriesKeepTheirOwnFlags() {
     def kitchen = kitchen()
+    executable(kitchen, '.agents/bin/launch', '#!/bin/sh\n')
 
-    cook(kitchen, RALPH, [harness: ['claude'], 'worker-settings': ['claude:x.json']]).commit()
+    cook(kitchen, RALPH, [harness: ['claude', 'codex'], tracker: ['beads', 'json']]).commit()
 
-    assert new File(kitchen, '.ralph-tui/config.toml').text.contains(
-    CLAUDE_FLAGS.replace(']', ', "--settings", "x.json"]\n'))
-    assert !new File(kitchen, 'x.json').exists()
-    assert new File(kitchen, '.gitignore').readLines()[1] ==
-    '# io.github.lmarqs.cookbook:ralph#ralph-tui --harness=claude --worker-settings=claude:x.json'
-  }
-
-  @Test void refusesARoleAndASettingsFileTogether() {
-    def kitchen = kitchen()
-    write(kitchen, '.agents/adapters/claude/roles/worker.json', '{}\n')
-
-    def error = shouldFail(IllegalArgumentException) {
-      cook(kitchen, RALPH,
-          [harness: ['claude'], 'worker-role': ['claude:worker'], 'worker-settings': ['claude:x.json']])
-    }
-
-    assert error.message.readLines()[0] ==
-    'io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-role=claude:worker and ' +
-    "--worker-settings=claude:x.json both set claude's settings"
-  }
-
-  @Test void refusesAWorkerFileForAHarnessNotGiven() {
-    def kitchen = kitchen()
-
-    def error = shouldFail(IllegalArgumentException) {
-      cook(kitchen, RALPH, [harness: ['claude'], 'worker-settings': ['codex:x.toml']])
-    }
-
-    assert error.message.readLines() == [
-      'io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-settings=codex:x.toml names codex, which no ' +
-      '--harness gives',
-      '  add --harness=codex, or leave it out',
-    ]
-  }
-
-  @Test void aCodexSettingsFileBecomesConfigFlagsOfTheCodexEntry() {
-    def kitchen = kitchen()
-    write(kitchen, 'x.toml', 'model_reasoning_effort = "high"\n\n[sandbox_workspace_write]\n' +
-        'writable_roots = ["/var/cache"]\n')
-
-    cook(kitchen, RALPH,
-        [harness: ['claude', 'codex'], 'worker-settings': ['codex:x.toml'], tracker: ['beads', 'json']]).commit()
-
-    def config = new File(kitchen, '.ralph-tui/config.toml').text
-    assert config == CONFIG.replace('"-c", "sandbox_workspace_write.network_access=false"]',
-    '"-c", "sandbox_workspace_write.network_access=false", "-c", "model_reasoning_effort=\\"high\\"", ' +
-    '"-c", "sandbox_workspace_write.writable_roots=[\\"/var/cache\\"]"]')
-  }
-
-  @Test void refusesACodexRoleEvenWithARoleFileInTheDraft() {
-    def kitchen = kitchen()
-    write(kitchen, '.agents/adapters/codex/roles/worker.toml', 'approval_policy = "untrusted"\n')
-
-    def error = shouldFail(IllegalArgumentException) {
-      cook(kitchen, RALPH, [harness: ['codex'], 'worker-role': ['codex:worker']])
-    }
-
-    assert error.message.readLines() == [
-      'io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-role=codex:worker binds a role to codex, which has ' +
-      'no roles',
-      '  Codex loads no rules for one run, so a role\'s denies reach Claude only',
-      '  give the Codex entry settings with --worker-settings=codex:<path>',
-    ]
-    assert files(kitchen) == ['.agents/adapters/codex/roles/worker.toml']
-  }
-
-  @Test void refusesAWorkerValueWithoutAHarness() {
-    def kitchen = kitchen()
-
-    ['worker', 'claude:', ':worker', ''].each { value ->
-      def error = shouldFail(IllegalArgumentException) {
-        cook(kitchen, RALPH, [harness: ['claude'], 'worker-role': [value]])
-      }
-
-      assert error.message.readLines() == [
-        "io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-role=${value} is not <harness>:<role>".toString(),
-        '  name the harness the role binds, as --worker-role=claude:worker',
-      ]
-    }
-
-    def error = shouldFail(IllegalArgumentException) {
-      cook(kitchen, RALPH, [harness: ['claude'], 'worker-settings': ['x.json']])
-    }
-
-    assert error.message.readLines() == [
-      'io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-settings=x.json is not <harness>:<path>',
-      '  name the harness the file binds, as --worker-settings=claude:ralph-claude.json',
-    ]
-  }
-
-  @Test void refusesABlankWorkerSettingsPath() {
-    def kitchen = kitchen()
-
-    def error = shouldFail(IllegalArgumentException) {
-      cook(kitchen, RALPH, [harness: ['claude'], 'worker-settings': ['claude: ']])
-    }
-
-    assert error.message.readLines() == [
-      'io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-settings=claude:  is not <harness>:<path>',
-      '  name the harness the file binds, as --worker-settings=claude:ralph-claude.json',
-    ]
-    assert files(kitchen) == []
-  }
-
-  @Test void refusesAWorkerValueNamingAHarnessThatIsNotOne() {
-    def kitchen = kitchen()
-
-    def error = shouldFail(IllegalArgumentException) {
-      cook(kitchen, RALPH, [harness: ['claude'], 'worker-role': ['claud:worker']])
-    }
-
-    assert error.message.readLines() == [
-      'io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-role=claud:worker names claud, which is not one of: ' +
-      'claude, codex',
-    ]
-  }
-
-  @Test void refusesAHarnessGivenTwiceInOneWorkerParam() {
-    def kitchen = kitchen()
-
-    def error = shouldFail(IllegalArgumentException) {
-      cook(kitchen, RALPH, [harness: ['claude'], 'worker-settings': ['claude:x.json', 'claude:y.json']])
-    }
-
-    assert error.message.readLines() == [
-      'io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-settings names claude twice',
-      '  give one file per harness',
-    ]
-  }
-
-  @Test void refusesAWorkerSettingsPathOutsideTheRepository() {
-    def kitchen = kitchen()
-
-    ['/x.json', '../x.json', 'a/../x.json'].each { path ->
-      def error = shouldFail(IllegalArgumentException) {
-        cook(kitchen, RALPH, [harness: ['claude'], 'worker-settings': ["claude:${path}".toString()]])
-      }
-
-      assert error.message.readLines() == [
-        "io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-settings=claude:${path} is not a path from the " +
-        'repository root',
-        '  name a file inside the repository, without .. segments',
-      ]
-    }
-  }
-
-  @Test void refusesACodexSettingsFileThatIsMissingOrNotToml() {
-    def kitchen = kitchen()
-
-    def missing = shouldFail(IllegalArgumentException) {
-      cook(kitchen, RALPH, [harness: ['codex'], 'worker-settings': ['codex:x.toml']])
-    }
-
-    assert missing.message.readLines() == [
-      'io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-settings=codex:x.toml needs x.toml in the draft',
-      '  Codex settings are read when cooking',
-      '  write the file, then cook again',
-    ]
-
-    write(kitchen, 'x.toml', 'key = \n')
-    def invalid = shouldFail(IllegalArgumentException) {
-      cook(kitchen, RALPH, [harness: ['codex'], 'worker-settings': ['codex:x.toml']])
-    }
-
-    assert invalid.message.readLines().take(1) ==
-    ['io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: x.toml is not valid TOML']
-    assert invalid.message.readLines()[1].startsWith('  ') && invalid.message.readLines()[1].trim()
-
-    write(kitchen, 'x.toml', '[[tables]]\nname = "a"\n')
-    def unrenderable = shouldFail(IllegalArgumentException) {
-      cook(kitchen, RALPH, [harness: ['codex'], 'worker-settings': ['codex:x.toml']])
-    }
-
-    assert unrenderable.message.readLines() == [
-      'io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: x.toml: tables cannot be passed as -c tables=<value>',
-      '  use strings, numbers, booleans or lists of them',
-    ]
-  }
-
-  @Test void refusesACodexSettingsKeyThatMinusCCannotName() {
-    def kitchen = kitchen()
-
-    [
-      '[mcp_servers."my.server"]\ncommand = "x"\n': 'mcp_servers."my.server"',
-      '"a=b" = 1\n': '"a=b"',
-    ].each { text, key ->
-      write(kitchen, 'x.toml', text)
-      def error = shouldFail(IllegalArgumentException) {
-        cook(kitchen, RALPH, [harness: ['codex'], 'worker-settings': ['codex:x.toml']])
-      }
-
-      assert error.message.readLines() == [
-        "io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: x.toml: ${key} cannot be passed as " +
-        '-c <key>=<value>',
-        '  -c reads each . in a key as a nested table and an = as the end of the key; use keys without them',
-      ]*.toString()
-    }
+    assert new File(kitchen, '.ralph-tui/config.toml').text == CONFIG
   }
 
   @Test void requiresAHarness() {
@@ -729,8 +559,7 @@ roles:
     assert texts.params*.names ==
     [
       ['harness'],
-      ['worker-role'],
-      ['worker-settings'],
+      ['worker-run'],
       ['worktree-root'],
       ['worktree-setup'],
       ['worktree-teardown'],
@@ -757,7 +586,7 @@ roles:
     def text = new File(SOURCES, 'RalphTui.groovy').text
     [
       'skipPermissions = true',
-      '"--settings", ".agents/adapters/claude/roles/worker.json"',
+      'command = ".agents/bin/launch"',
       'ralph-tui run --model',
       'CLAUDE_CODE_EFFORT_LEVEL',
       'model_reasoning_effort',
@@ -1087,33 +916,31 @@ roles:
     ]
   }
 
-  @Test void refusesARecookWhoseWorkerFilesTheConfigurationLacks() {
+  @Test void refusesARecookWhoseWorkerRunTheConfigurationLacks() {
     def kitchen = kitchen()
-    write(kitchen, '.agents/adapters/claude/roles/worker.json', '{}\n')
-    write(kitchen, 'x.json', '{}\n')
-    write(kitchen, 'x.toml', 'retries = 3\nname = "a\\"b"\n')
+    executable(kitchen, '.agents/bin/launch', '#!/bin/sh\n')
     cook(kitchen, RALPH, [harness: ['claude', 'codex']]).commit()
 
-    def role = refusedRecook(kitchen, [harness: ['claude', 'codex'], 'worker-role': ['claude:worker']])
-    def claude = refusedRecook(kitchen, [harness: ['claude', 'codex'], 'worker-settings': ['claude:x.json']])
-    def codex = refusedRecook(kitchen, [harness: ['claude', 'codex'], 'worker-settings': ['codex:x.toml']])
+    def error = refusedRecook(kitchen, [harness: ['claude', 'codex'], 'worker-run': ['worker']])
 
-    assert role.message.readLines().take(2) == [
-      'io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-role=claude:worker is not applied in ' +
+    assert error.message.readLines().take(2) == [
+      'io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-run=worker is not applied in ' +
       '.ralph-tui/config.toml',
-      '  no [[agents]] entry there with plugin = "claude" has "--settings", ' +
-      '".agents/adapters/claude/roles/worker.json" in its defaultFlags',
+      '  no [[agents]] entry there with plugin = "claude" has "worker", "claude" in its defaultFlags',
     ]
-    assert claude.message.readLines().take(2) == [
-      'io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-settings=claude:x.json is not applied in ' +
+  }
+
+  @Test void refusesARecookWhoseWorkerCheckLacksTheLauncherFirst() {
+    def kitchen = kitchen()
+    executable(kitchen, '.agents/bin/launch', '#!/bin/sh\n')
+    cook(kitchen, RALPH, [harness: ['claude'], 'worker-check': ['scripts/check']]).commit()
+
+    def error = refusedRecook(kitchen, [harness: ['claude'], 'worker-run': ['worker'], 'worker-check': ['scripts/check']])
+
+    assert error.message.readLines().take(2) == [
+      'io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-run=worker is not applied in ' +
       '.ralph-tui/config.toml',
-      '  no [[agents]] entry there with plugin = "claude" has "--settings", "x.json" in its defaultFlags',
-    ]
-    assert codex.message.readLines().take(2) == [
-      'io.github.lmarqs.cookbook:ralph:0.1.0#ralph-tui: --worker-settings=codex:x.toml is not applied in ' +
-      '.ralph-tui/config.toml',
-      '  no [[agents]] entry there with plugin = "codex" has "-c", "retries=3", "-c", "name=\\"a\\\\\\"b\\"" in ' +
-      'its defaultFlags',
+      '  no [[agents]] entry there with plugin = "claude" has "worker", "claude" in its defaultFlags',
     ]
   }
 
@@ -1165,17 +992,18 @@ defaultAgent = "shim"
 name = "shim"
 plugin = "claude"
 command = "scripts/ralph/claude"
-defaultFlags = ["--permission-prompts", "none", "--settings", "x.json"]
+defaultFlags = ["worker", "claude", "--permission-prompts", "none"]
 
 [agents.options]
 skipPermissions = false
 ''')
+    executable(kitchen, '.agents/bin/launch', '#!/bin/sh\n')
     def before = new File(kitchen, '.ralph-tui/config.toml').text
 
-    cook(kitchen, RALPH, [harness: ['claude'], 'worker-settings': ['claude:x.json']]).commit()
+    cook(kitchen, RALPH, [harness: ['claude'], 'worker-run': ['worker']]).commit()
 
     assert new File(kitchen, '.ralph-tui/config.toml').text == before
-    assert new File(kitchen, '.gitignore').readLines()[1].endsWith(' --harness=claude --worker-settings=claude:x.json')
+    assert new File(kitchen, '.gitignore').readLines()[1].endsWith(' --harness=claude --worker-run=worker')
   }
 
   @Test void acceptsARecookWithTheWorkerCheckTheConfigurationWasSeededWith() {
