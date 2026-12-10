@@ -1,24 +1,24 @@
 class Cook < Formula
   desc "Recipe driven configuration tool for the files a repository shares"
   homepage "https://lmarqs.github.io/the-cook/"
-  version "13.0.0"
+  version "14.0.0"
   license "Apache-2.0"
 
   on_macos do
     on_arm do
       url "https://github.com/lmarqs/the-cook/releases/download/v#{version}/the-cook-#{version}-macos-arm64.tar.gz"
-      sha256 "2dd466ee5813b0b6f14ba74782a94f6b3795fdbd434466c05b473f5d532feb55"
+      sha256 "0ee5100cca103763598d4976ffb596e652eb040828804d903c0223c23de48a7b"
     end
   end
 
   on_linux do
     on_intel do
       url "https://github.com/lmarqs/the-cook/releases/download/v#{version}/the-cook-#{version}-linux-x64.tar.gz"
-      sha256 "d9526b1b7bd757417ffb3e47ae34a84c0a27fc27df96b0e7d38d6140192aab92"
+      sha256 "f7b41075831681312918517b0fc57343ac18dd919034cce91e4416f0f101b4b1"
     end
     on_arm do
       url "https://github.com/lmarqs/the-cook/releases/download/v#{version}/the-cook-#{version}-linux-arm64.tar.gz"
-      sha256 "1feebd3f3b135c4d86a6af0ea521dca4eb3906056b70115437dc8e1cbcee169c"
+      sha256 "504fef34229342fb8f9b23ce984c69836b7a81715b02efc5ffd6bc079982348b"
     end
   end
 
