@@ -650,6 +650,30 @@ exec /bin/rm "\$@"
     }
   }
 
+  @Test void keepsCodexsExitCodeWhenItsHomeCannotBeRemoved() {
+    def kitchen = launchable(fixture('policy.yaml'))
+    // Stands in for a Codex whose child still writes into the home as it exits: leaves a file rm -rf cannot remove.
+    def bin = new File(folder.root, 'stuck')
+    bin.mkdirs()
+    def codex = new File(bin, 'codex')
+    codex.text = '''#!/bin/sh
+if [ "${1:-}" = --version ]; then echo "stub ${STUB_VERSION}"; exit 0; fi
+mkdir "$CODEX_HOME/stuck" && : >"$CODEX_HOME/stuck/file" && chmod 500 "$CODEX_HOME/stuck"
+exit 7
+'''
+    assert codex.setExecutable(true)
+    def path = "${bin.canonicalPath}:${stubs()}:${System.getenv('PATH')}".toString()
+
+    try {
+      def launched = launch(kitchen, ['worker', 'codex'], [PATH: path])
+
+      assert launched[0] == 7
+      assert !launched[2].contains('rm')
+    } finally {
+      new File(state(), 'cook/codex').eachDirRecurse { it.setWritable(true) }
+    }
+  }
+
   @Test void printsTheSameCommandFromALinkedWorktreeAndAPathWithASpace() {
     def kitchen = launchable(fixture('policy.yaml'), new File(folder.newFolder('a b'), 'kitchen'))
     def git = { List<String> command -> assert run(kitchen, ['git'] + command)[0] == 0 }

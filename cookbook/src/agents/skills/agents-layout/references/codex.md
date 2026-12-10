@@ -63,7 +63,7 @@ for that one launch.
 | Configuration | Copies the person's `config.toml`, which carries `cli_auth_credentials_store` for a keyring login, and adds trust for the main checkout | Codex trusts a worktree when its own path or the main checkout's is trusted (tested on 0.171.0) |
 | Rules | Copies the run's `run.rules` into the home's `rules/` | A composed home authenticates and applies both rule sets (tested on 0.171.0) |
 | Nesting | Keeps the person's home in `COOK_CODEX_BASE` | A run that launches another links the person's login, not its own |
-| Cleanup | Removes the home when Codex exits; at each launch, removes homes older than 7 days | A sweep by age alone would delete a long run's home mid-run |
+| Cleanup | Removes the home when Codex exits, keeping Codex's exit code if that fails; at each launch, removes homes older than 7 days | A sweep by age alone would delete a long run's home mid-run; a child Codex 0.171.0 leaves behind, such as a plugin marketplace sync, can still be writing into the home |
 | Signals | Runs Codex as a child and forwards TERM, INT and HUP to it as TERM | `sh` starts a background job with INT ignored (tested), so cancelling a run or losing an ssh connection stops Codex |
 
 Every launch but the base's passes `--dangerously-bypass-hook-trust`, so the project's hooks run in a home that holds

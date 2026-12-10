@@ -3,7 +3,7 @@ version: 1
 recipes:
   - name: "io.github.lmarqs.cookbook:agents#connect"
     source: "io.github.lmarqs.cookbook:agents:0.0.0#connect"
-    sha256: "6c646e38661fb1a583dc1809eb9b7b50c6553049ec92f34083d954c8ffba1cec"
+    sha256: "e3b8c80d8da0e72972a7e257030b83461a71c8623cb917f95912967d915bb4a9"
     arguments:
       "harness": ["claude","codex"]
       "worktree-setup": [".worktrees/setup"]
@@ -39,7 +39,7 @@ recipes:
         - ".codex/rules"
   - name: "io.github.lmarqs.cookbook:agents#seed"
     source: "io.github.lmarqs.cookbook:agents:0.0.0#seed"
-    sha256: "6c646e38661fb1a583dc1809eb9b7b50c6553049ec92f34083d954c8ffba1cec"
+    sha256: "e3b8c80d8da0e72972a7e257030b83461a71c8623cb917f95912967d915bb4a9"
     arguments: {}
     owns:
       files:

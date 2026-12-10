@@ -55,7 +55,7 @@ run_codex() {   # runs Codex, forwards signals to it, removes the home, keeps it
       esac
     done
   fi
-  if [ -n "$print" ]; then printf '%s\n' codex "$@"; rm -rf "$home"; exit 0; fi
+  if [ -n "$print" ]; then printf '%s\n' codex "$@"; rm -rf "$home" 2>/dev/null || :; exit 0; fi
   exec 3<&0                          # a background job's stdin is /dev/null otherwise
   codex "$@" <&3 3<&- &
   pid=$!
@@ -65,7 +65,7 @@ run_codex() {   # runs Codex, forwards signals to it, removes the home, keeps it
     if wait "$pid"; then status=0; break; else status=$?; fi
     kill -0 "$pid" 2>/dev/null || break   # a trapped signal interrupted wait: keep waiting
   done
-  rm -rf "$home"
+  rm -rf "$home" 2>/dev/null || :   # best effort: a leftover home is left for the 7-day sweep
   exit "$status"
 }
 
