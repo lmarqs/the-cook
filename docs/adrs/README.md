@@ -197,3 +197,4 @@ Must be maintained:
 | [0031](0031-drift-check.md) | How does a team find committed files that no longer follow from cook.lock? | Check compares the kitchen with what cook.lock records |
 | [0032](0032-recipe-updates.md) | When may Cook choose a newer recipe release? | Cook moves a recipe to a newer release on request |
 | [0033](0033-existing-files.md) | What does Cook do with a template file that already exists? | Cook never replaces an existing template file without the caller's choice |
+| [0034](0034-runs-and-sets.md) | What does the agents policy decide for each run, and what does it leave to each machine? | Cook renders only the run choices a policy states, checked for consistency |
