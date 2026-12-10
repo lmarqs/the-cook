@@ -94,10 +94,10 @@ would prompt under `-p` is a release test.
 
 ## Trust
 
-Claude ignores the project's `permissions.allow` in a workspace nobody has trusted, and `claude -p` says so:
-`Ignoring 1 permissions.allow entry ... workspace has not been trusted`. Start `claude` in the main checkout once,
-interactively, and accept the trust question. A fresh container is such a workspace (tested on 2.1.341): whatever
-moves a launch into one accepts the trust before launching. It runs the project's hooks even in a workspace nobody
+Claude ignores the project's `permissions.allow` in a workspace nobody has trusted (tested on 2.1.341), and `claude -p`
+says so: `Ignoring 1 permissions.allow entry ... workspace has not been trusted`. Start `claude` in the main checkout
+once, interactively, and accept the trust question. A fresh container is presumably such a workspace, since nobody has
+answered the question there (inference): whatever moves a launch into one accepts the trust before launching. It runs the project's hooks even in a workspace nobody
 trusted (tested with `claude --print`), and applies the project's `deny` entries there: a project deny refused a
 command `--allowedTools` allowed (tested on 2.1.341).
 
@@ -156,8 +156,8 @@ Tested in an untrusted workspace, and the first row in a trusted one too:
 | A command a rule denies, under `--dangerously-skip-permissions` | Refused | Refused |
 | `--setting-sources user --dangerously-skip-permissions` | Runs | Runs: the project's settings, the key included, are skipped |
 
-The key works from a `--settings` layer too, and no flag or `--settings` file lifts it once any layer sets it
-(tested); Claude's docs say it works from any scope ([permissions](https://code.claude.com/docs/en/permissions)).
+The key works from a `--settings` layer too, and once any layer sets it no `--settings` file lifts it, and no flag
+except `--setting-sources user`, which skips all project settings (tested); Claude's docs say it works from any scope ([permissions](https://code.claude.com/docs/en/permissions)).
 
 ## What steps outside the policy
 

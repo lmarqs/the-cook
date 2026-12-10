@@ -43,8 +43,8 @@ Spotless and CodeNarc (`gradle/build-conventions/`), semantic-release (`.github/
 
 - Commit secrets or credentials, or put personal data in logs, fixtures or commits.
 - Edit generated files by hand: `cook.lock`; `.agents/skills/agents-layout/` and `docs-layout/`,
-  cooked from `cookbook/src/<artifact>/skills/`; the keys Cook renders from `.agents/permission/policy.yaml` into
-  `.agents/adapters/`; `build/` directories.
+  cooked from `cookbook/src/<artifact>/skills/`; what Cook renders from `.agents/permission/policy.yaml`:
+  `.agents/bin/launch`, `.agents/runs/` and keys in `.agents/adapters/`; `build/` directories.
 - Make a check pass by weakening it: skipping a test, suppressing a warning, loosening an assertion.
 
 **Stop and ask** when a check fails again after a fix, a command is refused, or a decision is left open.

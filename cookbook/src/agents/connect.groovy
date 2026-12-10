@@ -241,15 +241,15 @@ run, the choice or the rules, until the recipe is cooked again.
 
 ## Traps
 
-- Claude Code ignores the project's allow rules in a workspace nobody has trusted, as a fresh container is (tested on
-  2.1.341), and Codex loads `.codex/rules` only in a trusted project: start each once, interactively, in the main
-  checkout, and have whatever moves a launch into a container accept the trust before launching.
+- Claude Code ignores the project's allow rules in a workspace nobody has trusted (tested on 2.1.341), as a fresh
+  container presumably is, and Codex loads `.codex/rules` only in a trusted project: start each once, interactively,
+  in the main checkout, and have whatever moves a launch into a container accept the trust before launching.
 - A launched Codex run whose person keeps the login in the OS keyring is untested and may start logged out: use file
   storage, `cli_auth_credentials_store = "file"` in `~/.codex/config.toml`, then `codex login`, until the release test
   passes.
 - Claude's bypass mode stays available until the team writes `"disableBypassPermissionsMode": "disable"` under
-  `permissions` in `.agents/adapters/claude/settings.json`; no flag or `--settings` file lifts it then. The launcher
-  never starts a run in bypass mode.
+  `permissions` in `.agents/adapters/claude/settings.json`; no `--settings` file lifts it then, and no flag except
+  `--setting-sources user`, which skips all project settings. The launcher never starts a run in bypass mode.
 - Codex trusts each hook per absolute path of the main checkout's `.codex/hooks.json` and by the entry's hash,
   recorded in `~/.codex/config.toml` and shared by its worktrees, so a new clone runs none of them, the session start
   included, and a cook that changes an entry turns it off for everyone, until each person trusts it again in an
