@@ -186,7 +186,8 @@ the harness's version, then adds a flag for each choice the run sets and its ove
 launcher, through `exec`. For Codex, the launcher builds a Codex home of its own for the launch, under
 `${XDG_STATE_HOME:-~/.local/state}/cook/codex/`: it links the person's `auth.json`, `sessions/`, `AGENTS.md`,
 `skills/`, `prompts/` and rule files, each when it exists, copies the person's `config.toml`, trusts the main
-checkout, which covers its worktrees, and copies the run's rules, refusing to start without them. Without an
+checkout, which covers its worktrees, even for a person who declined to trust it, since launching a run is consent to
+the project's setup, and copies the run's rules, refusing to start without them. Without an
 `auth.json` it warns on standard error and goes on: a login kept in the OS keyring is untested for launched runs.
 It keeps the person's Codex home in `COOK_CODEX_BASE`, so a run launched from a run uses the person's login. Codex
 runs as a child: `TERM`, `INT` and `HUP` to the launcher reach it as `TERM`, and the home is removed once Codex exits;
