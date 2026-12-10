@@ -570,6 +570,22 @@ No base: plain sessions follow each person's settings; the policy applies only t
     assert link(kept(), 'sessions') == new File(home(), '.codex/sessions').path
   }
 
+  @Test void trustsTheProjectInTheCodexHomeWhenThePersonDeclinedIt() {
+    def kitchen = launchable(fixture('policy.yaml'), new File(folder.newFolder('a.b+(1)'), 'kitchen'))
+    def person = new File(home(), '.codex')
+    person.mkdirs()
+    def table = "[projects.\"${kitchen.canonicalPath}\"]"
+    def other = '[projects."/elsewhere"]\ntrust_level = "untrusted"\n'
+    new File(person, 'config.toml').text = "model = \"o3\"\n\n${table}\ntrust_level = \"untrusted\"\n\n${other}"
+
+    assert launch(kitchen, ['worker', 'codex'], [STUB_KEEP: kept().path])[0] == 0
+
+    def config = new File(kept(), 'config.toml').text
+    assert config == "model = \"o3\"\n\n${other}\n${table}\ntrust_level = \"trusted\"\n"
+    assert new TomlSlurper().parseText(config).projects ==
+    [(kitchen.canonicalPath): [trust_level: 'trusted'], '/elsewhere': [trust_level: 'untrusted']]
+  }
+
   @Test void nestsALaunchOnThePersonsHome() {
     def kitchen = launchable(fixture('policy.yaml'))
     def person = new File(folder.root, 'person-codex')

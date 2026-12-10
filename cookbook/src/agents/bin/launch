@@ -30,9 +30,17 @@ codex_home() {
   home=$(mktemp -d "$state/$run.XXXXXX")
   if [ -e "$base/auth.json" ]; then ln -s "$base/auth.json" "$home/auth.json"; fi   # absent with keyring storage
   ln -s "$base/sessions" "$home/sessions"
-  if [ -f "$base/config.toml" ]; then cp "$base/config.toml" "$home/config.toml"; fi
-  grep -qF "[projects.\"$main\"]" "$home/config.toml" 2>/dev/null ||
-    printf '\n[projects."%s"]\ntrust_level = "trusted"\n' "$main" >>"$home/config.toml"
+  # Drops the project's table, which holds trust_level = "untrusted" when the person declined to trust it, so Codex
+  # loads .codex/ and its rules.
+  if [ -f "$base/config.toml" ]; then
+    table="[projects.\"$main\"]" awk '
+      /^[ \t]*\[/ { header = $0; sub(/^[ \t]+/, "", header); sub(/[ \t]+$/, "", header)
+        skip = header == ENVIRON["table"] }
+      skip { next }
+      /^[ \t]*$/ { blank++; next }
+      { for (; blank > 0; blank--) print ""; print }' "$base/config.toml" >"$home/config.toml"
+  fi
+  printf '\n[projects."%s"]\ntrust_level = "trusted"\n' "$main" >>"$home/config.toml"
   mkdir "$home/rules"
   for rules in "$overlay/rules/"*.rules; do
     if [ -f "$rules" ]; then cp "$rules" "$home/rules/"; fi
