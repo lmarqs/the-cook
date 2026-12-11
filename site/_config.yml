@@ -49,7 +49,7 @@ defaults:
   - scope:
       path: README.md
     values:
-      description: Introduces Cook, a recipe driven configuration tool that replicates a team's standards to every project, person and coding agent.
+      description: Introduces Cook, which manages repository configuration for teams working with coding agents, and shows how to install it and cook a first recipe.
   - scope:
       path: cookbook/README.md
     values:

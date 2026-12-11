@@ -1,0 +1,34 @@
+---
+layout: null
+permalink: /llms.txt
+sitemap: false
+---
+# the-cook
+
+> Cook manages repository configuration for teams working with coding agents. Recipes, versioned in cookbooks, write
+> each program's native files, such as AGENTS.md, a permission policy and Claude Code and Codex settings, and Cook
+> shows the combined change as one diff for approval before writing it. `cook.lock` records what each recipe owns, so
+> `check` catches drift in CI, `update` moves to newer recipe releases and `discard` removes exactly what a recipe wrote.
+
+- Users need no JVM: each release of `cook` bundles its Java runtime, for Linux x64 and arm64 and macOS arm64. Only a
+  recipe's author writes Groovy.
+- The output is plain files that teammates, agents and CI read without Cook.
+- Cook is not a coding agent, a task runner, a project template or a tool manager. A template scaffolds once and
+  never updates or removes what it made; a tool manager such as mise puts tools on `PATH`, and is one way to install
+  Cook.
+
+## Docs
+
+- [README]({{ '/README.html' | absolute_url }}): what Cook does, install and quick start
+- [Philosophy]({{ '/docs/philosophy.html' | absolute_url }}): who Cook is for, what it is and is not, and why a skill alone does not do it
+- [Get started]({{ '/docs/get-started.html' | absolute_url }}): cook a first recipe, step by step
+- [Write a recipe]({{ '/docs/write-a-recipe.html' | absolute_url }}): write a recipe and move it into a cookbook
+- [CLI reference]({{ '/docs/features/cli.html' | absolute_url }}): every command and option of `cook`
+- [Cookbook]({{ '/cookbook/' | absolute_url }}): the recipes Cook ships and how cookbooks are released
+
+## Optional
+
+- [Architecture]({{ '/docs/architecture.html' | absolute_url }}): the intended design
+- [Decisions]({{ '/docs/adrs/' | absolute_url }}): the architecture decision records
+- [Glossary]({{ '/docs/features/glossary.html' | absolute_url }}): recipe, ingredient, kitchen, lock and the rest
+- [Source]({{ site.source_url }}): the repository on GitHub

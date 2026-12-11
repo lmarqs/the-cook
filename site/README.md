@@ -14,6 +14,7 @@ into the site:
 | `_data/nav.yml` | The docs sidebar in reading order, and the title each page shows on the site |
 | `assets/` | `site.css`, the lab theme in dark and light schemes; `site.js`, heading anchors, the page contents, copy buttons, source links and Mermaid diagrams; `demo.js`, the landing page's demo, which only the `home` layout loads; `hat.svg`, the favicon and the brand mark in the top bar; `the-lab-768.webp` and `the-lab-1536.webp`, the lab at two widths, which the landing page shows in its hero and its problem scenes, and `the-lab-share.jpg`, its 1200x800 link-preview image, all cut from `docs/assets/the-lab.png`, which stays the README's image on GitHub |
 | `index.html` | The landing page, served at `/` |
+| `llms.txt` | The summary of Cook and its key pages that answer engines read, served at `/llms.txt` |
 | `prepare` | Readies a checkout for the build: copies `_config.yml` to the root with the release tag, and gives the root `README.md` front matter so Jekyll renders it as a page |
 | `preview` | Builds the working tree with the image `actions/jekyll-build-pages` runs and serves it locally |
 

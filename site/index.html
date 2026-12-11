@@ -1,7 +1,7 @@
 ---
 layout: home
 permalink: /
-description: A configuration manager for projects. A team settles its standards once, replicates them to every project, person and agent, and improves them in one place.
+description: Cook manages repository configuration for teams working with coding agents. Recipes write AGENTS.md and Claude Code and Codex settings, reviewed as one diff.
 ---
 {%- if site.release -%}{%- assign version = site.release | remove_first: "v" -%}{%- else -%}{%- assign version = "<version>" | escape -%}{%- endif -%}
 {%- assign agents = "io.github.lmarqs.cookbook:agents:" | append: version -%}
@@ -11,8 +11,8 @@ description: A configuration manager for projects. A team settles its standards 
     <div class="hero-copy">
       <p class="kicker">Recipe driven configuration</p>
       <h1>Cook the best product <em>without any source of contamination.</em></h1>
-      <p class="lede">Cook is a configuration manager for projects. Your team settles its standards once, replicates them to
-        every project, every person and every agent, and improves them in one place.</p>
+      <p class="lede">Cook is a configuration manager for repositories that people and coding agents share. Your team settles
+        its standards once, replicates them to every repository, every person and every agent, and improves them in one place.</p>
       <div class="actions">
         <a class="button primary" href="#install">Cook your first recipe</a>
         <a class="button ghost" href="{{ '/README.html' | relative_url }}">Read the docs</a>

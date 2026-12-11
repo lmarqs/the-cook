@@ -13,7 +13,8 @@ audience: Developers familiar with Git who are evaluating Cook or trying it for 
 **The cook: cook the best product without any source of contamination.**
 
 the-cook manages repository configuration for teams working with coding agents. Recipes are Groovy files that
-write tools' native configuration files. Cook shows one diff for review before writing changes.
+write tools' native configuration files. Cook shows one diff for review before writing changes. Each release bundles
+its Java runtime, so using Cook needs no JVM; only a recipe's author writes Groovy.
 
 Reuse the same recipes across repositories, reviewing the changes each repository needs. The output remains plain
 files that teammates, agents and CI can read without Cook. Recipes can also install skills: instructions that guide
@@ -21,8 +22,8 @@ an agent through work that needs judgment.
 
 For developers familiar with Git, start below to install Cook and try a recipe. [Write a recipe](docs/write-a-recipe.md)
 covers authoring; [Developing Cook](DEVELOPMENT.md) covers building and contributing code.
-[Philosophy](docs/philosophy.md) explains why Cook exists, and [the site](https://lmarqs.github.io/the-cook/)
-contains the docs of the latest release.
+[Philosophy](docs/philosophy.md) explains why Cook exists and how it differs from templates and tool managers, and
+[the site](https://lmarqs.github.io/the-cook/) contains the docs of the latest release.
 
 ## Quick start
 
