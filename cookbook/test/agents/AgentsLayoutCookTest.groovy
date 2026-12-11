@@ -29,7 +29,7 @@ class AgentsLayoutCookTest {
     def kitchen = kitchen()
     publishDirectory(kitchen, 'agents')
 
-    def seed = cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [:])
+    def seed = cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [skill: ['agents-layout']])
     assert seed.recipes*.address == ['io.github.lmarqs.cookbook:agents:0.1.0#seed']
     assert seed.recipes.first().yieldText.startsWith('Have an agent fill in `AGENTS.md`')
     assert !new File(kitchen, 'AGENTS.md').exists()
@@ -72,7 +72,8 @@ recipes:
   - name: "io.github.lmarqs.cookbook:agents#seed"
     source: "io.github.lmarqs.cookbook:agents:0.1.0#seed"
     sha256: "${sha256}"
-    arguments: {}
+    arguments:
+      "skill": ["agents-layout"]
     owns:
       files:
         - ".agents/skills/agents-layout/SKILL.md"
@@ -106,6 +107,34 @@ recipes:
     assert new File(kitchen, '.gitignore').readLines()[1] ==
     '# io.github.lmarqs.cookbook:agents#connect --harness=codex'
     assert !new File(kitchen, 'cook.lock').text.contains('.claude/')
+  }
+
+  @Test void seedsNoSkillUnlessOneIsNamedAndRemovesASkillNoLongerNamed() {
+    def kitchen = kitchen()
+    publishDirectory(kitchen, 'agents')
+    def skill = new File(kitchen, '.agents/skills/agents-layout')
+
+    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [:]).commit()
+    assert new File(kitchen, '.agents/skills/.gitkeep').exists()
+    assert !skill.exists()
+    assert !new File(kitchen, 'cook.lock').text.contains('agents-layout')
+
+    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [skill: ['agents-layout']]).commit()
+    assert new File(skill, 'SKILL.md').exists()
+
+    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [:]).commit()
+    assert !new File(skill, 'SKILL.md').exists()
+    assert !new File(kitchen, 'cook.lock').text.contains('agents-layout')
+  }
+
+  @Test void refusesASkillTheArtifactDoesNotPackage() {
+    def kitchen = kitchen()
+    publishDirectory(kitchen, 'agents')
+    def error = shouldFail(IllegalArgumentException) {
+      cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [skill: ['docs-layout']])
+    }
+    assert error.message ==
+    'io.github.lmarqs.cookbook:agents:0.1.0#seed: --skill=docs-layout is not one of: agents-layout'
   }
 
   @Test void theStarterPolicyIsVersion3WithABaseAndItsExampleIsValid() {
@@ -363,7 +392,7 @@ recipes:
     publishDirectory(kitchen, 'agents')
     def proposal = new CookbookCook(kitchen, repositories(kitchen)).propose([
       request('io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude', 'codex']]),
-      request('io.github.lmarqs.cookbook:agents:0.1.0#seed', [:]),
+      request('io.github.lmarqs.cookbook:agents:0.1.0#seed', [skill: ['agents-layout']]),
     ])
     assert proposal.changes == [
       '.agents/README.md',
@@ -432,7 +461,7 @@ recipes:
 '''
     def same = new CookbookCook(kitchen, repositories(kitchen)).propose([
       request('io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude', 'codex']]),
-      request('io.github.lmarqs.cookbook:agents:0.1.0#seed', [:]),
+      request('io.github.lmarqs.cookbook:agents:0.1.0#seed', [skill: ['agents-layout']]),
     ])
     assert same.changes == []
 
@@ -457,7 +486,7 @@ recipes:
     publishDirectory(kitchen, 'agents')
     def run = runner(kitchen)
     assert run(['git', 'init', '-q'])[0] == 0
-    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [:]).commit()
+    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [skill: ['agents-layout']]).commit()
     cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude', 'codex']]).commit()
     def check = ['sh', '.agents/skills/agents-layout/scripts/check.sh']
     def stage = ['git', 'add', 'AGENTS.md', '.agents', '.claude', '.codex', '.gitignore', 'cook.lock']
@@ -494,7 +523,7 @@ recipes:
     publishDirectory(kitchen, 'agents')
     def run = runner(kitchen)
     assert run(['git', 'init', '-q'])[0] == 0
-    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [:]).commit()
+    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [skill: ['agents-layout']]).commit()
     cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude', 'codex']]).commit()
     def check = ['sh', '.agents/skills/agents-layout/scripts/check.sh']
     new File(kitchen, '.gitignore').append('node_modules/\n')
@@ -541,7 +570,7 @@ recipes:
     publishDirectory(kitchen, 'agents')
     def run = runner(kitchen)
     assert run(['git', 'init', '-q'])[0] == 0
-    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [:]).commit()
+    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [skill: ['agents-layout']]).commit()
     cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude', 'codex']]).commit()
     new File(kitchen, '.agents/REVIEW.md').text = 'review\n'
     new File(kitchen, '.agents/templates').mkdirs()
@@ -559,7 +588,7 @@ recipes:
     publishDirectory(kitchen, 'agents')
     def run = runner(kitchen)
     assert run(['git', 'init', '-q'])[0] == 0
-    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [:]).commit()
+    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [skill: ['agents-layout']]).commit()
     cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude', 'codex']]).commit()
     def check = ['sh', '.agents/skills/agents-layout/scripts/check.sh']
     def stage = ['git', 'add', 'AGENTS.md', '.agents', '.claude', '.codex', '.gitignore', 'cook.lock']
@@ -587,7 +616,7 @@ recipes:
     publishDirectory(kitchen, 'agents')
     def run = runner(kitchen)
     assert run(['git', 'init', '-q'])[0] == 0
-    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [:]).commit()
+    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [skill: ['agents-layout']]).commit()
     cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude', 'codex']]).commit()
     new File(kitchen, '.agents/memory/notes.md').text = '# Notes\n'
     new File(kitchen, 'AGENTS.md') << '\n- Old: docs/old-memory/notes.md.bak\n'
@@ -602,7 +631,7 @@ recipes:
     publishDirectory(kitchen, 'agents')
     def run = runner(kitchen)
     assert run(['git', 'init', '-q'])[0] == 0
-    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [:]).commit()
+    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [skill: ['agents-layout']]).commit()
     cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude', 'codex']]).commit()
     assert run(['git', 'add', 'AGENTS.md', '.agents', '.claude', '.codex', '.gitignore', 'cook.lock'])[0] == 0
     def check = ['sh', '.agents/skills/agents-layout/scripts/check.sh']
@@ -651,7 +680,7 @@ recipes:
     def kitchen = kitchen()
     publishDirectory(kitchen, 'agents')
     assert ['git', 'init', '-q', kitchen.path].execute().waitFor() == 0
-    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [:]).commit()
+    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [skill: ['agents-layout']]).commit()
     // Every repository with the layout carries the skill that explains it, from the moment the layout exists.
     assert new File(kitchen, '.agents/skills/agents-layout/SKILL.md').text ==
     new File(COOKBOOK, 'agents/skills/agents-layout/SKILL.md').text
@@ -701,7 +730,7 @@ CLAUDE.local.md
   @Test void seedsTheSharedLayoutAndConnectsHarnessesThroughDirectoriesThatCanBeDeleted() {
     def kitchen = kitchen()
     publishDirectory(kitchen, 'agents')
-    def seed = cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [:])
+    def seed = cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [skill: ['agents-layout']])
     assert seed.changes == [
       '.agents/README.md',
       '.agents/agents/.gitkeep',
