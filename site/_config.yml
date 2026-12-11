@@ -59,10 +59,6 @@ defaults:
     values:
       description: Describes the agents cookbook artifact, which gives every coding agent in a repository the same guidance, permissions and skills.
   - scope:
-      path: cookbook/src/cook/README.md
-    values:
-      description: Describes the cook cookbook artifact, which configures coding agents for working on the-cook itself.
-  - scope:
       path: cookbook/src/docs/README.md
     values:
       description: Describes the docs cookbook artifact, which makes docs/ the one tree that people and coding agents both read.
