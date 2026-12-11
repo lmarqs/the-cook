@@ -3,7 +3,7 @@ version: 1
 recipes:
   - name: "io.github.lmarqs.cookbook:agents#connect"
     source: "io.github.lmarqs.cookbook:agents:0.0.0#connect"
-    sha256: "4b7b6a7fa321dfebdab09f58caa4097ddb92827123e0756ae34e5e36f1156e85"
+    sha256: "ff5aceb9b199a8b67f5f8c1356d9d298aced8efc15426b4f4aa3e01a6e95c87c"
     arguments:
       "harness": ["claude","codex"]
       "worktree-setup": [".worktrees/setup"]
@@ -40,8 +40,9 @@ recipes:
         - ".codex/rules"
   - name: "io.github.lmarqs.cookbook:agents#seed"
     source: "io.github.lmarqs.cookbook:agents:0.0.0#seed"
-    sha256: "4b7b6a7fa321dfebdab09f58caa4097ddb92827123e0756ae34e5e36f1156e85"
-    arguments: {}
+    sha256: "ff5aceb9b199a8b67f5f8c1356d9d298aced8efc15426b4f4aa3e01a6e95c87c"
+    arguments:
+      "skill": ["agents-layout"]
     owns:
       files:
         - ".agents/skills/agents-layout/SKILL.md"

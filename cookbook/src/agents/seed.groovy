@@ -1,13 +1,16 @@
 @help('''
 Creates the shared agent layout: `AGENTS.md` from a section template for an agent to fill in, the shared policy at
 `.agents/permission/policy.yaml`, which grants nothing until edited, and the shared directories for skills, hooks,
-memory and subagents, which `.agents/README.md` describes, with the `agents-layout` skill that explains the layout.
+memory and subagents, which `.agents/README.md` describes. `--skill=agents-layout` adds the skill that explains the
+layout; without `--skill`, no skill is written, for a team that installs its skills outside the repository.
 
 ## API
 
 ```sh
 # A repository without AGENTS.md
 cook io.github.lmarqs.cookbook:agents:<version>#seed
+# With the agents-layout skill in .agents/skills
+cook io.github.lmarqs.cookbook:agents:<version>#seed --skill=agents-layout
 # A repository with an AGENTS.md: replace it with the template, or keep it as it is
 cook --force io.github.lmarqs.cookbook:agents:<version>#seed
 cook --skip io.github.lmarqs.cookbook:agents:<version>#seed
@@ -24,7 +27,7 @@ overlay per run and the launcher |
 described in `.agents/README.md` |
 | The Launching table in `.agents/README.md` | The launch command for each harness, `.agents/bin/launch <run> \
 <harness>` |
-| `sh .agents/skills/agents-layout/scripts/check.sh` | The layout check |
+| `sh .agents/skills/agents-layout/scripts/check.sh` | The layout check, with `--skill=agents-layout` |
 | `/agents-layout` in Claude Code, `$agents-layout` in Codex | The skill, taking `adopt`, `review` or `review --fix` |
 
 ## Consumes
@@ -45,7 +48,7 @@ with comments on each field and a commented example | Always, when absent | seed
 | `.agents/README.md` | What each shared path holds | Always, when absent | seed |
 | `.agents/skills/`, `hooks/`, `memory/`, `agents/` | An empty `.gitkeep` each | Always, when absent | seed |
 | `.agents/skills/agents-layout/` | Whole files of the skill that explains the layout, with the templates of the \
-seeded files under `templates/` and the layout check `scripts/check.sh` | Always | owned |
+seeded files under `templates/` and the layout check `scripts/check.sh` | `--skill=agents-layout` | owned |
 
 Never touches: `.claude/`, `.codex/`, `.agents/adapters/`, `.gitignore`, and a seeded file once it exists.
 
@@ -58,6 +61,7 @@ harnesses to use |
 | What the instructions and the policy say | The team, in the seeded `AGENTS.md` and `.agents/permission/policy.yaml` |
 | The skill to Claude Code | Cook, once `#connect --harness=claude` links `.claude/skills`; Codex reads \
 `.agents/skills/` natively |
+| The skill, without `--skill` | The person, installing `agents-layout` where each harness reads personal skills |
 
 Cook this recipe before `#connect`, or before it in the same invocation.
 
@@ -68,19 +72,25 @@ Cook this recipe before `#connect`, or before it in the same invocation.
 
 ## Re-cooking
 
-The recipe takes no arguments. A newer version rewrites `.agents/skills/agents-layout/` whole, including the
-templates; the seeded files keep the team's edits, so merge the template changes that fit by hand, as
-`git diff -- .agents/skills/agents-layout/templates/` shows them.
+`--skill` repeats, one packaged skill each: `agents-layout`. Cooking again without a skill named before removes that
+skill's files. A newer version rewrites each named skill whole, including the `agents-layout` templates; the seeded
+files keep the team's edits, so merge the template changes that fit by hand, as
+`git diff -- .agents/skills/agents-layout/templates/` shows them. A repository cooked by a version that always wrote
+the skill keeps it by cooking again with `--skill=agents-layout`.
 ''')
 @yield('''
 Have an agent fill in `AGENTS.md`, edit `.agents/permission/policy.yaml`, then cook
 `io.github.lmarqs.cookbook:agents:<version>#connect`, all in one commit: `$agents-layout adopt` in Codex does it, and
-`/agents-layout adopt` in Claude Code once `#connect --harness=claude` has linked `.claude/skills`. Until that link
-exists, ask Claude Code to follow `.agents/skills/agents-layout/SKILL.md` with the argument `adopt`.
+`/agents-layout adopt` in Claude Code once the skill is installed: by `--skill=agents-layout` with the
+`.claude/skills` link `#connect --harness=claude` makes, or among the person's own skills.
 ''')
 import io.github.lmarqs.cookbook.agents.Agents
+
+@param(value = ['skill'], many = true, sorted = true, choices = ['agents-layout'], default = [],
+    doc = 'A packaged skill to write under .agents/skills; repeat for each, none when absent')
+    String[] skills
 
 @ingredient(Agents) def agents
 
 agents.seed()
-agents.skills('agents-layout')
+agents.skills(skills)
