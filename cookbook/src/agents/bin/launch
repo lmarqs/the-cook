@@ -6,7 +6,7 @@ set -eu
 # The connected harnesses, each asked for its version when a loop runner checks the launcher with --version alone.
 harnesses=''
 
-usage() { echo 'usage: .agents/bin/launch [--print] <run> <claude|codex> [args...]' >&2; exit 2; }
+usage() { echo 'usage: .agents/bin/launch [--print] <run> <claude|codex|antigravity> [args...]' >&2; exit 2; }
 if [ "$*" = --version ]; then
   for harness in $harnesses; do "$harness" --version || exit; done
   exit 0
@@ -108,7 +108,7 @@ go() { present "$1"; if [ -n "$print" ]; then printf '%s\n' "$@"; exit 0; fi; ex
 
 case "$run:$harness" in
   #cases
-  *:claude|*:codex)
+  *:claude|*:codex|*:antigravity)
     echo "launch: no run named $run in .agents/permission/policy.yaml" >&2; exit 2 ;;
   *) usage ;;
 esac

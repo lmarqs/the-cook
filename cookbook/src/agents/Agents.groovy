@@ -50,6 +50,9 @@ class Agents {
   /** The shared directories under `.agents/` that `seed` creates and `connect` links each harness to. */
   static final List<String> DIRECTORIES = ['skills', 'hooks', 'memory', 'agents']
 
+  /** The harnesses this artifact supports, by name. */
+  static final List<String> HARNESSES = ['claude', 'codex', 'antigravity']
+
   /**
    * The session-start dispatcher each connected harness runs at session start; it runs every script in
    * `.agents/hooks/session-start.d/`.
@@ -281,7 +284,7 @@ class Agents {
    */
   @Section(path = '.gitignore', id = 'harnesses')
   List<String> ignoredDirectories() {
-    def lines = ignoredHarnesses.collectMany { harness ->
+    def lines = ignoredHarnesses.findAll { it.localDirectory }.collectMany { harness ->
       def local = ignored(harness)
       ["!${local}", "${local}*"] + harness.linkNames.collect { "!${local}${it}" }
     } + ignoredHarnesses.collectMany { it.ignoredFiles }
@@ -347,13 +350,13 @@ class Agents {
       permitted.collectMany { harness ->
         ["  ${run.name}:${harness.name})"] + harness.launch(run, permittedPolicy).collect { "    ${it}" } + '    ;;'
       }
-    } + (Subagent.HARNESSES - connected).collectMany { harness ->
+    } + (HARNESSES - connected).collectMany { harness ->
       def labels = runs.collect { "${it}:${harness}" }.join('|')
       def message = "launch: run \$run is not connected to ${harness}; it starts with ${connected.join(' and ')}"
       ["  ${labels})", "    echo \"${message}\" >&2; exit 2", '    ;;']
     }
     resource('bin/launch')
-        .replace("\nharnesses=''\n", "\nharnesses='${connected.join(' ')}'\n")
+        .replace("\nharnesses=''\n", "\nharnesses='${permitted*.binary.join(' ')}'\n")
         .replace('  #cases\n', cases.collect { "${it}\n" }.join(''))
   }
 
@@ -373,18 +376,24 @@ class Agents {
 
     def policy = permittedPolicy
     def codex = permitted.any { it.name == 'codex' }
+    def antigravity = permitted.any { it.name == 'antigravity' }
     def head = [
       '# Runs',
       '',
       'Written by io.github.lmarqs.cookbook:agents#connect from .agents/permission/policy.yaml; cook it again to ' +
       'update it.',
-      'Start a run with `.agents/bin/launch <run> <claude|codex> [arguments...]`; `--print` shows the command.',
+      'Start a run with `.agents/bin/launch <run> <claude|codex|antigravity> [arguments...]`; `--print` shows the ' +
+      'command.',
       '',
-    ] + (policy.base ? [] : [
+    ] + (antigravity ? [
+      'Plain `agy` does not auto-load `.agents/adapters/antigravity/settings.json`; start Antigravity through ' +
+      '`.agents/bin/launch <run> antigravity` so the policy applies.',
+      '',
+    ] : []) + (policy.base ? [] : [
       "No base: plain sessions follow each person's settings; the policy applies only to launched runs.",
       '',
     ])
-    def entries = policy.runs.values().collectMany { run -> summary(run, policy, codex) }
+    def entries = policy.runs.values().collectMany { run -> summary(run, policy, codex, antigravity) }
     (head + entries).collect { "${it}\n" }.join('')
   }
 
@@ -397,7 +406,7 @@ class Agents {
   }
 
   /** The summary lines of `run`: its entry, then each further line indented under it. */
-  private static List<String> summary(Run run, Policy policy, boolean codex) {
+  private static List<String> summary(Run run, Policy policy, boolean codex, boolean antigravity) {
     def base = policy.isBase(run)
     def applying = ['approvals', 'contain'] + (run.contain == 'harness' ? ['network'] : [])
     def left = applying.findAll { run[it] == null }
@@ -413,7 +422,7 @@ class Agents {
       }
     }
 
-    if (codex) {
+    if (codex || antigravity) {
       def decisions = policy.layered(run)
       def unenforced = ['allow', 'ask', 'deny'].collectMany { decision ->
         policy.entries(decisions[decision])
@@ -422,16 +431,27 @@ class Agents {
       }
 
       if (unenforced) {
-        more << "Codex does not enforce: ${unenforced.collect { it[1] }.join(', ')}.".toString()
+        if (codex) {
+          more << "Codex does not enforce: ${unenforced.collect { it[1] }.join(', ')}.".toString()
+        }
+
+        if (antigravity) {
+          more << "Antigravity does not enforce: ${unenforced.collect { it[1] }.join(', ')}.".toString()
+        }
       }
 
-      if (unenforced.any { decision, rule -> decision != 'allow' && rule.startsWith('mcp__') }) {
+      if (codex && unenforced.any { decision, rule -> decision != 'allow' && rule.startsWith('mcp__') }) {
         more << 'Codex limits MCP tools with mcp_servers.<id>.disabled_tools in .agents/adapters/codex/config.toml.'
       }
     }
 
     if (run.network == 'on') {
       more << "Warning: Codex's sandbox with network on reaches a local Docker socket."
+
+      if (antigravity) {
+        more << "Note: Antigravity's sandbox has no blanket network switch; " +
+            'allow domains with read_url(<domain>) rules.'
+      }
     }
 
     if (base && run.contain == 'external') {
@@ -485,8 +505,11 @@ class Agents {
 
 /** An agent program that reads the shared setup through its own native files. Agents drives it. */
 interface Harness {
-  /** The harness name used to select the agent program, such as `claude` or `codex`. */
+  /** The harness name used to select the agent program, such as `claude`, `codex` or `antigravity`. */
   String getName()
+
+  /** The CLI executable name for this harness, such as `claude`, `codex` or `agy`. */
+  String getBinary()
 
   /** The harness instance's directory relative to the kitchen, with `.` at its root. */
   String getDirectory()

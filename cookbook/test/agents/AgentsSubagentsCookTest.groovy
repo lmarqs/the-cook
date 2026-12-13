@@ -166,6 +166,16 @@ You review diffs. Report only bugs you can show with a failing input.
     '.agents/agents/team is a directory; keep each subagent in a file directly under .agents/agents/')
   }
 
+  @Test void rendersNothingForAntigravityWhichReadsSharedSubagentsNatively() {
+    def kitchen = seeded()
+    write(kitchen, '.agents/agents/reviewer.md', REVIEWER)
+
+    connect(kitchen, ['antigravity']).commit()
+
+    assert !new File(kitchen, '.agents/adapters/antigravity/agents').exists()
+    assert new File(kitchen, '.agents/agents/reviewer.md').isFile()
+  }
+
   private File seeded(String name = 'kitchen') {
     def kitchen = folder.newFolder(name)
     publishDirectory(kitchen, 'agents')

@@ -51,6 +51,8 @@ package io.github.lmarqs.cookbook.agents
 class Claude implements Harness {
   /** The harness name `claude`, used to select Claude Code. */
   final String name = 'claude'
+  /** The CLI executable `claude`. */
+  final String binary = 'claude'
   /** `.claude`, which holds only links Cook makes and files Claude Code writes locally. */
   final String localDirectory = '.claude'
   private Map settings = [:]

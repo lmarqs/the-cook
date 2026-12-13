@@ -34,8 +34,8 @@ Every file here has one owner. Most surprises come from editing a file someone e
 | The team | `AGENTS.md`, `.agents/permission/policy.yaml`, `.agents/skills/`, `hooks/` with its own session-start scripts in `hooks/session-start.d/`, `memory/`, `agents/`, `.agents/README.md`, and every key in the adapter files that Cook does not own | Editing and committing, through review |
 | Cook | `.agents/skills/agents-layout/` | Cooking `io.github.lmarqs.cookbook:agents#seed` with a new release |
 | A tool's recipe | A script in `.agents/hooks/session-start.d/`, at the path the person names by a parameter of that recipe | Cooking that recipe with that parameter |
-| Cook | The renders: from the policy's base run, `permissions.allow`, `ask`, `deny`, `disableAutoMode`, `defaultMode` and `sandbox.enabled` in `.agents/adapters/claude/settings.json`, `approval_policy`, `approvals_reviewer`, `sandbox_mode` and `sandbox_workspace_write.network_access` in `.agents/adapters/codex/config.toml`, and `.agents/adapters/codex/rules/cook.rules`, each only while the policy sets it; from its other runs, `.agents/runs/` and `.agents/bin/launch`; from `.agents/agents/`, `.agents/adapters/<harness>/agents/` | Cooking `io.github.lmarqs.cookbook:agents#connect` after a team file changes |
-| Cook | The wiring: `.agents/hooks/session-start` and `hooks.SessionStart` in `.agents/adapters/claude/settings.json` and `.agents/adapters/codex/hooks.json`; the links in `.claude/` and `.codex/`; the `harnesses` section of `.gitignore` | Cooking `io.github.lmarqs.cookbook:agents#connect` |
+| Cook | The renders: from the policy's base run, `permissions.allow`, `ask`, `deny`, `disableAutoMode`, `defaultMode` and `sandbox.enabled` in `.agents/adapters/claude/settings.json`, `approval_policy`, `approvals_reviewer`, `sandbox_mode` and `sandbox_workspace_write.network_access` in `.agents/adapters/codex/config.toml`, `.agents/adapters/codex/rules/cook.rules`, and `permissions.allow`, `ask`, `deny`, `agentMode`, `toolPermission` and `enableTerminalSandbox` in `.agents/adapters/antigravity/settings.json`, each only while the policy sets it; from its other runs, `.agents/runs/` and `.agents/bin/launch`; from `.agents/agents/`, `.agents/adapters/<harness>/agents/` | Cooking `io.github.lmarqs.cookbook:agents#connect` after a team file changes |
+| Cook | The wiring: `.agents/hooks/session-start` and `hooks.SessionStart` in `.agents/adapters/claude/settings.json`, `.agents/adapters/codex/hooks.json` and `cook-session-start` in `.agents/hooks.json`; the links in `.claude/` and `.codex/`; the `harnesses` section of `.gitignore` | Cooking `io.github.lmarqs.cookbook:agents#connect` |
 | Each person | `.claude/settings.local.json` | Nobody else; Cook never writes it and git ignores it |
 | A loop runner | Its own configuration and the worktrees it creates | Whoever sets it up; it reads the layout through [the contract](references/design.md#worktrees-and-loop-runners) |
 
@@ -54,12 +54,12 @@ reach every agent when they go where every agent reads them, and personal ones s
 Everything the team shares with agents, apart from `AGENTS.md` and the policy, goes in one of four directories under
 `.agents/`. Each harness reaches them in its own way; nothing needs copying per harness.
 
-| Directory | Holds | Claude reaches it | Codex reaches it |
-| --- | --- | --- | --- |
-| `skills/` | One directory per skill: `SKILL.md`, whose frontmatter `name` and `description` say when to use it, and the files it refers to | Through the `.claude/skills` link | Natively |
-| `hooks/` | Scripts that hook settings run, by their path from the repository root, and the files they load | The `hooks` key of `.claude/settings.json` | `.codex/hooks.json` |
-| `memory/` | One file per area, holding the traps sessions met there, as [memory.md](references/memory.md) describes; never secrets or personal data | When `AGENTS.md` points to a file | When `AGENTS.md` points to a file |
-| `agents/` | One Markdown file per subagent, as [subagents.md](references/subagents.md) describes | Through `.claude/agents`, rendered by `#connect` | Through `.codex/agents`, rendered by `#connect` |
+| Directory | Holds | Claude reaches it | Codex reaches it | Antigravity reaches it |
+| --- | --- | --- | --- | --- |
+| `skills/` | One directory per skill: `SKILL.md`, whose frontmatter `name` and `description` say when to use it, and the files it refers to | Through the `.claude/skills` link | Natively | Natively |
+| `hooks/` | Scripts that hook settings run, by their path from the repository root, and the files they load | The `hooks` key of `.claude/settings.json` | `.codex/hooks.json` | `.agents/hooks.json` |
+| `memory/` | One file per area, holding the traps sessions met there, as [memory.md](references/memory.md) describes; never secrets or personal data | When `AGENTS.md` points to a file | When `AGENTS.md` points to a file | When `AGENTS.md` points to a file |
+| `agents/` | One Markdown file per subagent, as [subagents.md](references/subagents.md) describes | Through `.claude/agents`, rendered by `#connect` | Through `.codex/agents`, rendered by `#connect` | Natively |
 
 - **A skill** is for knowledge an agent needs only for some tasks: it loads when its description matches, so it costs
   nothing otherwise. A rule every task needs belongs in `AGENTS.md`.
@@ -85,7 +85,7 @@ Everything the team shares with agents, apart from `AGENTS.md` and the policy, g
 | Write or review a shared subagent | [references/subagents.md](references/subagents.md) |
 | An agent ignores the instructions, asks when it should not, or runs what it should not | [references/investigate.md](references/investigate.md) |
 | Set up a loop runner, or decide where worktrees go | [references/design.md](references/design.md#worktrees-and-loop-runners) |
-| Know what Claude Code or Codex reads, trusts and enforces here, and how it was tested | [references/claude.md](references/claude.md), [references/codex.md](references/codex.md) |
+| Know what Claude Code, Codex or Antigravity reads, trusts and enforces here, and how it was tested | [references/claude.md](references/claude.md), [references/codex.md](references/codex.md), [references/antigravity.md](references/antigravity.md) |
 | Make a change: which file to edit for it, and what to run after | [references/changes.md](references/changes.md) |
 | Understand why the layout is shaped this way, or argue for changing it | [references/design.md](references/design.md) |
 | Know what a term of the layout means, such as run, set, subagent or adapter | [references/glossary.md](references/glossary.md) |
