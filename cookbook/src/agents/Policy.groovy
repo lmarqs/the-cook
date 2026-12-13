@@ -9,7 +9,8 @@ class Policy {
   /** Where the policy lives, relative to the shared setup's directory. */
   static final String PATH = '.agents/permission/policy.yaml'
 
-  private static final List<String> DECISIONS = ['allow', 'ask', 'deny']
+  /** The policy decisions, in order. */
+  static final List<String> DECISIONS = ['allow', 'ask', 'deny']
 
   private static final List<String> RUN_FIELDS = DECISIONS + ['approvals', 'contain', 'network']
 
@@ -79,6 +80,30 @@ class Policy {
     def shared = isBase(run) ? null : baseRun
     DECISIONS.collectEntries { decision ->
       [decision, sets.keySet().findAll { layeredDecision(run, shared, it) == decision }]
+    }
+  }
+
+  /**
+   * The full effective set names under `allow`, `ask` and `deny` that `run` enforces when the harness does not
+   * auto-load the base run, each list in the order of `sets`: each set keeps `run`'s own decision, or becomes `deny`
+   * when `run` omits a set the base run lists.
+   */
+  Map<String, List<String>> effective(Run run) {
+    def shared = isBase(run) ? null : baseRun
+    DECISIONS.collectEntries { decision ->
+      [decision, sets.keySet().findAll { (run.decision(it) ?: (shared?.decision(it) ? 'deny' : null)) == decision }]
+    }
+  }
+
+  /**
+   * Each Claude-only rule in `run`'s layered decisions as a `[decision, rule]` pair, in decision and set order.
+   */
+  List<List<String>> claudeRules(Run run) {
+    def decisions = layered(run)
+    DECISIONS.collectMany { decision ->
+      entries(decisions[decision])
+          .findAll { it.claude }
+          .collect { [decision, it.claude] }
     }
   }
 
@@ -310,6 +335,19 @@ class Command {
 
   /** A whole Claude permission rule, such as `Bash(git push * --force*)` or `mcp__github__*`; null for a prefix. */
   String claude
+
+  /** Each flat word sequence this prefix expands to, combining every alternative; empty for a Claude rule. */
+  List<List<String>> prefixes() {
+    if (!prefix) {
+      return []
+    }
+
+    prefix.inject([[]]) { List<List<String>> heads, item ->
+      heads.collectMany { head ->
+        (item instanceof List ? item : [item]).collect { head + it }
+      }
+    }
+  }
 
   /** The entry `value` describes, or null when it is neither a prefix of literal words nor `{claude: "<rule>"}`. */
   static Command of(Object value) {

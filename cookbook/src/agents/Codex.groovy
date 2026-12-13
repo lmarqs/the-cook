@@ -84,6 +84,33 @@ class Codex implements Harness {
   /** The `sandbox_mode` each `contain` value sets. */
   private static final Map<String, String> SANDBOX_MODES = [harness: 'workspace-write', external: 'danger-full-access']
 
+  /** None: plain `codex` loads `.codex/` natively. */
+  final List<String> runsNotes = []
+
+  /**
+   * Codex-specific notes for `run` in `.agents/runs/README.md`: any Claude-only rules Codex does not enforce, the MCP
+   * key that limits denied or asked MCP tools, and the Docker-socket warning when `network: on`.
+   */
+  @Override
+  List<String> runNotes(Run run, Policy policy) {
+    List<String> notes = []
+    def unenforced = policy.claudeRules(run)
+
+    if (unenforced) {
+      notes << "Codex does not enforce: ${unenforced.collect { it[1] }.join(', ')}.".toString()
+    }
+
+    if (unenforced.any { decision, rule -> decision != 'allow' && rule.startsWith('mcp__') }) {
+      notes << 'Codex limits MCP tools with mcp_servers.<id>.disabled_tools in .agents/adapters/codex/config.toml.'
+    }
+
+    if (run.network == 'on') {
+      notes << "Warning: Codex's sandbox with network on reaches a local Docker socket."
+    }
+
+    notes
+  }
+
   /** None: Codex reads no instruction file in place of `AGENTS.md`. */
   final List<String> ignoredFiles = []
 

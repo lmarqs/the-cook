@@ -32,9 +32,10 @@ settings for that session only, without saving it.
   start Antigravity through `.agents/bin/launch <run> antigravity` whenever the policy should apply. Each non-base run's
   `.agents/runs/<run>/antigravity/settings.json` carries the run's full effective decisions and choices (merging the
   base run), so a single `--settings` file enforces the complete run.
-- **`approvals`**: `human` sets `agentMode: ""` and `toolPermission: "request-review"`; `auto` sets `agentMode: "auto"`;
-  `none` sets `agentMode: "accept-edits"` and `toolPermission: "request-review"` (in headless `-p` mode, workspace edits
-  are approved and any unlisted command, web or MCP call that would ask is soft-denied).
+- **`approvals`**: `human` sets `agentMode: ""` and `toolPermission: "request-review"`; `auto` sets `agentMode: "auto"`
+  (which also turns Antigravity's terminal sandbox on); `none` sets `agentMode: "accept-edits"` and
+  `toolPermission: "request-review"` (in headless `-p` mode, workspace edits are approved and any unlisted command, web
+  or MCP call that would ask is soft-denied).
 - **`contain`**: `harness` sets `enableTerminalSandbox: true`; `external` sets `enableTerminalSandbox: false`.
 - **`network`**: Antigravity's terminal sandbox blocks outbound network by default (`network: off`). It has no blanket
   sandbox network toggle for `network: on`; allow specific domains with `read_url(<domain>)` allow rules.

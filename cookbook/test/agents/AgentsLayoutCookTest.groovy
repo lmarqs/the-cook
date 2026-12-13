@@ -417,6 +417,14 @@ recipes:
     assert !new File(kitchen, '.claude').exists()
     assert !new File(kitchen, '.codex').exists()
     assert cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['antigravity']]).changes == []
+
+    def run = runner(kitchen)
+    assert run(['git', 'init', '-q'])[0] == 0
+    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [skill: ['agents-layout']]).commit()
+    assert run(['git', 'add', 'AGENTS.md', '.agents', 'cook.lock'])[0] == 0
+    def checked = run(['sh', '.agents/skills/agents-layout/scripts/check.sh'])
+    assert checked[0] == 0 : checked[1]
+    assert !checked[1].contains('FAIL')
   }
 
   @Test void composesConnectAndTheSeedInOneInvocation() {

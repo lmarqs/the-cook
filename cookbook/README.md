@@ -10,7 +10,7 @@ at once. Each recipe's help, read with `cook help <coordinates>`, says what it w
 
 | Need | What runs | Read |
 | --- | --- | --- |
-| One set of instructions and permissions for every harness | `agents#seed` creates `AGENTS.md` and `.agents/permission/policy.yaml`. `agents#connect` renders the policy's base run into Claude Code's and Codex's shared settings, an overlay for each other run, and `.agents/bin/launch`, which starts a run on either harness | [agents](src/agents/README.md) |
+| One set of instructions and permissions for every harness | `agents#seed` creates `AGENTS.md` and `.agents/permission/policy.yaml`. `agents#connect` renders the policy's base run into Claude Code's, Codex's and Antigravity's shared settings, an overlay for each other run, and `.agents/bin/launch`, which starts a run on any connected harness | [agents](src/agents/README.md) |
 | A fresh clone, a cloud session or CI that reads the setup without cooking | The `.claude/` and `.codex/` links into `.agents/` are committed, so a fresh checkout already holds each harness's settings, hooks and skills, and each harness reads `AGENTS.md` natively | [agents](src/agents/README.md) |
 | Context when a session starts | Both harnesses run `.agents/hooks/session-start`, which adds the output of each `session-start.d/*.sh` to the session | [agents](src/agents/README.md) |
 | A worktree for each agent | `git#worktrees` ignores `.worktrees/`, states the rule `.worktrees/<branch>` in `AGENTS.md` and seeds the `setup` and `teardown` scripts the team fills in. `agents#connect --worktree-setup=...` wires Claude Code's worktree hooks: a new worktree runs setup and is removed when setup fails, and removing one runs teardown and deletes its branch only once every commit on it has landed | [worktrees](src/git/worktrees.groovy), [connect](src/agents/connect.groovy) |
@@ -141,7 +141,7 @@ several programs in its directory names the program first: `ralph/ralph-tui.groo
 Params are kebab-case and name the value's role in what the recipe sets up, as the recipe sees it: `--worktree-setup`,
 `--share`. A param that applies to one party of a run names that party first: `--worker-run`
 limits the workers a loop runner starts, not whoever launches it. One concept keeps one name across artifacts:
-`--harness` names the coding agents a recipe connects, with the programs' own names, `claude` and `codex`, as values,
+`--harness` names the coding agents a recipe connects, with the programs' own names, `claude`, `codex` and `antigravity`, as values,
 `--share` names who shares what a recipe writes, `team` when the repository commits it and `clone` when each clone
 keeps its own, with `team` the default, and `--instructions`, repeatable, names the Markdown files where a recipe states
 the rules it sets up for people and agents, such as `AGENTS.md` and `README.md`. A param avoids a word the configured program uses for something else, as

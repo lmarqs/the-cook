@@ -88,7 +88,7 @@ class AgentsWorktreeCookTest {
         def error = shouldFail { cook(kitchen, CONNECT, [harness: [h], ("worktree-${name}".toString()): ['x']]) }
         assert error.message.readLines() == [
           "${CONNECT}: --worktree-${name}=x needs a harness that runs worktree hooks",
-          '  Claude Code runs them, and Codex 0.160.1 has no worktree hook event',
+          '  Claude Code runs them; Codex 0.160.1 and Antigravity 1.5.22 have no worktree hook event',
           '  add --harness=claude',
         ]*.toString()
       }

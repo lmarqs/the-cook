@@ -5,7 +5,7 @@ the same thing, the term lists it under Avoid.
 
 | Term | Meaning | Avoid |
 | --- | --- | --- |
-| Harness | A program that runs an agent, such as Claude Code or Codex | AI Agent, tool |
+| Harness | A program that runs an agent, such as Claude Code, Codex or Antigravity | AI Agent, tool |
 | Run | A kind of agent session, declared under `runs` in `policy.yaml`: the sets it allows, asks about or denies, and the choices it makes; in prose, also one session of that kind | Role, profile |
 | Set | A named list of entries under `sets` in `policy.yaml`: which commands or tools, never what may happen to them | Group |
 | Base run | The run `base` names, from which the shared configuration every session loads is generated | Default run |

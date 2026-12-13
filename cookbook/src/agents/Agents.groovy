@@ -12,10 +12,11 @@ package io.github.lmarqs.cookbook.agents
  * described in `.agents/README.md`; one Markdown file per shared subagent under `.agents/agents/`, front matter with
  * `name`, `description` and a `claude` and a `codex` map, then the prompt; the POSIX `sh` dispatcher
  * `.agents/hooks/session-start`, which turns the output of the scripts in `.agents/hooks/session-start.d/` into the
- * JSON session context Claude Code 2.1.306 and Codex 0.160.1 both take; the POSIX `sh` launcher `.agents/bin/launch`,
- * which starts each run of the policy on Claude Code 2.1.302 or codex-cli 0.171.0 or later with the flags the run sets
- * and its overlay, which each harness writes under `.agents/runs/<run>/<harness>/`; and the Markdown summary
- * `.agents/runs/README.md`, which says what each run leaves to each person or the machine.
+ * JSON session context Claude Code 2.1.306, Codex 0.160.1 and Antigravity 1.5.22 take; the POSIX `sh` launcher
+ * `.agents/bin/launch`, which starts each run of the policy on Claude Code 2.1.302, codex-cli 0.171.0 or Antigravity
+ * CLI 1.5.22 or later with the flags the run sets and its overlay, which each harness writes under
+ * `.agents/runs/<run>/<harness>/`; and the Markdown summary `.agents/runs/README.md`, which says what each run leaves
+ * to each person or the machine.
  *
  * ## Instances
  *
@@ -39,8 +40,8 @@ package io.github.lmarqs.cookbook.agents
  *
  * ## With other models
  *
- * `Harness` models, such as `Claude` and `Codex` in this artifact or a harness from another cookbook, translate
- * the shared policy and paths into their own native files.
+ * `Harness` models, such as `Claude`, `Codex` and `Antigravity` in this artifact or a harness from another cookbook,
+ * translate the shared policy and paths into their own native files.
  * Agents owns the shared layout and computes the relative paths it passes to each harness, the session-start
  * dispatcher's included. A tool's recipe adds session context by a script in `.agents/hooks/session-start.d/`, at the
  * path the person names by a parameter of that recipe, never a harness's session-start key.
@@ -196,7 +197,7 @@ class Agents {
       def first = given.entrySet().first()
       throw new IllegalArgumentException("--worktree-${first.key}=${first.value} needs a harness that runs worktree " +
       'hooks\n' +
-      '  Claude Code runs them, and Codex 0.160.1 has no worktree hook event\n' +
+      '  Claude Code runs them; Codex 0.160.1 and Antigravity 1.5.22 have no worktree hook event\n' +
       '  add --harness=claude')
     }
 
@@ -299,8 +300,9 @@ class Agents {
   /**
    * `.agents/hooks/session-start`, executable, once harnesses are connected to a seeded layout: run as
    * `session-start <harness>`, it runs every `.agents/hooks/session-start.d/*.sh` in name order with the harness name
-   * as `$1` and prints their joined output as `hookSpecificOutput.additionalContext` in one JSON object, the session
-   * context both Claude Code and Codex take; it needs only `sh` and `awk`, and prints nothing for no output.
+   * as `$1` and prints their joined output as `hookSpecificOutput.additionalContext` for Claude Code and Codex, or
+   * `injectSteps` with a `systemMessage` for Antigravity, in one JSON object; it needs only `sh` and `awk`, and prints
+   * nothing for no output.
    */
   @File(path = '.agents/hooks/session-start', mode = '0755')
   String sessionStartDispatcher() {
@@ -331,12 +333,12 @@ class Agents {
 
   /**
    * `.agents/bin/launch`, executable, once `permit` is given a harness and the policy has a run: run as
-   * `launch [--print] <run> <claude|codex> [args...]` from anywhere in the repository or its worktrees, it starts the
-   * harness with the flags and overlay the run sets, after checking its version floor; Codex gets a fresh home per
-   * launch, removed when it exits. `--print` writes the command, one argument per line, instead. It needs `sh`, `git`,
-   * `mktemp` and POSIX utilities. `--version` alone prints each connected harness's version, for a loop runner that
-   * checks its agent command so. Each case's lines come from `Harness.launch`, in run order, then harness order; a
-   * harness left unconnected gets one case for every run, which exits 2 naming the harnesses connected.
+   * `launch [--print] <run> <claude|codex|antigravity> [args...]` from anywhere in the repository or its worktrees, it
+   * starts the harness with the flags and overlay the run sets, after checking its version floor; Codex gets a fresh
+   * home per launch, removed when it exits. `--print` writes the command, one argument per line, instead. It needs
+   * `sh`, `git`, `mktemp` and POSIX utilities. `--version` alone prints each connected harness's version, for a loop
+   * runner that checks its agent command so. Each case's lines come from `Harness.launch`, in run order, then harness
+   * order; a harness left unconnected gets one case for every run, which exits 2 naming the harnesses connected.
    */
   @File(path = '.agents/bin/launch', mode = '0755')
   String launcher() {
@@ -364,9 +366,9 @@ class Agents {
    * `.agents/runs/README.md`, once `permit` is given a harness and the policy has a run: how to start a run, then one
    * entry per run in policy order. An entry names the choices the run leaves out, to each person for the base run and
    * to the machine for any other, `network` only under `contain: harness`; for the base run, the sets it leaves to
-   * each person's mode; once Codex is given, the Claude rules its Codex rules cannot enforce, and the Codex key that
-   * limits a denied or asked MCP tool; and a warning for `network: on` and for a base run with `contain: external`.
-   * Without a base, a line saying so opens the list.
+   * each person's mode; once Codex or Antigravity is given, the Claude rules it cannot enforce, and for Codex the key
+   * that limits a denied or asked MCP tool; and a warning for `network: on` (with a note for Antigravity) and for a
+   * base run with `contain: external`. Without a base, a line saying so opens the list.
    */
   @File(path = '.agents/runs/README.md')
   String runsSummary() {
@@ -375,8 +377,6 @@ class Agents {
     }
 
     def policy = permittedPolicy
-    def codex = permitted.any { it.name == 'codex' }
-    def antigravity = permitted.any { it.name == 'antigravity' }
     def head = [
       '# Runs',
       '',
@@ -385,15 +385,13 @@ class Agents {
       'Start a run with `.agents/bin/launch <run> <claude|codex|antigravity> [arguments...]`; `--print` shows the ' +
       'command.',
       '',
-    ] + (antigravity ? [
-      'Plain `agy` does not auto-load `.agents/adapters/antigravity/settings.json`; start Antigravity through ' +
-      '`.agents/bin/launch <run> antigravity` so the policy applies.',
-      '',
-    ] : []) + (policy.base ? [] : [
+    ] + permitted.collectMany { harness ->
+      harness.runsNotes.collectMany { [it, ''] }
+    } + (policy.base ? [] : [
       "No base: plain sessions follow each person's settings; the policy applies only to launched runs.",
       '',
     ])
-    def entries = policy.runs.values().collectMany { run -> summary(run, policy, codex, antigravity) }
+    def entries = policy.runs.values().collectMany { run -> summary(run, policy, permitted) }
     (head + entries).collect { "${it}\n" }.join('')
   }
 
@@ -406,7 +404,7 @@ class Agents {
   }
 
   /** The summary lines of `run`: its entry, then each further line indented under it. */
-  private static List<String> summary(Run run, Policy policy, boolean codex, boolean antigravity) {
+  private static List<String> summary(Run run, Policy policy, List<Harness> harnesses) {
     def base = policy.isBase(run)
     def applying = ['approvals', 'contain'] + (run.contain == 'harness' ? ['network'] : [])
     def left = applying.findAll { run[it] == null }
@@ -422,37 +420,7 @@ class Agents {
       }
     }
 
-    if (codex || antigravity) {
-      def decisions = policy.layered(run)
-      def unenforced = ['allow', 'ask', 'deny'].collectMany { decision ->
-        policy.entries(decisions[decision])
-            .findAll { it.claude }
-            .collect { [decision, it.claude] }
-      }
-
-      if (unenforced) {
-        if (codex) {
-          more << "Codex does not enforce: ${unenforced.collect { it[1] }.join(', ')}.".toString()
-        }
-
-        if (antigravity) {
-          more << "Antigravity does not enforce: ${unenforced.collect { it[1] }.join(', ')}.".toString()
-        }
-      }
-
-      if (codex && unenforced.any { decision, rule -> decision != 'allow' && rule.startsWith('mcp__') }) {
-        more << 'Codex limits MCP tools with mcp_servers.<id>.disabled_tools in .agents/adapters/codex/config.toml.'
-      }
-    }
-
-    if (run.network == 'on') {
-      more << "Warning: Codex's sandbox with network on reaches a local Docker socket."
-
-      if (antigravity) {
-        more << "Note: Antigravity's sandbox has no blanket network switch; " +
-            'allow domains with read_url(<domain>) rules.'
-      }
-    }
+    more.addAll(harnesses.collectMany { it.runNotes(run, policy) })
 
     if (base && run.contain == 'external') {
       more << 'Warning: every plain session runs without the harness sandbox.'
@@ -516,7 +484,8 @@ interface Harness {
 
   /**
    * The directory, relative to the harness instance's, that holds only links Cook makes and files the harness writes
-   * locally, such as `.claude`; Agents ignores it in Git.
+   * locally, such as `.claude`, or null when the harness reads `.agents/` natively and has no local directory of its
+   * own; Agents ignores it in Git when non-null.
    */
   String getLocalDirectory()
 
@@ -564,6 +533,12 @@ interface Harness {
    * `create` or `remove`, and returns true; returns false and sets nothing when the harness has no worktree hook event.
    */
   boolean createWorktrees(String hook)
+
+  /** Paragraphs for the top of `.agents/runs/README.md` before the run list; empty when the harness needs none. */
+  List<String> getRunsNotes()
+
+  /** Harness-specific summary lines for `run` in `.agents/runs/README.md`, such as unenforced rules or warnings. */
+  List<String> runNotes(Run run, Policy policy)
 }
 
 /**

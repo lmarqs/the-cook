@@ -62,9 +62,6 @@ class Claude implements Harness {
   private Map<List<String>, List> worktreeHooks = [:]
   private Map<String, String> overlays = [:]
 
-  /** The policy decisions, each rendered under `permissions`. */
-  private static final List<String> DECISIONS = ['allow', 'ask', 'deny']
-
   /** The key path `approvals: none` sets in the base settings. */
   private static final List<String> DEFAULT_MODE = ['permissions', 'defaultMode']
 
@@ -79,6 +76,15 @@ class Claude implements Harness {
 
   /** The `--permission-mode` each `approvals` value launches a run with. */
   private static final Map<String, String> PERMISSION_MODES = [human: 'default', auto: 'auto', none: 'dontAsk']
+
+  /** None: plain `claude` loads `.claude/settings.json` natively. */
+  final List<String> runsNotes = []
+
+  /** None: Claude Code enforces every policy rule and choice natively. */
+  @Override
+  List<String> runNotes(Run run, Policy policy) {
+    []
+  }
 
   /** Kitchen-root ignore patterns for the local settings file Claude Code writes. */
   final List<String> localFiles = ['/.claude/settings.local.json']
@@ -109,7 +115,7 @@ class Claude implements Harness {
         .findAll { !policy.isBase(it) }
         .collectEntries { run ->
           def keys = overlay(run, policy)
-          keys ? ["${run.name}/claude/settings.json".toString(), json(nested(keys), '') + '\n'] : [:]
+          keys ? ["${run.name}/claude/settings.json".toString(), SettingsJson.render(keys)] : [:]
         }
 
     def base = policy.baseRun
@@ -248,7 +254,7 @@ class Claude implements Harness {
    */
   private static Map<List<String>, Object> keys(Run run, Policy policy) {
     Map<String, List<String>> decisions = policy.layered(run)
-    Map<List<String>, Object> keys = DECISIONS.collectEntries { decision ->
+    Map<List<String>, Object> keys = Policy.DECISIONS.collectEntries { decision ->
       [(['permissions', decision]): policy.entries(decisions[decision]).collectMany { rules(it) }]
     }.findAll { key, rules -> rules } + (APPROVALS[run.approvals] ?: [:])
 
@@ -260,46 +266,11 @@ class Claude implements Harness {
     keys(run, policy).findAll { path, value -> path != DEFAULT_MODE }
   }
 
-  private static Map nested(Map<List<String>, Object> keys) {
-    keys.inject([:]) { Map tree, List<String> path, value ->
-      Map table = tree[path[0]] ?: (tree[path[0]] = [:])
-      table[path[1]] = value
-      tree
-    }
-  }
-
-  // Each object member and array item on its own line, as Cook lays out the keys it writes in settings.json.
-  private static String json(Object value, String indent) {
-    def inner = indent + '  '
-
-    if (value instanceof Map && value) {
-      return '{\n' + value.collect { key, item ->
-        inner + JsonOutput.toJson(key.toString()) + ': ' + json(item, inner)
-      }.join(',\n') + '\n' + indent + '}'
-    }
-
-    if (value instanceof List && value) {
-      return '[\n' + value.collect { inner + json(it, inner) }.join(',\n') + '\n' + indent + ']'
-    }
-
-    JsonOutput.toJson(value)
-  }
-
   private static List<String> rules(Command command) {
     if (command.claude) {
       return [command.claude]
     }
 
-    combinations(command.prefix).collect { "Bash(${it.join(' ')} *)".toString() }
-  }
-
-  private static List<List<String>> combinations(List prefix) {
-    prefix.inject([[]]) { List<List<String>> heads, item ->
-      heads.collectMany { head ->
-        (item instanceof List ? item : [item]).collect {
-          head + it
-        }
-      }
-    }
+    command.prefixes().collect { "Bash(${it.join(' ')} *)".toString() }
   }
 }

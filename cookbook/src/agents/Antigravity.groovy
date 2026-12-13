@@ -55,15 +55,39 @@ class Antigravity implements Harness {
   /** None: Antigravity needs no symlinks. */
   final List<String> linkNames = []
 
+  /** Reminds readers that plain `agy` does not auto-load `.agents/adapters/antigravity/settings.json`. */
+  final List<String> runsNotes = [
+    'Plain `agy` does not auto-load `.agents/adapters/antigravity/settings.json`; start Antigravity through ' +
+    '`.agents/bin/launch <run> antigravity` so the policy applies.',
+  ]
+
+  /**
+   * Antigravity-specific notes for `run` in `.agents/runs/README.md`: any Claude-only rules Antigravity does not
+   * enforce, and the sandbox network note when `network: on`.
+   */
+  @Override
+  List<String> runNotes(Run run, Policy policy) {
+    List<String> notes = []
+    def unenforced = policy.claudeRules(run)
+
+    if (unenforced) {
+      notes << "Antigravity does not enforce: ${unenforced.collect { it[1] }.join(', ')}.".toString()
+    }
+
+    if (run.network == 'on') {
+      notes << "Note: Antigravity's sandbox has no blanket network switch; " +
+          'allow domains with read_url(<domain>) rules.'
+    }
+
+    notes
+  }
+
   /** None: `GEMINI.md` is cumulative with `AGENTS.md` and does not shadow it. */
   final List<String> ignoredFiles = []
 
   private Map settings = [:]
   private Map hooks = [:]
   private Map<String, String> overlays = [:]
-
-  /** The policy decisions, each rendered under `permissions`. */
-  private static final List<String> DECISIONS = ['allow', 'ask', 'deny']
 
   /** The top-level settings keys each `approvals` value sets. */
   private static final Map<String, Map<String, Object>> APPROVALS = [
@@ -87,7 +111,7 @@ class Antigravity implements Harness {
         .findAll { !policy.isBase(it) }
         .collectEntries { run ->
           def keys = keys(run, policy)
-          keys ? ["${run.name}/antigravity/settings.json".toString(), json(nested(keys), '') + '\n'] : [:]
+          keys ? ["${run.name}/antigravity/settings.json".toString(), SettingsJson.render(keys)] : [:]
         }
 
     def base = policy.baseRun
@@ -195,8 +219,8 @@ class Antigravity implements Harness {
    */
   private static Map<Object, Object> keys(Run run, Policy policy) {
     Run shared = policy.isBase(run) ? null : policy.baseRun
-    Map<String, List<String>> decisions = effectiveDecisions(run, shared, policy)
-    Map<Object, Object> keys = DECISIONS.collectEntries { decision ->
+    Map<String, List<String>> decisions = policy.effective(run)
+    Map<Object, Object> keys = Policy.DECISIONS.collectEntries { decision ->
       [(['permissions', decision]): policy.entries(decisions[decision]).collectMany { rules(it) }]
     }.findAll { key, rules -> rules }
 
@@ -215,63 +239,7 @@ class Antigravity implements Harness {
     keys
   }
 
-  private static Map<String, List<String>> effectiveDecisions(Run run, Run shared, Policy policy) {
-    DECISIONS.collectEntries { decision ->
-      [
-        decision,
-        policy.sets.keySet().findAll { set ->
-          String own = run.decision(set)
-          String effective = own ?: (shared?.decision(set) ? 'deny' : null)
-          effective == decision
-        }
-      ]
-    }
-  }
-
-  private static Map nested(Map<Object, Object> keys) {
-    keys.inject([:]) { Map tree, key, value ->
-      if (key instanceof List) {
-        Map table = tree[key[0]] ?: (tree[key[0]] = [:])
-        table[key[1]] = value
-      } else {
-        tree[key] = value
-      }
-
-      tree
-    }
-  }
-
-  private static String json(Object value, String indent) {
-    def inner = indent + '  '
-
-    if (value instanceof Map && value) {
-      return '{\n' + value.collect { key, item ->
-        inner + JsonOutput.toJson(key.toString()) + ': ' + json(item, inner)
-      }.join(',\n') + '\n' + indent + '}'
-    }
-
-    if (value instanceof List && value) {
-      return '[\n' + value.collect { inner + json(it, inner) }.join(',\n') + '\n' + indent + ']'
-    }
-
-    JsonOutput.toJson(value)
-  }
-
   private static List<String> rules(Command command) {
-    if (command.claude) {
-      return []
-    }
-
-    combinations(command.prefix).collect { "command(${it.join(' ')})".toString() }
-  }
-
-  private static List<List<String>> combinations(List prefix) {
-    prefix.inject([[]]) { List<List<String>> heads, item ->
-      heads.collectMany { head ->
-        (item instanceof List ? item : [item]).collect {
-          head + it
-        }
-      }
-    }
+    command.prefixes().collect { "command(${it.join(' ')})".toString() }
   }
 }

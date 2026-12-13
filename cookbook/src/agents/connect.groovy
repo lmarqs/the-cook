@@ -47,11 +47,12 @@ rest |
 | `.agents/bin/launch [--print] <run> <claude\\|codex\\|antigravity> [arguments...]` | Starts a run of the policy on a \
 harness, with the flags and overlay the run sets and the arguments after the harness passed on; `--print` prints the \
 command, one argument per line |
-| `.agents/runs/README.md` | What each run leaves to each person or the machine, and what Codex cannot enforce |
+| `.agents/runs/README.md` | What each run leaves to each person or the machine, and what Codex and Antigravity cannot \
+enforce |
 | `.agents/hooks/session-start.d/<name>.sh` | Session context: each script's standard output reaches every connected \
-harness when a session starts, in name order, with the harness name, `claude` or `codex`, as `$1`. A tool recipe \
-writes its script there when the person names a path in it by a parameter of that recipe; the team writes its own \
-beside them |
+harness when a session starts, in name order, with the harness name, `claude`, `codex` or `antigravity`, as `$1`. A \
+tool recipe writes its script there when the person names a path in it by a parameter of that recipe; the team writes \
+its own beside them |
 | `.agents/hooks/worktree` | Run as `worktree create` or `worktree remove` with Claude Code's `WorktreeCreate` or \
 `WorktreeRemove` input on standard input; `create` prints the worktree's absolute path as its last line. Run as \
 `worktree prune [--dry-run] [--older-than=<hours>]` by a person or an agent, never from a hook |
@@ -63,10 +64,11 @@ natively |
 
 ## Consumes
 
-- Claude Code and Codex read what it writes; written for Claude Code 2.1.304 and Codex 0.160.1, with the session-start
-  hooks tested on Claude Code 2.1.306, and the runs on Claude Code 2.1.340 to 2.1.341 and codex-cli 0.171.0. The
-  launcher needs `sh`, `git`, `mktemp` and `awk`, Claude Code 2.1.302 or later for a run that sets `approvals`, and
-  codex-cli 0.171.0 or later.
+- Claude Code, Codex and Antigravity CLI (`agy`) read what it writes; written for Claude Code 2.1.304, Codex 0.160.1
+  and Antigravity CLI 1.5.22, with the session-start hooks tested on Claude Code 2.1.306, and the runs on Claude Code
+  2.1.340 to 2.1.341 and codex-cli 0.171.0. The launcher needs `sh`, `git`, `mktemp` and `awk`, Claude Code 2.1.302 or
+  later for a run that sets `approvals`, codex-cli 0.171.0 or later, and Antigravity CLI 1.5.22 or later for a run that
+  renders settings.
 - `.agents/permission/policy.yaml` in the draft, the team's, at version 3: its `sets` name entries, and each of its
   `runs` allows, asks or denies sets and may set `approvals`, `contain` and `network`. The run `base` names renders
   into each harness's settings, which every session loads; every other run into its overlay and the launcher. A choice
@@ -128,12 +130,21 @@ and the run; the launcher copies it into the run's own Codex home | `--harness=c
 | `.agents/adapters/codex/agents/<name>.toml` | Each subagent in `.agents/agents/`, in Codex's custom agent format | \
 `--harness=codex` and a subagent exists | owned |
 | `.codex/agents` | A link to `../.agents/adapters/codex/agents` | `--harness=codex` and a subagent exists | link |
+| `.agents/adapters/antigravity/settings.json` | From the base run: `permissions.allow`, `ask` and `deny`, each while \
+it has rules; `agentMode` and `toolPermission` for `approvals`, and `enableTerminalSandbox` for `contain`, each while \
+the base run sets it; passed via `--settings` by the launcher | `--harness=antigravity` and the base run renders \
+settings | owned |
+| `.agents/hooks.json` | `cook-session-start`: a `SessionStart` command hook running `./hooks/session-start \
+antigravity` from `.agents/` | `--harness=antigravity` | owned |
+| `.agents/runs/<run>/antigravity/settings.json` | Full effective settings for the run (merging the base run): \
+`permissions.allow`, `ask` and `deny`, `agentMode`, `toolPermission` and `enableTerminalSandbox`; passed via \
+`--settings` by the launcher | `--harness=antigravity` and a run, not the base, that renders settings | owned |
 | `.agents/bin/launch` | The launcher, mode 0755: one case per run and harness | A harness and the policy has \
 a run | owned |
 | `.agents/runs/README.md` | One entry per run: the choices it leaves to each person, for the base run, or to the \
-machine; the sets the base run leaves to each person's mode; with `--harness=codex`, the Claude rules Codex does not \
-enforce; and warnings for `network: on` and a base run with `contain: external` | A harness and the policy has a \
-run | owned |
+machine; the sets the base run leaves to each person's mode; with `--harness=codex` or `--harness=antigravity`, the \
+Claude rules it does not enforce; and warnings for `network: on` and a base run with `contain: external` | A harness \
+and the policy has a run | owned |
 | `.gitignore` | The section `harnesses`: the argument line; each selected harness's directory re-included over an \
 earlier rule, then its contents ignored except the links above, all committed; and `CLAUDE.md`, `CLAUDE.local.md` and \
 `**/.claude/CLAUDE.md`, which would make Claude skip `AGENTS.md` | Always | owned |
@@ -162,8 +173,8 @@ parameter of the tool's recipe; the team, writing its own there |
 | A run to a harness | The session, launching `.agents/bin/launch <run> <harness>`; the Launching table in \
 `.agents/README.md` lists the commands |
 | A run's overlay to its harness | Cook, by the flags of the run's case in `.agents/bin/launch` |
-| The team's other hooks to each harness | The team, under `hooks` in `.claude/settings.json` and \
-`.agents/adapters/codex/hooks.json` |
+| The team's other hooks to each harness | The team, under `hooks` in `.claude/settings.json`, \
+`.agents/adapters/codex/hooks.json`, and other top-level keys in `.agents/hooks.json` |
 | Shared skills to Claude | Cook, by the `.claude/skills` link |
 | Where Claude Code's worktrees go | The person, by `--worktree-root` |
 | What makes a new worktree ready to run | The person, by `--worktree-setup`, naming the team's executable |
@@ -179,14 +190,18 @@ read when a session starts, so a recipe that writes one can be cooked before or 
 
 `.agents/hooks/session-start <harness>` runs every `.agents/hooks/session-start.d/*.sh` with `sh`, in name order, with
 the harness name as `$1`, no standard input, and standard error discarded. It joins their standard output and prints
-it once as `{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"<text>"}}`, which both
-harnesses add to the session. It prints nothing when the directory is missing or the scripts print nothing, and
-always exits 0. Name a script with a number first, such as `20-<tool>.sh`, to place it in the order.
+it once as `{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"<text>"}}` for Claude Code and
+Codex, or `{"injectSteps":[{"systemMessage":{"systemMessage":"<text>"}}]}` for Antigravity. It prints nothing when the
+directory is missing or the scripts print nothing, and always exits 0. Name a script with a number first, such as
+`20-<tool>.sh`, to place it in the order.
 
-`.agents/bin/launch <run> <harness>` works from any directory of the repository or its worktrees. The base run's case
-starts the harness with only the arguments given, since every session loads its settings. Any other run's case checks
-the harness's version, then adds a flag for each choice the run sets and its overlay. Claude Code replaces the
-launcher, through `exec`. For Codex, the launcher builds a Codex home of its own for the launch, under
+`.agents/bin/launch <run> <harness>` works from any directory of the repository or its worktrees. For Claude Code and
+Codex, the base run's case starts the harness with only the arguments given, since every session loads its settings;
+for Antigravity, plain `agy` does not auto-load `.agents/adapters/antigravity/settings.json`, so every run that renders
+settings checks `agy` is at least 1.5.22 and passes `--settings` with the adapter file (base) or overlay file (other
+runs). Any other run's case checks the harness's version, then adds a flag for each choice the run sets and its
+overlay. Claude Code and Antigravity replace the launcher, through `exec`. For Codex, the launcher builds a Codex home
+of its own for the launch, under
 `${XDG_STATE_HOME:-~/.local/state}/cook/codex/`: it links the person's `auth.json`, `sessions/`, `AGENTS.md`,
 `skills/`, `prompts/` and rule files, each when it exists, copies the person's `config.toml`, trusts the main
 checkout, which covers its worktrees, even for a person who declined to trust it, since launching a run is consent to
@@ -301,9 +316,13 @@ run, the choice or the rules, until the recipe is cooked again.
   not merged and is kept.
 - Once `hooks.WorktreeCreate` is set, Claude Code no longer copies the files `.worktreeinclude` lists: the
   `--worktree-setup` executable copies what a worktree needs.
-- `hooks.SessionStart` is Cook's in both harnesses, and `hooks.WorktreeCreate` and `hooks.WorktreeRemove` Claude's
-  with a `--worktree-*` param: a hook the team writes there is replaced on the next cook. Write a session-start hook as
-  a script in `.agents/hooks/session-start.d/` instead.
+- `hooks.SessionStart` is Cook's in Claude Code and Codex, `cook-session-start` is Cook's in `.agents/hooks.json` for
+  Antigravity, and `hooks.WorktreeCreate` and `hooks.WorktreeRemove` Claude's with a `--worktree-*` param: a hook the
+  team writes there is replaced on the next cook. Write a session-start hook as a script in
+  `.agents/hooks/session-start.d/` instead.
+- Plain `agy` does not auto-load `.agents/adapters/antigravity/settings.json`: start Antigravity through
+  `.agents/bin/launch <run> antigravity` so the policy applies. Antigravity also skips `{claude: "..."}` rules and has
+  no blanket sandbox network toggle for `network: on`.
 - With `core.symlinks` off, as is common on Windows, Git checks the links out as text files.
 
 The `agents-layout` skill's `references/investigate.md` lists more symptoms, with their checks and fixes.
