@@ -50,6 +50,8 @@ package io.github.lmarqs.cookbook.agents
 class Codex implements Harness {
   /** The harness name `codex`, used to select Codex. */
   final String name = 'codex'
+  /** The CLI executable `codex`. */
+  final String binary = 'codex'
   /** `.codex`, which holds only links Cook makes. */
   final String localDirectory = '.codex'
   private Map config = [:]

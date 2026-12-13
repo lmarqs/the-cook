@@ -33,5 +33,9 @@ BEGIN {
   print out
 }
 END { print "\"" }')
-printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":%s}}\n' "$context"
+if [ "$harness" = antigravity ]; then
+  printf '{"injectSteps":[{"systemMessage":{"systemMessage":%s}}]}\n' "$context"
+else
+  printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":%s}}\n' "$context"
+fi
 exit 0

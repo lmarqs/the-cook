@@ -80,6 +80,7 @@ recipes:
         - ".agents/skills/agents-layout/agents/openai.yaml"
         - ".agents/skills/agents-layout/references/adopt.md"
         - ".agents/skills/agents-layout/references/agents-md.md"
+        - ".agents/skills/agents-layout/references/antigravity.md"
         - ".agents/skills/agents-layout/references/changes.md"
         - ".agents/skills/agents-layout/references/claude.md"
         - ".agents/skills/agents-layout/references/codex.md"
@@ -385,6 +386,37 @@ recipes:
     assert new groovy.json.JsonSlurper().parseText(output) == [hookSpecificOutput: [hookEventName: 'SessionStart',
         additionalContext: 'harness codex\nquote " backslash \\ tab \t end\nsecond line\n' +
         'cr \r ctl \u0001 unit \u001f del \u007f utf8 \u00e9 \u2713']]
+
+    def agyOutput = new ProcessBuilder('sh', new File(kitchen, '.agents/hooks/session-start').path, 'antigravity')
+        .directory(kitchen)
+        .start()
+        .inputStream
+        .getText('UTF-8')
+    assert new groovy.json.JsonSlurper().parseText(agyOutput) == [injectSteps: [
+        [systemMessage: [systemMessage: 'harness antigravity\nquote " backslash \\ tab \t end\nsecond line\n' +
+            'cr \r ctl \u0001 unit \u001f del \u007f utf8 \u00e9 \u2713']]
+      ]]
+  }
+
+  @Test void connectsAntigravityWithoutSymlinksAndOwnsOnlyItsSessionStartHookKey() {
+    def kitchen = kitchen()
+    publishDirectory(kitchen, 'agents')
+    def hooksFile = new File(kitchen, '.agents/hooks.json')
+    hooksFile.parentFile.mkdirs()
+    hooksFile.text = '{"team-lint":{"PostToolUse":[{"matcher":"run_command","hooks":[{"command":"./lint.sh"}]}]}}\n'
+
+    def connected = cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['antigravity']])
+    connected.commit()
+
+    def hooks = new groovy.json.JsonSlurper().parse(hooksFile)
+    assert hooks['cook-session-start'] == [
+      SessionStart: [[type: 'command', command: './hooks/session-start antigravity']]
+    ]
+    assert hooks['team-lint'] != null
+    assert !new File(kitchen, '.gitignore').exists()
+    assert !new File(kitchen, '.claude').exists()
+    assert !new File(kitchen, '.codex').exists()
+    assert cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['antigravity']]).changes == []
   }
 
   @Test void composesConnectAndTheSeedInOneInvocation() {
@@ -412,6 +444,7 @@ recipes:
       '.agents/skills/agents-layout/agents/openai.yaml',
       '.agents/skills/agents-layout/references/adopt.md',
       '.agents/skills/agents-layout/references/agents-md.md',
+      '.agents/skills/agents-layout/references/antigravity.md',
       '.agents/skills/agents-layout/references/changes.md',
       '.agents/skills/agents-layout/references/claude.md',
       '.agents/skills/agents-layout/references/codex.md',
@@ -742,6 +775,7 @@ CLAUDE.local.md
       '.agents/skills/agents-layout/agents/openai.yaml',
       '.agents/skills/agents-layout/references/adopt.md',
       '.agents/skills/agents-layout/references/agents-md.md',
+      '.agents/skills/agents-layout/references/antigravity.md',
       '.agents/skills/agents-layout/references/changes.md',
       '.agents/skills/agents-layout/references/claude.md',
       '.agents/skills/agents-layout/references/codex.md',
@@ -828,6 +862,7 @@ agents.connect([claude])
       '.agents/skills/agents-layout/agents/openai.yaml',
       '.agents/skills/agents-layout/references/adopt.md',
       '.agents/skills/agents-layout/references/agents-md.md',
+      '.agents/skills/agents-layout/references/antigravity.md',
       '.agents/skills/agents-layout/references/changes.md',
       '.agents/skills/agents-layout/references/claude.md',
       '.agents/skills/agents-layout/references/codex.md',

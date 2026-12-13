@@ -12,8 +12,8 @@ links are committed, so a fresh clone needs no cooking; Git ignores everything e
 ```sh
 # A team that uses Claude Code only
 cook io.github.lmarqs.cookbook:agents:<version>#connect --harness=claude
-# A team that uses Claude Code and Codex
-cook io.github.lmarqs.cookbook:agents:<version>#connect --harness=claude --harness=codex
+# A team that uses Claude Code, Codex and Antigravity
+cook io.github.lmarqs.cookbook:agents:<version>#connect --harness=claude --harness=codex --harness=antigravity
 # A new repository: the layout and its connection in one invocation
 cook io.github.lmarqs.cookbook:agents:<version>#seed io.github.lmarqs.cookbook:agents:<version>#connect \
 --harness=claude
@@ -44,9 +44,9 @@ Paths other recipes, launchers and people rely on:
 | --- | --- |
 | `.agents/adapters/<harness>/` | Each harness's settings; Cook owns only the keys it renders, and the team writes the \
 rest |
-| `.agents/bin/launch [--print] <run> <claude\\|codex> [arguments...]` | Starts a run of the policy on a harness, with \
-the flags and overlay the run sets and the arguments after the harness passed on; `--print` prints the command, one \
-argument per line |
+| `.agents/bin/launch [--print] <run> <claude\\|codex\\|antigravity> [arguments...]` | Starts a run of the policy on a \
+harness, with the flags and overlay the run sets and the arguments after the harness passed on; `--print` prints the \
+command, one argument per line |
 | `.agents/runs/README.md` | What each run leaves to each person or the machine, and what Codex cannot enforce |
 | `.agents/hooks/session-start.d/<name>.sh` | Session context: each script's standard output reaches every connected \
 harness when a session starts, in name order, with the harness name, `claude` or `codex`, as `$1`. A tool recipe \
@@ -57,6 +57,9 @@ beside them |
 `worktree prune [--dry-run] [--older-than=<hours>]` by a person or an agent, never from a hook |
 | `.claude/settings.json`, `.claude/skills`, `.claude/agents` | Where Claude Code reads the layout |
 | `.codex/config.toml`, `.codex/rules`, `.codex/hooks.json`, `.codex/agents` | Where Codex reads the layout |
+| `.agents/hooks.json`, `.agents/adapters/antigravity/settings.json` | Where Antigravity reads hooks and base-run \
+settings (passed via `--settings` by the launcher); it reads `AGENTS.md`, `.agents/skills/` and `.agents/agents/` \
+natively |
 
 ## Consumes
 
@@ -311,10 +314,11 @@ permissions against each harness's permission model. Edit `.agents/permission/po
 them; after deleting `.claude/` or `.codex/`, cook again to recreate the links.
 ''')
 import io.github.lmarqs.cookbook.agents.Agents
+import io.github.lmarqs.cookbook.agents.Antigravity
 import io.github.lmarqs.cookbook.agents.Claude
 import io.github.lmarqs.cookbook.agents.Codex
 
-@param(value = ['harness'], choices = ['claude', 'codex'], many = true, sorted = true,
+@param(value = ['harness'], choices = ['claude', 'codex', 'antigravity'], many = true, sorted = true,
     doc = 'Harnesses to connect to the shared layout')
     String[] harness
 @param(value = ['worktree-root'], default = [], path = true,
@@ -343,8 +347,9 @@ import io.github.lmarqs.cookbook.agents.Codex
 @ingredient(Agents) def agents
 @ingredient(Claude) def claude
 @ingredient(Codex) def codex
+@ingredient(Antigravity) def antigravity
 
-def selected = [claude, codex].findAll { it.name in harness }
+def selected = [claude, codex, antigravity].findAll { it.name in harness }
 agents.seedLayout()
 agents.permit(selected, cookedWith)
 agents.connect(selected)

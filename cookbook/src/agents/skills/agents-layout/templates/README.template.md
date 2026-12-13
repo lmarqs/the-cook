@@ -43,7 +43,7 @@ Cook's own options.
 | --- | --- | --- | --- |
 | Run | attended, worker, reviewer | Per session: plain `claude` or `codex` for the base run, the launcher for any run | `runs` in `permission/policy.yaml`, rendered to `adapters/` for the base and `runs/<run>/` for the others |
 | Approvals, containment, network | who answers a prompt; the harness sandbox or a container; network on or off | By a run that sets them; otherwise by each person or machine | A run's `approvals`, `contain` and `network`, or [personal settings](#personal-settings) |
-| Harness | Claude, Codex | Per person or loop runner | `adapters/<harness>/` |
+| Harness | Claude, Codex, Antigravity | Per person or loop runner | `adapters/<harness>/` |
 | Model | Opus, Sonnet, GPT | Per person, or per entry in a loop runner | Personal settings, the runner's configuration or `--model`, never the policy |
 
 ## Launching
@@ -57,6 +57,7 @@ run and what it leaves to each person or the machine.
 | --- | --- |
 | Claude | `.agents/bin/launch <run> claude [arguments...]` |
 | Codex | `.agents/bin/launch <run> codex [arguments...]` |
+| Antigravity | `.agents/bin/launch <run> antigravity [arguments...]` |
 
 A plain `claude` or `codex` loads the settings generated from the policy's base run, when it names one, and each
 person's own settings. A launched run loads them too, and its overlay wins where it sets a value. For example, with a

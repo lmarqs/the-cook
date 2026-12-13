@@ -83,13 +83,15 @@ class AgentsWorktreeCookTest {
   @Test void refusesAWorktreeParamWithoutClaudeAndAnUnknownBaseOrFetch() {
     def kitchen = kitchen()
 
-    ['root', 'setup', 'remote'].each { name ->
-      def error = shouldFail { cook(kitchen, CONNECT, [harness: ['codex'], ("worktree-${name}".toString()): ['x']]) }
-      assert error.message.readLines() == [
-        "${CONNECT}: --worktree-${name}=x needs a harness that runs worktree hooks",
-        '  Claude Code runs them, and Codex 0.160.1 has no worktree hook event',
-        '  add --harness=claude',
-      ]*.toString()
+    ['codex', 'antigravity'].each { h ->
+      ['root', 'setup', 'remote'].each { name ->
+        def error = shouldFail { cook(kitchen, CONNECT, [harness: [h], ("worktree-${name}".toString()): ['x']]) }
+        assert error.message.readLines() == [
+          "${CONNECT}: --worktree-${name}=x needs a harness that runs worktree hooks",
+          '  Claude Code runs them, and Codex 0.160.1 has no worktree hook event',
+          '  add --harness=claude',
+        ]*.toString()
+      }
     }
     ['base', 'fetch'].each { name ->
       def error = shouldFail { cook(kitchen, CONNECT, [harness: ['claude'], ("worktree-${name}".toString()): ['x']]) }
