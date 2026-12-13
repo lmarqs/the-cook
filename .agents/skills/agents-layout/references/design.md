@@ -2,7 +2,7 @@
 
 Read this before changing the layout or arguing against one of its rules. Each decision states what it gains and what
 it costs. The harness facts a decision rests on, with the versions they were tested with, are in
-[claude.md](claude.md) and [codex.md](codex.md).
+[claude.md](claude.md), [codex.md](codex.md) and [antigravity.md](antigravity.md).
 
 ## Axes
 
@@ -14,11 +14,11 @@ policy name the third per kind of run, and leaves the rest to each run or person
 | Knowledge | Instructions, skills, hook scripts, traps by area | By the team, in review | `AGENTS.md`, `.agents/skills/`, `hooks/`, `memory/` |
 | Policy | Which sets each run allows, asks about or denies | By the team, in review | `.agents/permission/policy.yaml`, rendered to `.agents/adapters/` and `.agents/runs/` |
 | Run | An attended session, an unattended worker, a reviewer | Per session: plain `claude` or `codex`, or `.agents/bin/launch <run>` | `runs` in the policy |
-| Harness | Claude Code, Codex | Per person, or per entry in a loop runner | Which program is started |
+| Harness | Claude Code, Codex, Antigravity | Per person, or per entry in a loop runner | Which program is started |
 | Approvals, containment, network | Who answers a prompt; the harness sandbox or a container; network on or off | By a run that sets them; otherwise each person or machine | The run's choices, or personal settings |
 | Model | Any the harness offers | Per person, or per entry in a loop runner | Personal settings, the runner's configuration or `--model` |
 | Environment | Machine, container, credentials, egress | Per machine, or by the organization | The kitchen's transport, managed settings, the machine |
-| Person | Theme, default mode, standing approvals, personal notes | Each person | `.claude/settings.local.json`, `~/.claude/settings.json`, `~/.codex/config.toml` |
+| Person | Theme, default mode, standing approvals, personal notes | Each person | `.claude/settings.local.json`, `~/.claude/settings.json`, `~/.codex/config.toml`, `~/.gemini/antigravity-cli/settings.json` |
 
 Committed: knowledge, the policy, and Cook's rendering of it. Chosen per run or person: everything else. The test for
 a new shared setting is the same: if two people in the team could reasonably want different values, it is not shared,
@@ -70,8 +70,10 @@ or templates, are the project's, and the layout check does not report them.
 | Claude | `.claude/skills`, `.claude/agents` | Claude finds skills and subagents only there; it does not read `.agents/skills` (tested) |
 | Codex | `.codex/config.toml`, `.codex/rules`, `.codex/hooks.json`, `.codex/agents` | Codex reads project configuration and custom agents only there |
 
-Codex reads `AGENTS.md` and `.agents/skills/` natively, so it needs no link for them;
-[claude.md](claude.md#what-it-reads) and [codex.md](codex.md#what-it-reads) list what each harness reads. Hook scripts
+Codex reads `AGENTS.md` and `.agents/skills/` natively, and Antigravity reads `AGENTS.md`, `.agents/skills/`,
+`.agents/agents/` and `.agents/hooks.json` natively, so neither needs links for them;
+[claude.md](claude.md#what-it-reads), [codex.md](codex.md#what-it-reads) and [antigravity.md](antigravity.md#what-it-reads)
+list what each harness reads. Hook scripts
 and memory files are reached by their paths from the repository root, so neither harness needs a link for them. Each
 link is one more thing to break, so there is no link a harness does not need.
 

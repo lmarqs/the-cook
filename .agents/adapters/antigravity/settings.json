@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "command(./gradlew check)",
+      "command(./gradlew -p core check)",
+      "command(./gradlew -p infra check)",
+      "command(./gradlew -p cli check)",
+      "command(./gradlew -p docs check)",
+      "command(./gradlew -p cookbook check)",
+      "command(git status)",
+      "command(git diff)",
+      "command(git log)",
+      "command(git push)"
+    ],
+    "deny": [
+      "command(git reset --hard)"
+    ]
+  }
+}

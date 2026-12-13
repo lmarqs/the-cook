@@ -3,9 +3,9 @@ version: 1
 recipes:
   - name: "io.github.lmarqs.cookbook:agents#connect"
     source: "io.github.lmarqs.cookbook:agents:0.0.0#connect"
-    sha256: "ff5aceb9b199a8b67f5f8c1356d9d298aced8efc15426b4f4aa3e01a6e95c87c"
+    sha256: "dcf9ee0d76e7f5f53016abfd23f8d5c178e8a7bb6931de73117769c7ecf83877"
     arguments:
-      "harness": ["claude","codex"]
+      "harness": ["antigravity","claude","codex"]
       "worktree-setup": [".worktrees/setup"]
       "worktree-teardown": [".worktrees/teardown"]
     owns:
@@ -15,6 +15,10 @@ recipes:
         - file: ".gitignore"
           id: "io.github.lmarqs.cookbook:agents#connect/harnesses"
       keys:
+        - file: ".agents/adapters/antigravity/settings.json"
+          path: ["permissions","allow"]
+        - file: ".agents/adapters/antigravity/settings.json"
+          path: ["permissions","deny"]
         - file: ".agents/adapters/claude/settings.json"
           path: ["hooks","SessionStart"]
         - file: ".agents/adapters/claude/settings.json"
@@ -27,6 +31,8 @@ recipes:
           path: ["permissions","deny"]
         - file: ".agents/adapters/codex/hooks.json"
           path: ["hooks","SessionStart"]
+        - file: ".agents/hooks.json"
+          path: ["cook-session-start"]
       files:
         - ".agents/bin/launch"
         - ".agents/hooks/session-start"
@@ -40,7 +46,7 @@ recipes:
         - ".codex/rules"
   - name: "io.github.lmarqs.cookbook:agents#seed"
     source: "io.github.lmarqs.cookbook:agents:0.0.0#seed"
-    sha256: "ff5aceb9b199a8b67f5f8c1356d9d298aced8efc15426b4f4aa3e01a6e95c87c"
+    sha256: "dcf9ee0d76e7f5f53016abfd23f8d5c178e8a7bb6931de73117769c7ecf83877"
     arguments:
       "skill": ["agents-layout"]
     owns:
@@ -49,6 +55,7 @@ recipes:
         - ".agents/skills/agents-layout/agents/openai.yaml"
         - ".agents/skills/agents-layout/references/adopt.md"
         - ".agents/skills/agents-layout/references/agents-md.md"
+        - ".agents/skills/agents-layout/references/antigravity.md"
         - ".agents/skills/agents-layout/references/changes.md"
         - ".agents/skills/agents-layout/references/claude.md"
         - ".agents/skills/agents-layout/references/codex.md"

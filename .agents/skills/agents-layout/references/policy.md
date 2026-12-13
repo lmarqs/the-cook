@@ -4,8 +4,9 @@
 denies sets, and may say who answers its prompts, what contains it and whether it reaches the network. Cooking
 `io.github.lmarqs.cookbook:agents#connect` renders it into each harness's own files under `.agents/adapters/`, an
 overlay per run under `.agents/runs/`, and the launcher `.agents/bin/launch`. It is the only file to edit for
-permissions. Harness facts were tested with Claude Code 2.1.340 to 2.1.341 and codex-cli 0.171.0; [claude.md](claude.md)
-and [codex.md](codex.md) give each one with its version.
+permissions. Harness facts were tested with Claude Code 2.1.340 to 2.1.341 and codex-cli 0.171.0, and documented for
+Antigravity CLI 1.5.22; [claude.md](claude.md), [codex.md](codex.md) and [antigravity.md](antigravity.md) give each one
+with its version.
 [design.md](design.md#choices-are-optional-consistency-is-enforced) says why the schema is shaped this way.
 
 ## Top level
@@ -40,7 +41,8 @@ A list of the words a command starts with. It matches that command followed by a
   YAML would read as something else, such as `"on"` or `"1"`.
 - A list in place of a word gives alternatives for that position: `[gh, pr, [view, list]]` is `[gh, pr, view]` and
   `[gh, pr, list]`.
-- Claude gets one `Bash(<words> *)` rule per combination; Codex gets one `prefix_rule` that keeps the alternatives.
+- Claude gets one `Bash(<words> *)` rule per combination; Codex gets one `prefix_rule` that keeps the alternatives;
+  Antigravity gets one `command(<words>)` rule per combination.
 
 ### Claude rule
 
@@ -53,11 +55,12 @@ cannot say, and for tools other than the shell.
 | `{claude: "WebFetch(domain:docs.gradle.org)"}` | `WebFetch(domain:docs.gradle.org)` |
 | `{claude: "mcp__github__get_*"}` | `mcp__github__get_*` |
 
-Codex does not enforce a Claude rule: its rules match shell commands only ([codex.md](codex.md#permissions)). Its
-rules file lists the rule in a comment, `# Not enforced by Codex: <rule> (<set>, <decision>)`, and
-`.agents/runs/README.md` names it. Prefer a prefix wherever one can express the rule, because a prefix reaches every
-harness. Codex limits MCP tools with `mcp_servers.<id>.disabled_tools`, a key the team writes in
-`.agents/adapters/codex/config.toml`.
+Codex and Antigravity do not enforce a Claude rule: Codex's rules match shell commands only
+([codex.md](codex.md#permissions)), and Antigravity uses its own `action(target)` syntax
+([antigravity.md](antigravity.md#permissions-and-runs)). Codex's rules file lists the rule in a comment,
+`# Not enforced by Codex: <rule> (<set>, <decision>)`, and `.agents/runs/README.md` names it for each harness that
+skips it. Prefer a prefix wherever one can express the rule, because a prefix reaches every harness. Codex limits MCP
+tools with `mcp_servers.<id>.disabled_tools`, a key the team writes in `.agents/adapters/codex/config.toml`.
 
 ## Runs
 
@@ -76,7 +79,7 @@ nothing anywhere, no key, no overlay value and no launcher flag, so each person'
 | `approvals` | Who answers what would prompt |
 | --- | --- |
 | `human` | A person |
-| `auto` | The harness's model: Claude's auto mode, Codex's `auto_review` reviewer |
+| `auto` | The harness's model: Claude's auto mode, Codex's `auto_review` reviewer, Antigravity's `auto` mode |
 | `none` | Nobody: what would prompt is refused |
 
 | `contain` | What contains the run |
@@ -93,15 +96,15 @@ inside its sandbox. A team that wants Claude's classifier to decide unlisted com
 For the base run, Cook writes keys into the shared files every session loads. For any other run, it writes an overlay
 under `.agents/runs/<run>/` and the run's case in `.agents/bin/launch`.
 
-| Field | Claude, base | Claude, other run | Codex, base | Codex, other run |
-| --- | --- | --- | --- | --- |
-| `allow`, `ask`, `deny` | `permissions.allow`, `ask`, `deny`, each only when it has rules | The same keys in `.agents/runs/<run>/claude/settings.json`, passed with `--settings` | `prefix_rule`s with `allow`, `prompt`, `forbidden` in `rules/cook.rules` | `.agents/runs/<run>/codex/rules/run.rules`, copied into the run's Codex home |
-| `approvals: human` | `permissions.disableAutoMode: "disable"` | `--permission-mode default`, and `disableAutoMode: "disable"` in the run's settings | `approval_policy = "on-request"`, `approvals_reviewer = "user"` | `-c approval_policy=on-request -c approvals_reviewer=user` |
-| `approvals: auto` | Nothing: a project cannot set auto mode | `--permission-mode auto` | `approval_policy = "on-request"`, `approvals_reviewer = "auto_review"` | `-c approval_policy=on-request -c approvals_reviewer=auto_review` |
-| `approvals: none` | `permissions.defaultMode: "dontAsk"` | `--permission-mode dontAsk` | `approval_policy = "never"` | `-c approval_policy=never` |
-| `contain: harness` | `sandbox.enabled: true` | `sandbox.enabled: true` in the run's settings | `sandbox_mode = "workspace-write"` | `-c sandbox_mode=workspace-write` |
-| `contain: external` | `sandbox.enabled: false` | `sandbox.enabled: false` in the run's settings | `sandbox_mode = "danger-full-access"` | `-c sandbox_mode=danger-full-access` |
-| `network: on`, `off` | Nothing: Claude's sandbox network is the team's `sandbox.network` keys | Nothing | `sandbox_workspace_write.network_access = true`, `false` | `-c sandbox_workspace_write.network_access=true`, `false` |
+| Field | Claude, base | Claude, other run | Codex, base | Codex, other run | Antigravity, base / other run |
+| --- | --- | --- | --- | --- | --- |
+| `allow`, `ask`, `deny` | `permissions.allow`, `ask`, `deny`, each only when it has rules | The same keys in `.agents/runs/<run>/claude/settings.json`, passed with `--settings` | `prefix_rule`s with `allow`, `prompt`, `forbidden` in `rules/cook.rules` | `.agents/runs/<run>/codex/rules/run.rules`, copied into the run's Codex home | `permissions.allow`, `ask`, `deny` (`command(<words>)`) in `adapters/antigravity/settings.json` (base) or `runs/<run>/antigravity/settings.json` (full effective settings), passed with `--settings` |
+| `approvals: human` | `permissions.disableAutoMode: "disable"` | `--permission-mode default`, and `disableAutoMode: "disable"` in the run's settings | `approval_policy = "on-request"`, `approvals_reviewer = "user"` | `-c approval_policy=on-request -c approvals_reviewer=user` | `agentMode: ""`, `toolPermission: "request-review"` |
+| `approvals: auto` | Nothing: a project cannot set auto mode | `--permission-mode auto` | `approval_policy = "on-request"`, `approvals_reviewer = "auto_review"` | `-c approval_policy=on-request -c approvals_reviewer=auto_review` | `agentMode: "auto"` |
+| `approvals: none` | `permissions.defaultMode: "dontAsk"` | `--permission-mode dontAsk` | `approval_policy = "never"` | `-c approval_policy=never` | `agentMode: "accept-edits"`, `toolPermission: "request-review"` |
+| `contain: harness` | `sandbox.enabled: true` | `sandbox.enabled: true` in the run's settings | `sandbox_mode = "workspace-write"` | `-c sandbox_mode=workspace-write` | `enableTerminalSandbox: true` |
+| `contain: external` | `sandbox.enabled: false` | `sandbox.enabled: false` in the run's settings | `sandbox_mode = "danger-full-access"` | `-c sandbox_mode=danger-full-access` | `enableTerminalSandbox: false` |
+| `network: on`, `off` | Nothing: Claude's sandbox network is the team's `sandbox.network` keys | Nothing | `sandbox_workspace_write.network_access = true`, `false` | `-c sandbox_workspace_write.network_access=true`, `false` | Nothing: Antigravity blocks outbound network in its sandbox by default; allow domains with `read_url(<domain>)` |
 
 The Claude base keys are in `.agents/adapters/claude/settings.json`; the Codex ones in
 `.agents/adapters/codex/config.toml` and `.agents/adapters/codex/rules/cook.rules`, which exists only with a base run
@@ -137,14 +140,14 @@ Without a base, every overlay holds the run's own decisions as written, since no
 
 ## The launcher
 
-`.agents/bin/launch [--print] <run> <claude|codex> [arguments...]` starts a run from anywhere in the repository or
+`.agents/bin/launch [--print] <run> <claude|codex|antigravity> [arguments...]` starts a run from anywhere in the repository or
 its worktrees. Arguments after the harness pass through, such as `--model <model>`; `--print` writes the command, one
 argument per line, and exits 0.
 
-| Run | Claude | Codex |
-| --- | --- | --- |
-| The base run | `claude` with the arguments only: every session already loads its settings | `codex` with the arguments only |
-| Any other run | `claude --permission-mode <mode> --settings .agents/runs/<run>/claude/settings.json`, each only when the run sets `approvals` or has an overlay; checks Claude Code is at least 2.1.302 when the run sets `approvals` | `codex --dangerously-bypass-hook-trust` with one `-c` per choice the run sets, in a [Codex home](codex.md#the-launchers-codex-home) built for this launch; checks codex-cli is at least 0.171.0 |
+| Run | Claude | Codex | Antigravity |
+| --- | --- | --- | --- |
+| The base run | `claude` with the arguments only: every session already loads its settings | `codex` with the arguments only | `agy --settings .agents/adapters/antigravity/settings.json` when the base run renders settings (floor 1.5.22), else `agy` with the arguments only |
+| Any other run | `claude --permission-mode <mode> --settings .agents/runs/<run>/claude/settings.json`, each only when the run sets `approvals` or has an overlay; checks Claude Code is at least 2.1.302 when the run sets `approvals` | `codex --dangerously-bypass-hook-trust` with one `-c` per choice the run sets, in a [Codex home](codex.md#the-launchers-codex-home) built for this launch; checks codex-cli is at least 0.171.0 | `agy --settings .agents/runs/<run>/antigravity/settings.json` when the run renders settings (floor 1.5.22), else `agy` with the arguments only |
 
 For a Codex run that sets `contain`, the launcher drops a caller's `--sandbox <mode>`, `--sandbox=<mode>` and `-s
 <mode>`, so the policy owns the sandbox; a loop runner such as ralph-tui 0.12 always passes `--sandbox`. The launcher

@@ -15,12 +15,12 @@ for what any harness can use, `adapters/<harness>/` for one harness's own files,
 | Path | Holds | Decided by |
 | --- | --- | --- |
 | `/AGENTS.md` | Instructions for every agent, whatever its harness or run. Each harness reads it natively | The team |
-| `skills/` | One directory per skill with its `SKILL.md`. Codex reads it natively; Claude through `/.claude/skills` | The team |
+| `skills/` | One directory per skill with its `SKILL.md`. Codex and Antigravity read it natively; Claude through `/.claude/skills` | The team |
 | `hooks/` | Scripts that each harness's hook settings run, by their path from the repository root, and the files they load. Each `session-start.d/*.sh` prints context that every harness adds to a session as it starts, with the harness name as `$1` | The team; Cook owns the `session-start` dispatcher |
 | `memory/` | The traps sessions met in one area, a file each, read when `AGENTS.md` points to them; no secrets | The team |
-| `agents/` | One Markdown file per subagent. Cook renders each into `adapters/<harness>/agents/`, which `/.claude/agents` and `/.codex/agents` link to | The team |
+| `agents/` | One Markdown file per subagent. Antigravity reads it natively; Cook renders each into `adapters/<harness>/agents/`, which `/.claude/agents` and `/.codex/agents` link to | The team |
 | `permission/policy.yaml` | What agents may run: `sets` of commands and tools, and `runs` that allow, ask about or deny them, with an optional `base` run every session loads | The team |
-| `adapters/<harness>/` | Each harness's settings. Cook renders the base run into `permissions.allow`, `ask` and `deny` and the base run's choices in `claude/settings.json`, its choices in `codex/config.toml`, and `codex/rules/cook.rules`, each only while the policy sets it, and owns `hooks.SessionStart` in `claude/settings.json` and `codex/hooks.json`, which runs `hooks/session-start` | Cook |
+| `adapters/<harness>/` | Each harness's settings. Cook renders the base run into `permissions.allow`, `ask` and `deny` and the base run's choices in `claude/settings.json` and `antigravity/settings.json`, its choices in `codex/config.toml`, and `codex/rules/cook.rules`, each only while the policy sets it, and owns `hooks.SessionStart` in `claude/settings.json` and `codex/hooks.json` and `cook-session-start` in `.agents/hooks.json`, which run `hooks/session-start` | Cook |
 | `adapters/<harness>/`, every other key and file | Settings such as `permissions.disableBypassPermissionsMode`, the other events under `hooks`, `env` and `[mcp_servers]`, written in the harness's own format | The team |
 | `runs/` | One overlay per run but the base, for each harness, and `runs/README.md`, which says what each run leaves to each person or the machine | Cook |
 | `bin/launch` | The launcher, which starts a run with its overlay and the flags for the choices it sets | Cook |
@@ -43,7 +43,7 @@ Cook's own options.
 | --- | --- | --- | --- |
 | Run | attended, worker, reviewer | Per session: plain `claude` or `codex` for the base run, the launcher for any run | `runs` in `permission/policy.yaml`, rendered to `adapters/` for the base and `runs/<run>/` for the others |
 | Approvals, containment, network | who answers a prompt; the harness sandbox or a container; network on or off | By a run that sets them; otherwise by each person or machine | A run's `approvals`, `contain` and `network`, or [personal settings](#personal-settings) |
-| Harness | Claude, Codex | Per person or loop runner | `adapters/<harness>/` |
+| Harness | Claude, Codex, Antigravity | Per person or loop runner | `adapters/<harness>/` |
 | Model | Opus, Sonnet, GPT | Per person, or per entry in a loop runner | Personal settings, the runner's configuration or `--model`, never the policy |
 
 ## Launching
@@ -57,9 +57,12 @@ run and what it leaves to each person or the machine.
 | --- | --- |
 | Claude | `.agents/bin/launch <run> claude [arguments...]` |
 | Codex | `.agents/bin/launch <run> codex [arguments...]` |
+| Antigravity | `.agents/bin/launch <run> antigravity [arguments...]` |
 
 A plain `claude` or `codex` loads the settings generated from the policy's base run, when it names one, and each
-person's own settings. A launched run loads them too, and its overlay wins where it sets a value. For example, with a
+person's own settings. Plain `agy` does not auto-load `.agents/adapters/antigravity/settings.json`, so start
+Antigravity through `.agents/bin/launch <run> antigravity` whenever the policy should apply. A launched run loads them
+too, and its overlay wins where it sets a value. For example, with a
 run `worker` that sets `approvals: none` and `contain: external`, `.agents/bin/launch worker claude -p "<task>"` runs
 inside the container it was started in, with Claude's sandbox off, and refuses every command the run does not allow.
 
@@ -92,8 +95,8 @@ the links in `.claude/` and `.codex/`, `runs/README.md` and `bin/launch`. Cookin
 
 Each person customizes in their harness's own settings, never in this directory. A choice the policy leaves out, for
 a plain session or a launched run, is decided there. `.claude/settings.local.json` holds one person's settings for
-this project; Claude writes "don't ask again" approvals there. `~/.claude/settings.json` and `~/.codex/config.toml`
-hold a person's settings for every project. This README recommends no value; for example, a person who wants Claude's
+this project; Claude writes "don't ask again" approvals there. `~/.claude/settings.json`, `~/.codex/config.toml` and
+`~/.gemini/antigravity-cli/settings.json` hold a person's settings for every project. This README recommends no value; for example, a person who wants Claude's
 auto mode writes, in `~/.claude/settings.json`:
 
 ```json

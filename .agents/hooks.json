@@ -1,0 +1,10 @@
+{
+  "cook-session-start": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "./hooks/session-start antigravity"
+      }
+    ]
+  }
+}
