@@ -47,29 +47,8 @@ recipes:
   - name: "io.github.lmarqs.cookbook:agents#seed"
     source: "io.github.lmarqs.cookbook:agents:0.0.0#seed"
     sha256: "dcf9ee0d76e7f5f53016abfd23f8d5c178e8a7bb6931de73117769c7ecf83877"
-    arguments:
-      "skill": ["agents-layout"]
-    owns:
-      files:
-        - ".agents/skills/agents-layout/SKILL.md"
-        - ".agents/skills/agents-layout/agents/openai.yaml"
-        - ".agents/skills/agents-layout/references/adopt.md"
-        - ".agents/skills/agents-layout/references/agents-md.md"
-        - ".agents/skills/agents-layout/references/antigravity.md"
-        - ".agents/skills/agents-layout/references/changes.md"
-        - ".agents/skills/agents-layout/references/claude.md"
-        - ".agents/skills/agents-layout/references/codex.md"
-        - ".agents/skills/agents-layout/references/design.md"
-        - ".agents/skills/agents-layout/references/glossary.md"
-        - ".agents/skills/agents-layout/references/investigate.md"
-        - ".agents/skills/agents-layout/references/memory.md"
-        - ".agents/skills/agents-layout/references/policy.md"
-        - ".agents/skills/agents-layout/references/review.md"
-        - ".agents/skills/agents-layout/references/subagents.md"
-        - ".agents/skills/agents-layout/scripts/check.sh"
-        - ".agents/skills/agents-layout/templates/AGENTS.template.md"
-        - ".agents/skills/agents-layout/templates/README.template.md"
-        - ".agents/skills/agents-layout/templates/policy.template.yaml"
+    arguments: {}
+    owns: {}
   - name: "io.github.lmarqs.cookbook:beads#tracker"
     source: "io.github.lmarqs.cookbook:beads:0.0.0#tracker"
     sha256: "1c7487d33dcc702e07de0e230592bfb521661b1db3bd8b1aa1c39fa8b125a262"
@@ -103,26 +82,6 @@ recipes:
           id: "io.github.lmarqs.cookbook:beads#viewer/viewer"
         - file: ".gitignore"
           id: "io.github.lmarqs.cookbook:beads#viewer/viewer"
-  - name: "io.github.lmarqs.cookbook:docs#layout"
-    source: "io.github.lmarqs.cookbook:docs:0.0.0#layout"
-    sha256: "f3a87192f70b6caf282ed91e042eec45cc49541c2358569aac4d9b926edf0745"
-    arguments:
-      "skills-root": [".agents/skills"]
-    owns:
-      files:
-        - ".agents/skills/docs-layout/SKILL.md"
-        - ".agents/skills/docs-layout/agents/openai.yaml"
-        - ".agents/skills/docs-layout/references/adopt.md"
-        - ".agents/skills/docs-layout/references/adr.md"
-        - ".agents/skills/docs-layout/references/api.md"
-        - ".agents/skills/docs-layout/references/architecture.md"
-        - ".agents/skills/docs-layout/references/features.md"
-        - ".agents/skills/docs-layout/references/glossary.md"
-        - ".agents/skills/docs-layout/references/map.md"
-        - ".agents/skills/docs-layout/references/observability.md"
-        - ".agents/skills/docs-layout/references/philosophy.md"
-        - ".agents/skills/docs-layout/references/runbooks.md"
-        - ".agents/skills/docs-layout/references/standards.md"
   - name: "io.github.lmarqs.cookbook:git#worktrees"
     source: "io.github.lmarqs.cookbook:git:4.2.0#worktrees"
     sha256: "f7423fc4a23e095201def4311c844448e8038c33a269028eff185c9a19d86130"

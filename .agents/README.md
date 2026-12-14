@@ -3,14 +3,12 @@
 Every coding agent in this repository reads the same knowledge and the same policy. The policy names the kinds of
 run the team uses, such as an attended session or an unattended worker, and what each may do. What else differs
 between two people or two sessions is what each one selects: the run, the harness, the model, and every choice the
-policy leaves to each person. The `agents-layout` skill in `skills/` explains the layout in full: where a change
-goes, how to adopt it, how to investigate an agent that misbehaves, and why it is shaped this way.
+policy leaves to each person.
 
 ## What lives where
 
-A file goes in one of [three places](skills/agents-layout/references/design.md#three-places-for-a-file): `.agents/`
-for what any harness can use, `adapters/<harness>/` for one harness's own files, and the links in `/.claude/` and
-`/.codex/`.
+Keep shared files in `.agents/` and harness-specific files in `adapters/<harness>/`. The `/.claude/` and
+`/.codex/` directories link to the files each harness reads.
 
 | Path | Holds | Decided by |
 | --- | --- | --- |
