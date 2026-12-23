@@ -126,8 +126,8 @@ check_links() {
       ok "$link is a tracked link that resolves"
     fi
   done
-  if [ "$links" -eq 0 ] && [ ! -f .agents/hooks.json ]; then
-    fail 'no links in .claude/ or .codex/ and no .agents/hooks.json' \
+  if [ "$links" -eq 0 ] && [ ! -f .agents/bin/launch ]; then
+    fail 'no links in .claude/ or .codex/ and no .agents/bin/launch' \
       'cook #connect with every harness the team uses, in the commit that seeds'
   fi
 }

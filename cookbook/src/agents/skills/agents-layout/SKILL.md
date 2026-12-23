@@ -31,11 +31,10 @@ Every file here has one owner. Most surprises come from editing a file someone e
 
 | Owner | Files | Changed by |
 | --- | --- | --- |
-| The team | `AGENTS.md`, `.agents/permission/policy.yaml`, `.agents/skills/`, `hooks/` with its own session-start scripts in `hooks/session-start.d/`, `memory/`, `agents/`, `.agents/README.md`, and every key in the adapter files that Cook does not own | Editing and committing, through review |
+| The team | `AGENTS.md`, `.agents/permission/policy.yaml`, `.agents/skills/`, `hooks/`, `memory/`, `agents/`, `.agents/README.md`, and every key in the adapter files that Cook does not own | Editing and committing, through review |
 | Cook | `.agents/skills/agents-layout/` | Cooking `io.github.lmarqs.cookbook:agents#seed` with a new release |
-| A tool's recipe | A script in `.agents/hooks/session-start.d/`, at the path the person names by a parameter of that recipe | Cooking that recipe with that parameter |
 | Cook | The renders: from the policy's base run, `permissions.allow`, `ask`, `deny`, `disableAutoMode`, `defaultMode` and `sandbox.enabled` in `.agents/adapters/claude/settings.json`, `approval_policy`, `approvals_reviewer`, `sandbox_mode` and `sandbox_workspace_write.network_access` in `.agents/adapters/codex/config.toml`, `.agents/adapters/codex/rules/cook.rules`, and `permissions.allow`, `ask`, `deny`, `agentMode`, `toolPermission` and `enableTerminalSandbox` in `.agents/adapters/antigravity/settings.json`, each only while the policy sets it; from its other runs, `.agents/runs/` and `.agents/bin/launch`; from `.agents/agents/`, `.agents/adapters/<harness>/agents/` | Cooking `io.github.lmarqs.cookbook:agents#connect` after a team file changes |
-| Cook | The wiring: `.agents/hooks/session-start` and `hooks.SessionStart` in `.agents/adapters/claude/settings.json`, `.agents/adapters/codex/hooks.json` and `cook-session-start` in `.agents/hooks.json`; the links in `.claude/` and `.codex/`; the `harnesses` section of `.gitignore` | Cooking `io.github.lmarqs.cookbook:agents#connect` |
+| Cook | The wiring: the links in `.claude/` and `.codex/`; the `harnesses` section of `.gitignore` | Cooking `io.github.lmarqs.cookbook:agents#connect` |
 | Each person | `.claude/settings.local.json` | Nobody else; Cook never writes it and git ignores it |
 | A loop runner | Its own configuration and the worktrees it creates | Whoever sets it up; it reads the layout through [the contract](references/design.md#worktrees-and-loop-runners) |
 
@@ -43,8 +42,7 @@ Cook's `io.github.lmarqs.cookbook:agents` recipes write the layout: `#seed` crea
 `#connect` renders the policy and makes the links. Commands here and in the references write the recipe version as
 `<version>`; use the one in `cook.lock`. `cook --help` lists Cook's options and commands, and
 `cook help io.github.lmarqs.cookbook:agents:<version>#<recipe>` prints a recipe's help with each parameter, its
-values and default, without running it. Read it before cooking with a parameter this skill does not show, such as
-`#connect`'s `--worktree-*`.
+values and default, without running it. Read it before cooking with a parameter this skill does not show.
 
 The layout cannot decide how people work; anyone can override it on their own machine. It guides: shared changes
 reach every agent when they go where every agent reads them, and personal ones stay out of the team's files.
@@ -66,9 +64,8 @@ Everything the team shares with agents, apart from `AGENTS.md` and the policy, g
 - **A subagent** is a helper with its own prompt that an agent delegates a task to. It is written once and rendered
   for each harness, so both run the same prompt.
 - **A hook** runs on a harness event, such as before a command or after an edit, with no agent deciding. The script
-  is shared; when it runs is set per harness, because the events and their input differ. Session start is the
-  exception: a script in `hooks/session-start.d/` that prints text reaches every connected harness as session
-  context, and gets the harness name as `$1`.
+  is shared; when it runs is set per harness, because the events and their input differ. Cook writes no
+  hook: every one is the team's.
 - **Memory** holds traps: what looks right in one area and is not, learned from a correction or a failure, that no
   other file owns.
   Most of what a session learns has another owner, and [references/memory.md](references/memory.md) routes each

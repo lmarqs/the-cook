@@ -3,11 +3,9 @@ version: 1
 recipes:
   - name: "io.github.lmarqs.cookbook:agents#connect"
     source: "io.github.lmarqs.cookbook:agents:0.0.0#connect"
-    sha256: "dcf9ee0d76e7f5f53016abfd23f8d5c178e8a7bb6931de73117769c7ecf83877"
+    sha256: "7902723cb01dd4df47d9f252b0b0e6ff08b3f4b92b6463b3561bb4d05bc4ac45"
     arguments:
       "harness": ["antigravity","claude","codex"]
-      "worktree-setup": [".worktrees/setup"]
-      "worktree-teardown": [".worktrees/teardown"]
     owns:
       sections:
         - file: ".agents/adapters/codex/rules/cook.rules"
@@ -20,23 +18,11 @@ recipes:
         - file: ".agents/adapters/antigravity/settings.json"
           path: ["permissions","deny"]
         - file: ".agents/adapters/claude/settings.json"
-          path: ["hooks","SessionStart"]
-        - file: ".agents/adapters/claude/settings.json"
-          path: ["hooks","WorktreeCreate"]
-        - file: ".agents/adapters/claude/settings.json"
-          path: ["hooks","WorktreeRemove"]
-        - file: ".agents/adapters/claude/settings.json"
           path: ["permissions","allow"]
         - file: ".agents/adapters/claude/settings.json"
           path: ["permissions","deny"]
-        - file: ".agents/adapters/codex/hooks.json"
-          path: ["hooks","SessionStart"]
-        - file: ".agents/hooks.json"
-          path: ["cook-session-start"]
       files:
         - ".agents/bin/launch"
-        - ".agents/hooks/session-start"
-        - ".agents/hooks/worktree"
         - ".agents/runs/README.md"
       links:
         - ".claude/settings.json"
@@ -46,7 +32,7 @@ recipes:
         - ".codex/rules"
   - name: "io.github.lmarqs.cookbook:agents#seed"
     source: "io.github.lmarqs.cookbook:agents:0.0.0#seed"
-    sha256: "dcf9ee0d76e7f5f53016abfd23f8d5c178e8a7bb6931de73117769c7ecf83877"
+    sha256: "7902723cb01dd4df47d9f252b0b0e6ff08b3f4b92b6463b3561bb4d05bc4ac45"
     arguments: {}
     owns: {}
   - name: "io.github.lmarqs.cookbook:beads#tracker"
@@ -93,6 +79,20 @@ recipes:
           id: "io.github.lmarqs.cookbook:git#worktrees/worktrees"
         - file: "AGENTS.md"
           id: "io.github.lmarqs.cookbook:git#worktrees/worktrees"
+  - name: "io.github.lmarqs.cookbook:orca#worktrees"
+    source: "io.github.lmarqs.cookbook:orca:0.0.0#worktrees"
+    sha256: "2f8143224606960d8b5d71ee441358b5e2c7580979dc76769b534739ad74e068"
+    arguments:
+      "worktree-setup": [".worktrees/setup"]
+      "worktree-teardown": [".worktrees/teardown"]
+    owns:
+      keys:
+        - file: "orca.yaml"
+          path: ["scripts","archive"]
+        - file: "orca.yaml"
+          path: ["scripts","setup"]
+        - file: "orca.yaml"
+          path: ["setupAgentStartupPolicy"]
   - name: "io.github.lmarqs.cookbook:ralph#ralph-tui"
     source: "io.github.lmarqs.cookbook:ralph:0.0.0#ralph-tui"
     sha256: "c8f1740146760eb860439171057bfd17d1ad711bd89e0920a4962a40629d7784"

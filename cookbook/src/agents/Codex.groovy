@@ -7,10 +7,9 @@ package io.github.lmarqs.cookbook.agents
  *
  * Top-level TOML keys in `config.toml`, and from the policy's base run `approval_policy`, `approvals_reviewer`,
  * `sandbox_mode` and `sandbox_workspace_write.network_access` only when it sets the matching choice; top-level JSON
- * keys and `hooks.SessionStart` alone in `hooks.json`, whose command hooks' printed
- * `hookSpecificOutput.additionalContext` Codex adds to the session; and rule files under `rules/`, `cook.rules` only
- * with a base; all in `.agents/adapters/codex/`. Connecting seeds an empty `config.toml` and `rules/.gitkeep`, and
- * always links `config.toml`, `hooks.json` and `rules` from `.codex/`, whatever Cook writes into them.
+ * keys in `hooks.json`; and rule files under `rules/`, `cook.rules` only with a base; all in
+ * `.agents/adapters/codex/`. Connecting seeds an empty `config.toml` and `hooks.json` and `rules/.gitkeep`, and always
+ * links `config.toml`, `hooks.json` and `rules` from `.codex/`, whatever Cook writes into them.
  * Codex reads `AGENTS.md` and `.agents/skills/` natively, and hook settings reach the shared hook scripts by their
  * paths, so no other link is needed. Command rules use the
  * Codex `prefix_rule` syntax: `prefix_rule(pattern = ["git", ["status", "diff"]], decision = "allow")`, where a nested
@@ -61,9 +60,6 @@ class Codex implements Harness {
   private Map<String, String> agentFiles = [:]
   private Map<String, String> overlays = [:]
   private boolean connected
-
-  /** The key path the session-start entry owns in `hooks.json`. */
-  private static final List<String> SESSION_START = ['hooks', 'SessionStart']
 
   /** The key path `network` owns in `config.toml`. */
   private static final List<String> NETWORK_ACCESS = ['sandbox_workspace_write', 'network_access']
@@ -187,29 +183,6 @@ class Codex implements Harness {
   }
 
   /**
-   * Sets `hooks.SessionStart` in `hooks.json` to one entry for `startup|resume|clear` that runs `dispatcher`, a path
-   * relative to this instance's directory, with the argument `codex`, and takes the `additionalContext` it prints.
-   * The command finds the path from the repository root through `git rev-parse --show-toplevel`, because Codex runs a
-   * relative hook path from the session's directory. The rest of `hooks` stays the team's.
-   */
-  void startSession(String dispatcher) {
-    def path = Path.of(directory, dispatcher).normalize()
-    hooks[SESSION_START] = [
-      [matcher: 'startup|resume|clear', hooks: [
-          [type: 'command',
-            command: "sh -c 'exec \"\$(git rev-parse --show-toplevel)/${path}\" codex'".toString(),
-            statusMessage: 'Loading session context']
-        ]]
-    ]
-  }
-
-  /** Returns false and sets nothing: Codex 0.160.1 has no hook event for creating or removing a worktree. */
-  @Override
-  boolean createWorktrees(String hook) {
-    false
-  }
-
-  /**
    * Adds a whole rule file with `body` under `.agents/adapters/codex/rules/`, replacing an earlier rule with the same
    * name. The name accepts letters, digits, underscores, dots and hyphens; empty names, `.` and `..` are rejected.
    */
@@ -241,6 +214,15 @@ class Codex implements Harness {
   @Seed(path = '.agents/adapters/codex/config.toml')
   String configSeed() {
     connected && !config ? '\n' : null
+  }
+
+  /**
+   * Seeds `.agents/adapters/codex/hooks.json` when absent, once connected and writing no key into it, as an empty
+   * object, which gives Codex no hook to review; never owned.
+   */
+  @Seed(path = '.agents/adapters/codex/hooks.json')
+  String hooksSeed() {
+    connected && !hooks ? '{}\n' : null
   }
 
   /** Seeds `.agents/adapters/codex/rules/.gitkeep` so Git keeps the rules directory, once connected; never owned. */
@@ -283,10 +265,7 @@ class Codex implements Harness {
     config ?: null
   }
 
-  /**
-   * Each supplied top-level key of `.agents/adapters/codex/hooks.json`, owned whole, when hooks keys are added, and
-   * `hooks.SessionStart` alone once a session-start dispatcher is set.
-   */
+  /** Each supplied top-level key of `.agents/adapters/codex/hooks.json`, owned whole, when hooks keys are added. */
   @Keys(path = '.agents/adapters/codex/hooks.json')
   Map hookKeys() {
     hooks ?: null

@@ -110,7 +110,7 @@ exit "${STUB_EXIT:-0}"
 
     connect(kitchen).commit()
 
-    assert new JsonSlurper().parse(new File(kitchen, SETTINGS)).keySet() == ['hooks'] as Set
+    assert new File(kitchen, SETTINGS).text == '{}\n'
     def worker = new JsonSlurper().parse(new File(kitchen, WORKER))
     assert worker.permissions == [
       allow: [
@@ -166,10 +166,7 @@ exit "${STUB_EXIT:-0}"
 
     connect(kitchen).commit()
 
-    // Withdrawing the whole old key drops the object, so the subkeys land in a new one after the hooks.
-    def permissions = (fixture('claude-settings.json') =~ /(?s)  "permissions": \{.*?\n  \}/)[0]
-    def hooks = (fixture('claude-settings.json') =~ /(?s)  "hooks": \{.*\n  \}/)[0]
-    assert settings.text == "{\n${hooks},\n${permissions}\n}\n"
+    assert settings.text == fixture('claude-settings.json')
     def owned = owned(kitchen)
     ['allow', 'deny'].each { assert new KeyTarget(SETTINGS, ['permissions', it]) in owned }
     assert !lock.text.contains('path: ["permissions"]\n')
@@ -279,9 +276,9 @@ go claude "$@"
         '[sandbox_workspace_write]\nnetwork_access = false\nwritable_roots = ["/tmp"]\n'
     def lock = new File(kitchen, 'cook.lock')
     def keys = ['["approval_policy"]', '["sandbox_mode"]', '["sandbox_workspace_write","network_access"]']
-    lock.text = lock.text.replace('      keys:\n', '      keys:\n' + keys.collect {
+    lock.text = lock.text.replace('      files:\n', '      keys:\n' + keys.collect {
       "        - file: \"${CONFIG}\"\n          path: ${it}\n"
-    }.join(''))
+    }.join('') + '      files:\n')
     assert owned(kitchen).count { it instanceof KeyTarget && it.file == CONFIG } == 3
 
     connect(kitchen, ['codex']).commit()
@@ -302,9 +299,9 @@ go claude "$@"
         '[sandbox_workspace_write]\nnetwork_access = false\n'
     def keys = ['["approval_policy"]', '["sandbox_mode"]', '["sandbox_workspace_write","network_access"]']
     def lock = new File(kitchen, 'cook.lock')
-    lock.text = lock.text.replace('      keys:\n', '      keys:\n' + keys.collect {
+    lock.text = lock.text.replace('      files:\n', '      keys:\n' + keys.collect {
       "        - file: \"${CONFIG}\"\n          path: ${it}\n"
-    }.join(''))
+    }.join('') + '      files:\n')
 
     connect(kitchen, ['codex']).commit()
 

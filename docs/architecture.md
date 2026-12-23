@@ -310,9 +310,9 @@ x64 and arm64 and macOS arm64 builds and their tests pass. A release publishes:
 
 - on GitHub, `the-cook-<version>-<platform>.tar.gz` for `linux-x64`, `linux-arm64` and `macos-arm64`, each a complete
   package with its `.sha256`;
-- on GitHub, the cookbook artifacts `io.github.lmarqs.cookbook:agents`, `:beads`, `:docs`, `:git`, `:hello` and
-  `:ralph`, each as `<artifact>-<version>.jar` with its `.sha256`, and `<artifact>-maven-metadata.xml`, the listing of
-  every release that carries the artifact's jar;
+- on GitHub, the cookbook artifacts `io.github.lmarqs.cookbook:agents`, `:beads`, `:docs`, `:git`, `:hello`,
+  `:orca` and `:ralph`, each as `<artifact>-<version>.jar` with its `.sha256`, and `<artifact>-maven-metadata.xml`,
+  the listing of every release that carries the artifact's jar;
 - in this repository, [`Formula/cook.rb`](../Formula/cook.rb), the Homebrew formula naming the release and the sha256
   of each package.
 

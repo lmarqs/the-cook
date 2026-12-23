@@ -40,16 +40,15 @@ option: ralph-tui then passes its default `--sandbox workspace-write`, which the
 `--permission-mode dontAsk`, which refuses every tool no allow rule lists, edits included, so that run allows a set
 holding `{claude: "Edit"}` and `{claude: "Write"}`, as the `edit` set of the policy's commented example does. Model and
 effort stay per entry. Without it the entries keep their own flags.
-`--worktree-root` names the directory, by its path from the repository root, under whose `ralph/`
-run worktrees go, as `io.github.lmarqs.cookbook:agents#connect --worktree-root` does for Claude Code's; `.worktrees` by
-default. `--worktree-setup` and `--worktree-teardown` each name a committed executable by its path from the repository
-root, outside `.ralph-tui/`; without them, `bin/run` runs no setup and `bin/clean` no teardown. `--worker-check` names
-one too, the check a task must pass to complete; without it, the worker refuses every task. `--tracker` is `beads` or
-`beads-bv`, run with `--epic`, or `json`, run with `--prd`, and repeats, with one of `beads` and `beads-bv` at most;
-`json` by default. It chooses the seeded prompts, the configuration's `tracker` line and the run flag the launcher
-offers. `beads-bv` is ralph-tui's beads tracker with `bv` picking each next bead of the epic. `--instructions` names a
-Markdown file by its path from the repository root, and repeats for each file; the file must exist. What it publishes
-for people, sessions and other recipes:
+`--worktree-root` names the directory, by its path from the repository root, under whose `ralph/` run worktrees go;
+`.worktrees` by default. `--worktree-setup` and `--worktree-teardown` each name a committed executable by its path from
+the repository root, outside `.ralph-tui/`; without them, `bin/run` runs no setup and `bin/clean` no teardown.
+`--worker-check` names one too, the check a task must pass to complete; without it, the worker refuses every task.
+`--tracker` is `beads` or `beads-bv`, run with `--epic`, or `json`, run with `--prd`, and repeats, with one of `beads`
+and `beads-bv` at most; `json` by default. It chooses the seeded prompts, the configuration's `tracker` line and the run
+flag the launcher offers. `beads-bv` is ralph-tui's beads tracker with `bv` picking each next bead of the epic.
+`--instructions` names a Markdown file by its path from the repository root, and repeats for each file; the file must
+exist. What it publishes for people, sessions and other recipes:
 
 | Name | What it is |
 | --- | --- |

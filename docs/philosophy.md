@@ -38,7 +38,7 @@ in the made-up `acme`:
 
 | Situation | What they cook |
 | --- | --- |
-| A team sets `acme/api` up so people and coding agents work in it together, and does it again for `acme/web` and `acme/infra` as projects multiply | The published `agents`, `git`, `docs` and `ralph` artifacts ([cookbook](../cookbook/README.md)) |
+| A team sets `acme/api` up so people and coding agents work in it together, and does it again for `acme/web` and `acme/infra` as projects multiply | The published `agents`, `git`, `docs`, `orca` and `ralph` artifacts ([cookbook](../cookbook/README.md)) |
 | One developer keeps many projects and wants the same setup in each, and the improvements made in one to reach the rest | The same artifacts, cooked from a `cook.lock` carried between projects |
 | A platform group standardises an organization through conventions no public cookbook holds | Its own recipes, cooked by path first and then from its own cookbook ([write a recipe](write-a-recipe.md)) |
 

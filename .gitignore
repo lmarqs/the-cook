@@ -1,7 +1,7 @@
 **/.gradle/
 **/build/
 # cook:begin io.github.lmarqs.cookbook:agents#connect/harnesses
-# io.github.lmarqs.cookbook:agents#connect --harness=antigravity --harness=claude --harness=codex --worktree-setup=.worktrees/setup --worktree-teardown=.worktrees/teardown
+# io.github.lmarqs.cookbook:agents#connect --harness=antigravity --harness=claude --harness=codex
 !/.claude/
 /.claude/*
 !/.claude/settings.json

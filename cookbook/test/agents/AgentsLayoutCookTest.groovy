@@ -18,10 +18,27 @@ import thecook.cookbook.KeyTarget
 
 import java.nio.file.Files
 import java.nio.file.Paths
-import java.nio.file.attribute.PosixFilePermissions
 
 class AgentsLayoutCookTest {
+  private static final String CONNECT = 'io.github.lmarqs.cookbook:agents:0.1.0#connect'
   private static final File TEMPLATES = new File(COOKBOOK, 'agents/skills/agents-layout/templates')
+  private static final String TEAM_HOOKS = '''\
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": ".agents/hooks/guard.sh"
+          }
+        ]
+      }
+    ]
+  }
+}
+'''
 
   @Rule public TemporaryFolder folder = new TemporaryFolder()
 
@@ -59,12 +76,8 @@ recipes:
       sections:
         - file: ".gitignore"
           id: "io.github.lmarqs.cookbook:agents#connect/harnesses"
-      keys:
-        - file: ".agents/adapters/claude/settings.json"
-          path: ["hooks","SessionStart"]
       files:
         - ".agents/bin/launch"
-        - ".agents/hooks/session-start"
         - ".agents/runs/README.md"
       links:
         - ".claude/settings.json"
@@ -303,8 +316,8 @@ recipes:
     }
     assert !new File(kitchen, '.agents/adapters/codex/rules/cook.rules').exists()
     def settings = new File(kitchen, '.claude/settings.json')
-    def json = new groovy.json.JsonSlurper().parse(settings) + [env: [CI: '1']]
-    json.hooks.Stop = [[hooks: [[type: 'command', command: '.agents/hooks/stop.sh']]]]
+    def json = new groovy.json.JsonSlurper().parse(settings) + [env: [CI: '1'],
+      hooks: [Stop: [[hooks: [[type: 'command', command: '.agents/hooks/stop.sh']]]]]]
     settings.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json)) + '\n'
     def config = new File(kitchen, '.codex/config.toml')
     config.append('\n[features]\nhooks = true\n')
@@ -320,103 +333,91 @@ recipes:
     }
   }
 
-  @Test void connectOwnsTheSessionStartDispatcherAndOneSessionStartKeyPerHarnessAndKeepsTheTeamsHooks() {
+  @Test void connectWritesNoHookAndKeepsTheTeamsHooksLinked() {
     def kitchen = kitchen()
     publishDirectory(kitchen, 'agents')
-    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [:]).commit()
-    def connect = { cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude', 'codex']]) }
+    def connect = { cook(kitchen, CONNECT, [harness: ['antigravity', 'claude', 'codex']]) }
     connect().commit()
 
-    def dispatcher = new File(kitchen, '.agents/hooks/session-start')
-    assert dispatcher.bytes == new File(COOKBOOK, 'agents/hooks/session-start').bytes
-    assert Files.getPosixFilePermissions(dispatcher.toPath()) == PosixFilePermissions.fromString('rwxr-xr-x')
-    def claudeSettings = new File(kitchen, '.agents/adapters/claude/settings.json')
-    def codexHooks = new File(kitchen, '.agents/adapters/codex/hooks.json')
-    def slurp = { File file -> new groovy.json.JsonSlurper().parse(file) }
-    def claudeCommand = [type: 'command', command: '"$CLAUDE_PROJECT_DIR"/.agents/hooks/session-start claude']
-    assert slurp(claudeSettings).hooks == [SessionStart: [[hooks: [claudeCommand]]]]
-    // Codex runs a relative hook path from the session's directory, so the command starts from the repository root.
-    def codexCommand = [type: 'command', statusMessage: 'Loading session context',
-      command: 'sh -c \'exec "$(git rev-parse --show-toplevel)/.agents/hooks/session-start" codex\'']
-    assert slurp(codexHooks) == [hooks: [SessionStart: [[matcher: 'startup|resume|clear', hooks: [codexCommand]]]]]
-    assert Files.readSymbolicLink(new File(kitchen, '.codex/hooks.json').toPath()).toString() ==
-    '../.agents/adapters/codex/hooks.json'
-    def owned = CookLock.parse(new File(kitchen, 'cook.lock').text).owned('io.github.lmarqs.cookbook:agents#connect')
-    assert new KeyTarget('.agents/adapters/claude/settings.json', ['hooks', 'SessionStart']) in owned
-    assert new KeyTarget('.agents/adapters/codex/hooks.json', ['hooks', 'SessionStart']) in owned
-
-    def preToolUse = [[matcher: 'Bash', hooks: [[type: 'command', command: '.agents/hooks/guard.sh']]]]
-    [claudeSettings, codexHooks].each { file ->
-      def json = slurp(file)
-      json.hooks.PreToolUse = preToolUse
-      file.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json)) + '\n'
-    }
-    def team = [claudeSettings.text, codexHooks.text]
-    assert connect().changes == []
-    assert [claudeSettings.text, codexHooks.text] == team
-
-    new CookbookDiscard(kitchen).propose(['io.github.lmarqs.cookbook:agents#connect']).commit()
-    assert !dispatcher.exists()
-    assert slurp(claudeSettings) == [hooks: [PreToolUse: preToolUse]]
-    assert slurp(codexHooks) == [hooks: [PreToolUse: preToolUse]]
-  }
-
-  @Test void theSessionStartDispatcherPrintsEveryScriptsOutputInNameOrderAsOneJsonEnvelope() {
-    def kitchen = kitchen()
-    publishDirectory(kitchen, 'agents')
-    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude']]).commit()
-    def dispatch = { String harness ->
-      def process = new ProcessBuilder('.agents/hooks/session-start', harness).directory(kitchen).start()
-      def output = process.inputStream.getText('UTF-8')
-      [process.waitFor(), output]
-    }
-    def scripts = new File(kitchen, '.agents/hooks/session-start.d')
-    assert !scripts.exists()
-    assert dispatch('claude') == [0, '']
-    scripts.mkdirs()
-    assert dispatch('claude') == [0, '']
-
-    new File(scripts, '20-text.sh').setText('printf \'quote " backslash \\\\ tab \\t end\\nsecond line\\n\'\n' +
-        'printf \'cr \\r ctl \\001 unit \\037 del \\177 utf8 \u00e9 \u2713\\n\'\n', 'UTF-8')
-    new File(scripts, '10-harness.sh').text = 'echo "harness $1"\n'
-    new File(scripts, '30-skipped.txt').text = 'echo never\n'
-    def (status, output) = dispatch('codex')
-
-    assert status == 0
-    assert new groovy.json.JsonSlurper().parseText(output) == [hookSpecificOutput: [hookEventName: 'SessionStart',
-        additionalContext: 'harness codex\nquote " backslash \\ tab \t end\nsecond line\n' +
-        'cr \r ctl \u0001 unit \u001f del \u007f utf8 \u00e9 \u2713']]
-
-    def agyOutput = new ProcessBuilder('sh', new File(kitchen, '.agents/hooks/session-start').path, 'antigravity')
-        .directory(kitchen)
-        .start()
-        .inputStream
-        .getText('UTF-8')
-    assert new groovy.json.JsonSlurper().parseText(agyOutput) == [injectSteps: [
-        [systemMessage: [systemMessage: 'harness antigravity\nquote " backslash \\ tab \t end\nsecond line\n' +
-            'cr \r ctl \u0001 unit \u001f del \u007f utf8 \u00e9 \u2713']]
-      ]]
-  }
-
-  @Test void connectsAntigravityWithoutSymlinksAndOwnsOnlyItsSessionStartHookKey() {
-    def kitchen = kitchen()
-    publishDirectory(kitchen, 'agents')
-    def hooksFile = new File(kitchen, '.agents/hooks.json')
-    hooksFile.parentFile.mkdirs()
-    hooksFile.text = '{"team-lint":{"PostToolUse":[{"matcher":"run_command","hooks":[{"command":"./lint.sh"}]}]}}\n'
-
-    def connected = cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['antigravity']])
-    connected.commit()
-
-    def hooks = new groovy.json.JsonSlurper().parse(hooksFile)
-    assert hooks['cook-session-start'] == [
-      SessionStart: [[type: 'command', command: './hooks/session-start antigravity']]
+    assert !new File(kitchen, '.agents/hooks.json').exists()
+    assert new File(kitchen, '.agents/hooks').list() == ['.gitkeep'] as String[]
+    def adapters = [
+      '.claude/settings.json': '.agents/adapters/claude/settings.json',
+      '.codex/hooks.json': '.agents/adapters/codex/hooks.json',
     ]
-    assert hooks['team-lint'] != null
-    assert !new File(kitchen, '.gitignore').exists()
-    assert !new File(kitchen, '.claude').exists()
-    assert !new File(kitchen, '.codex').exists()
-    assert cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['antigravity']]).changes == []
+    adapters.each { link, file ->
+      assert new File(kitchen, file).text == '{}\n'
+      assert Files.readSymbolicLink(new File(kitchen, link).toPath()).toString() == "../${file}"
+    }
+
+    adapters.each { link, file -> new File(kitchen, file).text = TEAM_HOOKS }
+    assert connect().changes == []
+    new CookbookDiscard(kitchen).propose(['io.github.lmarqs.cookbook:agents#connect']).commit()
+    adapters.each { link, file -> assert new File(kitchen, file).text == TEAM_HOOKS }
+  }
+
+  @Test void cookingOverAReleaseThatWroteHooksRemovesThemAndKeepsTheTeams() {
+    def kitchen = kitchen()
+    publishDirectory(kitchen, 'agents')
+    def connect = { cook(kitchen, CONNECT, [harness: ['antigravity', 'claude', 'codex']]) }
+    connect().commit()
+    def claude = new File(kitchen, '.agents/adapters/claude/settings.json')
+    def codex = new File(kitchen, '.agents/adapters/codex/hooks.json')
+    def antigravity = new File(kitchen, '.agents/hooks.json')
+    def scripts = ['.agents/hooks/session-start', '.agents/hooks/worktree'].collect { new File(kitchen, it) }
+    def lock = new File(kitchen, 'cook.lock')
+    def cooked = lock.text
+    def wrote = { Map team ->
+      def cooks = [[hooks: [[type: 'command', command: '.agents/hooks/session-start']]]]
+      claude.text = groovy.json.JsonOutput.toJson(
+          [hooks: team + [SessionStart: cooks, WorktreeCreate: cooks, WorktreeRemove: cooks]])
+      codex.text = groovy.json.JsonOutput.toJson([hooks: team + [SessionStart: cooks]])
+      antigravity.text = groovy.json.JsonOutput.toJson(['cook-session-start': [SessionStart: cooks]])
+      scripts*.text = '#!/bin/sh\n'
+      lock.text = cooked.replace('      files:\n        - ".agents/bin/launch"\n', '''\
+      keys:
+        - file: ".agents/adapters/claude/settings.json"
+          path: ["hooks","SessionStart"]
+        - file: ".agents/adapters/claude/settings.json"
+          path: ["hooks","WorktreeCreate"]
+        - file: ".agents/adapters/claude/settings.json"
+          path: ["hooks","WorktreeRemove"]
+        - file: ".agents/adapters/codex/hooks.json"
+          path: ["hooks","SessionStart"]
+        - file: ".agents/hooks.json"
+          path: ["cook-session-start"]
+      files:
+        - ".agents/bin/launch"
+        - ".agents/hooks/session-start"
+        - ".agents/hooks/worktree"
+''')
+      assert lock.text != cooked
+    }
+    def slurp = { File file -> new groovy.json.JsonSlurper().parse(file) }
+
+    wrote([:])
+    connect().commit()
+    assert [claude.text, codex.text] == ['{}\n', '{}\n']
+    assert !antigravity.exists()
+    assert !scripts.any { it.exists() }
+    assert lock.text == cooked
+
+    def team = new groovy.json.JsonSlurper().parseText(TEAM_HOOKS)
+    wrote(team.hooks)
+    connect().commit()
+    assert [claude, codex].collect { slurp(it) } == [team, team]
+    assert ['.claude/settings.json', '.codex/hooks.json'].every { new File(kitchen, it).exists() }
+    assert lock.text == cooked
+  }
+
+  @Test void connectsAntigravityWithoutSymlinksAndLeavesItsHooksToTheTeam() {
+    def kitchen = kitchen()
+    publishDirectory(kitchen, 'agents')
+    def connect = { cook(kitchen, CONNECT, [harness: ['antigravity']]) }
+    connect().commit()
+
+    ['.agents/hooks.json', '.gitignore', '.claude', '.codex'].each { assert !new File(kitchen, it).exists() }
+    assert connect().changes == []
 
     def run = runner(kitchen)
     assert run(['git', 'init', '-q'])[0] == 0
@@ -443,7 +444,6 @@ recipes:
       '.agents/agents/.gitkeep',
       '.agents/bin/launch',
       '.agents/hooks/.gitkeep',
-      '.agents/hooks/session-start',
       '.agents/memory/.gitkeep',
       '.agents/permission/policy.yaml',
       '.agents/runs/README.md',
@@ -485,21 +485,7 @@ recipes:
     assert !new groovy.json.JsonSlurper().parse(new File(kitchen, '.claude/settings.json')).containsKey('permissions')
     assert new File(kitchen, '.agents/adapters/codex/config.toml').text == '\n'
     assert new File(kitchen, '.agents/adapters/codex/rules').list() == ['.gitkeep'] as String[]
-    assert new File(kitchen, '.agents/adapters/claude/settings.json').text == '''{
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\\"$CLAUDE_PROJECT_DIR\\"/.agents/hooks/session-start claude"
-          }
-        ]
-      }
-    ]
-  }
-}
-'''
+    assert new File(kitchen, '.agents/adapters/claude/settings.json').text == '{}\n'
     def same = new CookbookCook(kitchen, repositories(kitchen)).propose([
       request('io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude', 'codex']]),
       request('io.github.lmarqs.cookbook:agents:0.1.0#seed', [skill: ['agents-layout']]),
@@ -508,18 +494,12 @@ recipes:
 
     def withoutCodex = cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude']])
     // The launcher drops the attended:codex case.
-    def codexFiles = [
-      '.agents/adapters/codex/hooks.json',
-      '.agents/bin/launch',
-      '.codex/config.toml',
-      '.codex/hooks.json',
-      '.codex/rules'
-    ]
+    def codexFiles = ['.agents/bin/launch', '.codex/config.toml', '.codex/hooks.json', '.codex/rules']
     assert withoutCodex.changes == codexFiles + ['.gitignore', 'cook.lock']
     withoutCodex.commit()
     assert !new File(kitchen, '.codex').exists()
     // Seeds are the team's once written, so the empty adapter files stay.
-    assert new File(kitchen, '.agents/adapters/codex').list() as Set == ['config.toml', 'rules'] as Set
+    assert new File(kitchen, '.agents/adapters/codex').list() as Set == ['config.toml', 'hooks.json', 'rules'] as Set
   }
 
   @Test void theLayoutCheckOnlyRecommendsOnAFreshSeedAndOnAFilledAgentsMdNamingWhatIsNotInTheTree() {
@@ -811,7 +791,6 @@ CLAUDE.local.md
       '.agents/adapters/codex/hooks.json',
       '.agents/adapters/codex/rules/.gitkeep',
       '.agents/bin/launch',
-      '.agents/hooks/session-start',
       '.agents/runs/README.md',
       '.claude/settings.json',
       '.claude/skills',
@@ -885,6 +864,7 @@ agents.connect([claude])
       '.agents/skills/agents-layout/templates/AGENTS.template.md',
       '.agents/skills/agents-layout/templates/README.template.md',
       '.agents/skills/agents-layout/templates/policy.template.yaml',
+      '.claude/settings.json',
       '.claude/skills',
       'cook.lock',
     ]
