@@ -55,6 +55,8 @@ before keeps its other keys and comments, and `cook check` reports a change once
 
 ## Traps
 
+- A script that is not executable cooks, and then fails in every worktree with `Permission denied`: `chmod +x` it and
+  commit the mode.
 - Orca runs these scripts for the worktrees it creates itself. For one made with `git worktree add`, by a coding agent's
   own worktree feature or by a loop runner, run the setup by hand, or name it where that tool takes one.
 - Orca reads `scripts.setup` from the new worktree's `orca.yaml` and `scripts.archive` from the main checkout's, so a

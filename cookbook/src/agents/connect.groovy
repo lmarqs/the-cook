@@ -165,7 +165,9 @@ Repeat the arguments on the opening line of the `harnesses` section in `.gitigno
 editing the policy, and after deleting `.claude/` or `.codex/` to recreate the links. A newer version rewrites the
 keys, links, files and sections it owns; the team's keys and the seeded files stay as they are. A release up to 15
 wrote a session-start hook for every harness and, with a `--worktree-*` param, Claude Code's worktree hooks: cooking a
-newer one removes them and their scripts, and keeps the team's hooks. `cook update` refuses a `--worktree-*` argument
+newer one removes them and their scripts, and keeps the team's hooks. A script the team put in
+`.agents/hooks/session-start.d/` stays and stops running: call it from a `SessionStart` hook of the team's own, in the
+format each harness reads, which the `agents-layout` skill describes. `cook update` refuses a `--worktree-*` argument
 the lock records, so cook with the `--harness` arguments alone, and `io.github.lmarqs.cookbook:orca:<version>#worktrees`
 to have Orca run the setup and teardown. Under `cook check`, an overlay, a launcher case, a choice key or `cook.rules`
 shows as a change once the policy gains the run, the choice or the rules, until the recipe is cooked again.

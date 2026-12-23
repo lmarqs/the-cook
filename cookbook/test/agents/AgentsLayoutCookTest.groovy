@@ -428,6 +428,30 @@ recipes:
     assert !checked[1].contains('FAIL')
   }
 
+  @Test void theLayoutCheckFailsForEachConnectedHarnessWithoutLinks() {
+    def kitchen = kitchen()
+    publishDirectory(kitchen, 'agents')
+    cook(kitchen, CONNECT, [harness: ['antigravity', 'claude', 'codex']]).commit()
+    cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#seed', [skill: ['agents-layout']]).commit()
+    def run = runner(kitchen)
+    assert run(['git', 'init', '-q'])[0] == 0
+    def failures = {
+      assert run(['git', 'add', '-A'])[0] == 0
+      def (status, output) = run(['sh', '.agents/skills/agents-layout/scripts/check.sh'])
+      def lines = output.readLines().findAll { it.startsWith('FAIL ') }
+      def failed = lines*.replaceFirst(/ -- .*/, '')
+      assert status == (failed ? 1 : 0) : output
+      failed
+    }
+    assert failures() == []
+
+    assert run(['rm', '-r', '.codex'])[0] == 0
+    assert failures() == ['FAIL codex is connected and .codex/ has no link']
+
+    assert run(['rm', '-r', '.claude'])[0] == 0
+    assert failures() == ['claude', 'codex'].collect { "FAIL ${it} is connected and .${it}/ has no link".toString() }
+  }
+
   @Test void composesConnectAndTheSeedInOneInvocation() {
     def kitchen = kitchen()
     publishDirectory(kitchen, 'agents')
