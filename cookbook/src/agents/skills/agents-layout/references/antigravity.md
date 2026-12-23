@@ -11,7 +11,7 @@ from its official documentation and schema (`https://antigravity.google/schemas/
 | --- | --- |
 | `AGENTS.md` | The instructions, natively (cumulative with `GEMINI.md`; `GEMINI.md` does not hide `AGENTS.md`) |
 | `.agents/skills/` | Skills, natively |
-| `.agents/hooks.json` | Lifecycle hooks, natively; Cook owns only the `cook-session-start` key |
+| `.agents/hooks.json` | Lifecycle hooks, natively; the team's |
 | `.agents/agents/<name>.md` | Shared subagents, natively (`name`, `description` and the prompt; unknown keys such as `claude` and `codex` are ignored) |
 | `.agents/adapters/antigravity/settings.json` | Base-run settings, loaded only when started through `.agents/bin/launch <base> antigravity` (`--settings`) |
 | `.agents/runs/<run>/antigravity/settings.json` | Full effective settings for `<run>`, passed via `--settings` by `.agents/bin/launch <run> antigravity` |
@@ -42,10 +42,9 @@ settings for that session only, without saving it.
 
 ## Hooks
 
-`#connect` owns only the top-level `"cook-session-start"` key in `.agents/hooks.json`, running
-`./hooks/session-start antigravity`. Antigravity runs hook commands with the working directory set to the directory
-containing `hooks.json` (`.agents/`), so the relative path works from any subdirectory or worktree. When invoked with
-`antigravity`, the dispatcher prints `{"injectSteps":[{"systemMessage":{"systemMessage":"..."}}]}`, the protojson
-envelope Antigravity's `SessionStart` hook expects. Every other named hook in `.agents/hooks.json` stays the team's.
+The hooks in `.agents/hooks.json` are the team's: `#connect` writes none. Antigravity runs hook commands with the
+working directory set to the directory containing `hooks.json` (`.agents/`), so a relative path such as
+`./hooks/<script>` works from any subdirectory or worktree. Its `SessionStart` hook takes session context as
+`{"injectSteps":[{"systemMessage":{"systemMessage":"..."}}]}`.
 
-Antigravity 1.5.22 has no worktree hook events (`--worktree-*` still requires `--harness=claude`).
+Antigravity 1.6.2 has no worktree hook event.

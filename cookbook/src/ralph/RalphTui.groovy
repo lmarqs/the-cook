@@ -67,10 +67,9 @@ package io.github.lmarqs.cookbook.ralph
  * ## With other models
  *
  * None: ralph-tui names the other tools only by path. Run worktrees follow `io.github.lmarqs.cookbook:git#worktrees`'s
- * rule `.worktrees/<branch>` by default, and `worktreeRoot` moves them as `io.github.lmarqs.cookbook:agents#connect
- * --worktree-root` moves Claude Code's; the launcher runs a setup file only when `setup` names one, such as that
- * recipe's `.worktrees/setup`; `--worker-run` calls the launcher `io.github.lmarqs.cookbook:agents#connect`
- * writes.
+ * rule `.worktrees/<branch>` by default, and `worktreeRoot` moves them; the launcher runs a setup file only when
+ * `setup` names one, such as that recipe's `.worktrees/setup`; `--worker-run` calls the launcher
+ * `io.github.lmarqs.cookbook:agents#connect` writes.
  */
 @Ingredient
 class RalphTui {

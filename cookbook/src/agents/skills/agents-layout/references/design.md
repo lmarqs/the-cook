@@ -151,33 +151,26 @@ only while it writes it: the base run's `permissions.allow`, `ask`, `deny`, `dis
 `sandbox.enabled` for Claude, each a key of its own; `approval_policy`, `approvals_reviewer`, `sandbox_mode`,
 `sandbox_workspace_write.network_access` and `cook.rules` for Codex, each only when the base run sets it; and the whole
 files under `.agents/runs/` and `.agents/bin/launch`. `permissions.disableBypassPermissionsMode`, `sandbox.network` and
-every key no choice sets stay the team's. The one other key it owns is the session-start hook, `hooks.SessionStart` in
-both harnesses, which runs the dispatcher `.agents/hooks/session-start` (see [the next
-section](#tools-that-add-session-context)). The other hook events, `env`, MCP servers and every other key stay in the
+every key no choice sets stay the team's. Hooks, `env`, MCP servers and every other key stay in the
 harness's own file, in its own format, and cooking keeps them. A shared format for those would need a translation per
 harness for no gain, and an input file per harness would only move the same keys one step further from where the harness
 reads them.
 
-## Tools that add session context
+## Cook writes no hook
 
-Tools such as an issue tracker want to tell every agent something as its session starts. Each harness takes that
-context from a session-start hook, and each keeps those hooks in one key: Claude in `hooks.SessionStart` of its
-settings, Codex in `hooks.SessionStart` of `hooks.json`. Cook owns a key whole, so if every tool's recipe wrote that
-key, the last one cooked would remove the others, and each tool would need to know both harnesses' formats.
+A hook runs a command on a person's machine, so Codex has each person review every project hook, and again after each
+change to it. A hook Cook wrote for every repository would ask for that review where the team set up no hook. So
+`#connect` writes none, seeds an empty hook file where a harness needs one to link, and leaves every event to the
+team.
 
-So `#connect` owns the key in each harness and points it at one dispatcher, `.agents/hooks/session-start`. The
-dispatcher runs every `.agents/hooks/session-start.d/*.sh` in name order, with the harness name as `$1`, and prints
-their joined output once, as `{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"<text>"}}`,
-which Claude Code 2.1.306 and Codex 0.160.1 both add to the session (tested). A tool's recipe writes one script there
-when the person names its path by a parameter of that recipe, never because it finds the directory, and the team
-writes its own beside them; none of them learns a harness format, and none collides with another. The
-dispatcher encodes the JSON with `sh` and `awk` alone, so the layout adds no dependency such as `jq` or Python; the
-encoding round-trips quotes, backslashes, control characters and UTF-8 under dash and bash, with gawk and mawk
-(tested).
+One dispatcher that `#connect` wired into every harness, running each script in a shared directory, would let a tool add
+session context without learning any harness's format. It loses because every repository pays the review for it, whether
+or not a script is there, and wiring it only when a script exists would make the output depend on files the recipe does
+not own.
 
-Each harness reaches the dispatcher its own way, and Codex runs it only while its hook entry is trusted, or under
-`--dangerously-bypass-hook-trust`:
-[claude.md](claude.md#hooks), [codex.md](codex.md#hooks) and [codex.md](codex.md#trust).
+Preparing a worktree is not a hook here either. Claude Code alone has events for creating and removing one, so a hook
+would prepare its worktrees and no other harness's. What creates the worktree runs the setup instead, such as Orca,
+which `io.github.lmarqs.cookbook:orca#worktrees` configures, or a loop runner.
 
 ## Choices are optional, consistency is enforced
 
@@ -307,14 +300,14 @@ tested here. "Not verified" marks what the sources did not show:
 
 | Runner | Worktrees | Copies or setup | Launches by default | Launch configurable through | Source |
 | --- | --- | --- | --- | --- | --- |
-| Claude Code `--worktree` | `.claude/worktrees/<name>/`; a `WorktreeCreate` hook replaces it, and `#connect` with a `--worktree-*` param writes one that uses `<root>/<branch>`, `.worktrees/<name>` by default | `.worktreeinclude`; with that hook, the `--worktree-setup` executable | Itself | Not applicable | [docs](https://code.claude.com/docs/en/worktrees) |
+| Claude Code `--worktree` | `.claude/worktrees/<name>/`; a `WorktreeCreate` hook the team writes replaces it | `.worktreeinclude`; with that hook, what it runs | Itself | Not applicable | [docs](https://code.claude.com/docs/en/worktrees) |
 | Codex `--worktree` | `$CODEX_HOME/worktrees` | `.worktreeinclude` in the app; setup scripts, key not verified | Itself | Not applicable | [docs](https://learn.chatgpt.com/docs/environments/git-worktrees) |
 | ralph-tui 0.12 | `../.ralph-worktrees/<project>/` in its code, `.ralph-tui/worktrees` in its docs; `[parallel].worktreeDir` | Its own configuration only | Claude with `--dangerously-skip-permissions`; `codex exec --full-auto`, an option `codex exec` rejects (tested) | `command`, `defaultFlags`, `skipPermissions`, `fullAuto` | [docs](https://ralph-tui.com/docs/parallel/configuration) |
 | Conductor | `~/conductor/workspaces/<repo>/<workspace>` | `.worktreeinclude` or `file_include_globs`; `[scripts] setup` | Not verified | Not verified | [docs](https://conductor.build/docs/concepts/git-worktrees) |
 | claude-squad | `~/.claude-squad/worktrees/` | None | `claude` in tmux; `--autoyes` answers prompts | `-p <program>` | [source](https://github.com/smtg-ai/claude-squad) |
 | Gastown | `~/gt/<rig>/polecats/<name>/rig/` | `.runtime/setup-hooks/*` | Claude with `--dangerously-skip-permissions`; Codex with `--dangerously-bypass-approvals-and-sandbox` | `gt config agent set` | [source](https://github.com/gastownhall/gastown) |
 | Scion | `.scion/agents/<name>/workspace`, in a container | `provision.py` | Claude with `--dangerously-skip-permissions`; Codex with `danger-full-access` and the bypass flag | Harness bundles | [source](https://github.com/GoogleCloudPlatform/scion) |
-| Orca | `~/orca/workspaces/<repo>/<name>`, or `workspaceDir` | `.worktreeinclude`, literal paths; `worktree.sharedDirectories` | Bypass flags; "Manual" clears them | An arguments field | [source](https://github.com/stablyai/orca) |
+| Orca | `~/orca/workspaces/<repo>/<name>`, or `workspaceDir` | `.worktreeinclude`, literal paths; `worktree.sharedDirectories`; `scripts.setup` in `orca.yaml` | Bypass flags; "Manual" clears them | An arguments field | [source](https://github.com/stablyai/orca) |
 | paperclip | `.paperclip/worktrees`, or `worktreeParentDir` | `provisionCommand` | Skip permissions and bypass, on by default | Strategy options | [source](https://github.com/paperclipai/paperclip) |
 | vibe-kanban | `vibe-kanban/worktrees` in the system's temporary directory | `copy_files`, `setup_script` | `dangerously_skip_permissions: true`; Codex with `danger-full-access` | Profiles | [source](https://github.com/BloopAI/vibe-kanban) |
 | Crystal | `<repo>/worktrees` | None found | Claude with `--dangerously-skip-permissions` | A mode per project | [source](https://github.com/stravu/crystal) |

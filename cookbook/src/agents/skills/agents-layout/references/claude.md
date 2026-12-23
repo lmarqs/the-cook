@@ -103,11 +103,9 @@ command `--allowedTools` allowed (tested on 2.1.341).
 
 ## Hooks
 
-`#connect` owns `hooks.SessionStart` in the settings. Its command starts from `$CLAUDE_PROJECT_DIR`, runs the dispatcher
-`.agents/hooks/session-start` with the argument `claude`, and Claude adds the `additionalContext` it prints to the
-session (tested with 2.1.306). With a `--worktree-*` param, `#connect` also owns `hooks.WorktreeCreate` and
-`hooks.WorktreeRemove`, which cover the worktrees Claude Code itself creates; its help lists their limits. Every other
-event under `hooks` is the team's.
+Every hook in the settings is the team's: `#connect` writes none. A command that starts from `$CLAUDE_PROJECT_DIR`, such
+as `"$CLAUDE_PROJECT_DIR"/.agents/hooks/<script>`, finds the script from any directory, and Claude adds the
+`hookSpecificOutput.additionalContext` a `SessionStart` hook prints to the session (tested with 2.1.306).
 
 ## Worktrees
 

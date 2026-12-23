@@ -94,10 +94,9 @@ path and shared by its worktrees:
   `hooks.state."<path>/.codex/hooks.json:session_start:0:0".trusted_hash = "sha256:<hash>"`, and runs a hook only
   while its content matches that hash. A repository at a new path runs none of its hooks, a clone trusted as a project
   included, and an entry that changed since it was trusted runs nowhere, until someone trusts it again. `codex exec`
-  skips both without a warning. So a cook that changes `hooks.SessionStart`, such as the first one in a repository
-  whose team had its own entry, turns the session start off in every person's Codex until each of them trusts it
-  again. codex-cli 0.160.1 has no command that trusts hooks: start `codex` interactively in the main checkout and
-  accept the hook review. `--dangerously-bypass-hook-trust` runs the hooks for one run.
+  skips both without a warning. So a commit that adds or changes a hook leaves it off in every person's Codex until
+  each of them trusts it. codex-cli 0.160.1 has no command that trusts hooks: start `codex` interactively in the main
+  checkout and accept the hook review. `--dangerously-bypass-hook-trust` runs the hooks for one run.
 
 To check a checkout, run `codex exec --sandbox read-only "<any prompt>" </dev/null 2>err.log` there, without the
 bypass flag: a trusted `SessionStart` prints `hook: SessionStart` and `hook: SessionStart Completed` to `err.log`, an
@@ -105,11 +104,12 @@ untrusted one neither.
 
 ## Hooks
 
-`#connect` owns `hooks.SessionStart` in `hooks.json`. Codex runs a relative hook command from the session's
-directory, so a session started in a subdirectory fails to find `.agents/hooks/session-start` (tested); the command
-starts from `git rev-parse --show-toplevel` instead, runs the dispatcher with the argument `codex`, and Codex adds the
-`additionalContext` it prints to the session (tested). codex-cli 0.160.1 has no hook event for creating or removing a
-worktree. Every other event under `hooks` is the team's.
+Every hook in `hooks.json` is the team's: `#connect` seeds the file as an empty object, which gives Codex nothing to
+review, and links it. Codex runs a relative hook command from the session's directory, so a session started in a
+subdirectory fails to find `.agents/hooks/<script>` (tested); start the command from the root instead, as
+`sh -c 'exec "$(git rev-parse --show-toplevel)/.agents/hooks/<script>"'`. Codex adds the
+`hookSpecificOutput.additionalContext` a `SessionStart` hook prints to the session (tested). codex-cli 0.179.0 has no
+hook event for creating or removing a worktree.
 
 ## Worktrees
 

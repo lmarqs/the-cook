@@ -10,9 +10,7 @@ package io.github.lmarqs.cookbook.agents
  * `.agents/permission/policy.yaml`; skill file trees under `.agents/skills/`, each with `SKILL.md` and its supporting
  * resources; the shared directories `.agents/skills/`, `.agents/hooks/`, `.agents/memory/` and `.agents/agents/`,
  * described in `.agents/README.md`; one Markdown file per shared subagent under `.agents/agents/`, front matter with
- * `name`, `description` and a `claude` and a `codex` map, then the prompt; the POSIX `sh` dispatcher
- * `.agents/hooks/session-start`, which turns the output of the scripts in `.agents/hooks/session-start.d/` into the
- * JSON session context Claude Code 2.1.306, Codex 0.160.1 and Antigravity 1.5.22 take; the POSIX `sh` launcher
+ * `name`, `description` and a `claude` and a `codex` map, then the prompt; the POSIX `sh` launcher
  * `.agents/bin/launch`, which starts each run of the policy on Claude Code 2.1.302, codex-cli 0.171.0 or Antigravity
  * CLI 1.5.22 or later with the flags the run sets and its overlay, which each harness writes under
  * `.agents/runs/<run>/<harness>/`; and the Markdown summary `.agents/runs/README.md`, which says what each run leaves
@@ -42,9 +40,8 @@ package io.github.lmarqs.cookbook.agents
  *
  * `Harness` models, such as `Claude`, `Codex` and `Antigravity` in this artifact or a harness from another cookbook,
  * translate the shared policy and paths into their own native files.
- * Agents owns the shared layout and computes the relative paths it passes to each harness, the session-start
- * dispatcher's included. A tool's recipe adds session context by a script in `.agents/hooks/session-start.d/`, at the
- * path the person names by a parameter of that recipe, never a harness's session-start key.
+ * Agents owns the shared layout and computes the relative paths it passes to each harness. It writes no hook: the
+ * hooks in each harness's settings are the team's.
  */
 @Ingredient
 class Agents {
@@ -54,18 +51,6 @@ class Agents {
   /** The harnesses this artifact supports, by name. */
   static final List<String> HARNESSES = ['claude', 'codex', 'antigravity']
 
-  /**
-   * The session-start dispatcher each connected harness runs at session start; it runs every script in
-   * `.agents/hooks/session-start.d/`.
-   */
-  static final String SESSION_START = '.agents/hooks/session-start'
-
-  /** The hook Claude Code runs to create and remove its worktrees, once a worktree root is named. */
-  static final String WORKTREE_HOOK = '.agents/hooks/worktree'
-  /** The worktree hook's settings when their `--worktree-*` params are not given. */
-  static final Map<String, String> WORKTREE_DEFAULTS = [root: '.worktrees', base: 'fresh', fetch: 'stale',
-    remote: 'origin']
-
   /** The seeded files' templates, inside the `agents-layout` skill so a review can compare the seeds with them. */
   static final String TEMPLATES = 'skills/agents-layout/templates'
 
@@ -74,8 +59,6 @@ class Agents {
   private boolean instructionsUsed = false
   private boolean policyUsed = false
   private boolean layoutUsed = false
-  private boolean sessionStarted = false
-  private Map<String, String> worktreeSettings = [:]
   private List<Harness> ignoredHarnesses = []
   private List<Harness> permitted = []
   private Policy permittedPolicy
@@ -151,8 +134,7 @@ class Agents {
   /**
    * Points each harness at the shared directories, by paths relative to where it sits: every directory once the layout
    * is seeded, otherwise `.agents/skills` once skills are added. Each harness reads `AGENTS.md` natively. Once the
-   * layout is seeded, also makes each harness run the session-start dispatcher at session start. Call it after adding
-   * skills.
+   * layout is seeded, also gives each harness the shared subagents. Call it after adding skills.
    */
   void connect(Collection<Harness> harnesses) {
     def shared = layoutUsed ? DIRECTORIES : skills ? ['skills'] : []
@@ -171,37 +153,6 @@ class Agents {
 
     def agents = subagents()
     harnesses.each { it.shareAgents(agents) }
-
-    sessionStarted = true
-    harnesses.each { it.startSession(reach(it, SESSION_START)) }
-  }
-
-  /**
-   * Has each harness that can run worktree hooks create and remove its worktrees through `.agents/hooks/worktree`, once
-   * `settings` gives any value, each keyed by its `--worktree-*` param's name: `root`, the directory holding each
-   * worktree at `<root>/<branch-prefix><name>` on the branch of that path; `setup`, run from a new worktree's root, and
-   * `teardown`, run before removing one, each a path from the repository root; `base`, `fresh` or `head`, where a new
-   * branch starts; `fetch`, `stale`, `always` or `never`, when the hook fetches `remote`; and `branch-prefix`. A null
-   * value takes its default from `WORKTREE_DEFAULTS`, or none. Refuses any value when no harness runs worktree hooks.
-   */
-  void worktrees(Collection<Harness> harnesses, Map<String, String> settings) {
-    def given = settings.findAll { name, value -> value != null }
-
-    if (!given) {
-      return
-    }
-
-    def hooked = harnesses.findAll { it.createWorktrees(reach(it, WORKTREE_HOOK)) }
-
-    if (!hooked) {
-      def first = given.entrySet().first()
-      throw new IllegalArgumentException("--worktree-${first.key}=${first.value} needs a harness that runs worktree " +
-      'hooks\n' +
-      '  Claude Code runs them; Codex 0.160.1 and Antigravity 1.5.22 have no worktree hook event\n' +
-      '  add --harness=claude')
-    }
-
-    worktreeSettings = WORKTREE_DEFAULTS + given
   }
 
   /**
@@ -295,40 +246,6 @@ class Agents {
     }
 
     ((ignoredBy ? ["# ${ignoredBy}"] : []) + lines)*.toString()
-  }
-
-  /**
-   * `.agents/hooks/session-start`, executable, once harnesses are connected to a seeded layout: run as
-   * `session-start <harness>`, it runs every `.agents/hooks/session-start.d/*.sh` in name order with the harness name
-   * as `$1` and prints their joined output as `hookSpecificOutput.additionalContext` for Claude Code and Codex, or
-   * `injectSteps` with a `systemMessage` for Antigravity, in one JSON object; it needs only `sh` and `awk`, and prints
-   * nothing for no output.
-   */
-  @File(path = '.agents/hooks/session-start', mode = '0755')
-  String sessionStartDispatcher() {
-    sessionStarted ? resource('hooks/session-start') : null
-  }
-
-  /**
-   * `.agents/hooks/worktree`, executable, once `worktrees` is given a setting: run as `worktree create` with Claude
-   * Code's `WorktreeCreate` input, it reuses or adds the worktree `<root>/<branch-prefix><name>` under the main
-   * checkout on the branch of that path, a new one starting where `base` says, runs the setup there and prints the
-   * worktree's path, or removes the worktree when the setup fails; run as `worktree remove` with `WorktreeRemove`'s
-   * input, it runs the teardown, keeping the worktree when that fails, removes the worktree, and deletes its branch
-   * once every patch on it is on `HEAD` or the remote's default branch; run as `worktree prune`, it removes the same
-   * way each worktree it created that is unlocked, clean, landed and unchanged for `--older-than` hours, 24 by
-   * default, and keeps the others. A setup or teardown committed on the main checkout's `HEAD` but missing from the
-   * worktree is skipped. The settings are shell-quoted into its variables; it needs only `sh`, `sed`, `find` and `git`.
-   */
-  @File(path = '.agents/hooks/worktree', mode = '0755')
-  String worktreeHook() {
-    if (!worktreeSettings) {
-      return null
-    }
-
-    worktreeSettings.findAll { name, value -> value }.inject(resource('hooks/worktree')) { String script, name, value ->
-      script.replace("\n${name.replace('-', '_')}=''\n", "\n${name.replace('-', '_')}=${shellQuoted(value)}\n")
-    }
   }
 
   /**
@@ -433,10 +350,6 @@ class Agents {
     words.size() == 1 ? words[0] : "${words[0..-2].join(', ')} and ${words[-1]}"
   }
 
-  private static String shellQuoted(String value) {
-    "'${value.replace("'", "'\\''")}'"
-  }
-
   private String keep() {
     layoutUsed ? '' : null
   }
@@ -517,22 +430,10 @@ interface Harness {
   void readDirectories(Map<String, String> paths)
 
   /**
-   * Makes the harness run `dispatcher`, a path relative to its directory, with its own name as the only argument at the
-   * start of every session, and take what it prints as session context.
-   */
-  void startSession(String dispatcher)
-
-  /**
    * Renders each shared subagent in the harness's own format, beside its other adapter files, and links the harness's
    * agent directory to them; renders nothing when `agents` is empty.
    */
   void shareAgents(List<Subagent> agents)
-
-  /**
-   * Makes the harness create and remove its worktrees by running `hook`, a path relative to its directory, with
-   * `create` or `remove`, and returns true; returns false and sets nothing when the harness has no worktree hook event.
-   */
-  boolean createWorktrees(String hook)
 
   /** Paragraphs for the top of `.agents/runs/README.md` before the run list; empty when the harness needs none. */
   List<String> getRunsNotes()

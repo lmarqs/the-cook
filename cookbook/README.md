@@ -1,19 +1,18 @@
 # Cookbook
 
 This directory shows the shape of recipes and ingredients. Cook runs the `agents`, `beads`, `git`, `docs`,
-`ralph` and `hello` artifacts.
+`orca`, `ralph` and `hello` artifacts.
 
 ## What runs today
 
-The `agents`, `beads`, `git`, `docs` and `ralph` artifacts set a repository up for several coding agents and people
-at once. Each recipe's help, read with `cook help <coordinates>`, says what it writes.
+The `agents`, `beads`, `git`, `docs`, `orca` and `ralph` artifacts set a repository up for several coding agents and
+people at once. Each recipe's help, read with `cook help <coordinates>`, says what it writes.
 
 | Need | What runs | Read |
 | --- | --- | --- |
 | One set of instructions and permissions for every harness | `agents#seed` creates `AGENTS.md` and `.agents/permission/policy.yaml`. `agents#connect` renders the policy's base run into Claude Code's, Codex's and Antigravity's shared settings, an overlay for each other run, and `.agents/bin/launch`, which starts a run on any connected harness | [agents](src/agents/README.md) |
 | A fresh clone, a cloud session or CI that reads the setup without cooking | The `.claude/` and `.codex/` links into `.agents/` are committed, so a fresh checkout already holds each harness's settings, hooks and skills, and each harness reads `AGENTS.md` natively | [agents](src/agents/README.md) |
-| Context when a session starts | Both harnesses run `.agents/hooks/session-start`, which adds the output of each `session-start.d/*.sh` to the session | [agents](src/agents/README.md) |
-| A worktree for each agent | `git#worktrees` ignores `.worktrees/`, states the rule `.worktrees/<branch>` in `AGENTS.md` and seeds the `setup` and `teardown` scripts the team fills in. `agents#connect --worktree-setup=...` wires Claude Code's worktree hooks: a new worktree runs setup and is removed when setup fails, and removing one runs teardown and deletes its branch only once every commit on it has landed | [worktrees](src/git/worktrees.groovy), [connect](src/agents/connect.groovy) |
+| A worktree for each agent | `git#worktrees` ignores `.worktrees/`, states the rule `.worktrees/<branch>` in `AGENTS.md` and seeds the `setup` and `teardown` scripts the team fills in. `orca#worktrees` has Orca run them in the worktrees it creates and removes, for whichever agent it starts there | [git](src/git/worktrees.groovy), [orca](src/orca/worktrees.groovy) |
 | A shared or personal task graph | `beads#tracker` owns five native policy keys and root ignores, with `--share=team` by default or `--share=clone` for local-only tasks. After cooking, native Beads bootstraps and synchronizes task history separately from source commits | [beads](src/beads/README.md), [tracker help](src/beads/tracker.groovy) |
 | Optional graph recommendations | Independent `beads#viewer` owns its export ignore and explicitly named instruction sections. Native export creates a compatibility snapshot; Beads remains authoritative, and Viewer selection never claims a task | [viewer help](src/beads/viewer.groovy) |
 | Unattended loop runs | `ralph#ralph-tui` writes `.ralph-tui/bin/run`, which runs ralph-tui in `.worktrees/ralph/<name>` on the branch `ralph/<name>`, and `bin/clean`, which without `--force` refuses to delete commits that have not landed. With `--worker-check`, a task completes only once the team's check passes | [ralph](src/ralph/README.md) |
@@ -35,7 +34,7 @@ A cookbook releases as one jar per directory under `src/`, in a Maven-layout rep
 release. Each jar holds the directory's sources, resources and README under its package path, such as
 `io/github/lmarqs/cookbook/ralph/`: everything a reader needs without the source checkout. This cookbook's
 `build.gradle` writes them with plain Gradle. Each release of this repository attaches to its GitHub release, for the
-`agents`, `beads`, `docs`, `git`, `hello` and `ralph` artifacts, `<artifact>-<version>.jar`, its `.sha256` and
+`agents`, `beads`, `docs`, `git`, `hello`, `orca` and `ralph` artifacts, `<artifact>-<version>.jar`, its `.sha256` and
 `<artifact>-maven-metadata.xml`, the listing of every release that carries the artifact's jar. They cook as
 `io.github.lmarqs.cookbook:<artifact>:<version>` with no `cook.toml`; the other directories are not released.
 
@@ -419,16 +418,15 @@ option: ralph-tui then passes its default `--sandbox workspace-write`, which the
 `--permission-mode dontAsk`, which refuses every tool no allow rule lists, edits included, so that run allows a set
 holding `{claude: "Edit"}` and `{claude: "Write"}`, as the `edit` set of the policy's commented example does. Model and
 effort stay per entry. Without it the entries keep their own flags.
-`--worktree-root` names the directory, by its path from the repository root, under whose `ralph/`
-run worktrees go, as `io.github.lmarqs.cookbook:agents#connect --worktree-root` does for Claude Code's; `.worktrees` by
-default. `--worktree-setup` and `--worktree-teardown` each name a committed executable by its path from the repository
-root, outside `.ralph-tui/`; without them, `bin/run` runs no setup and `bin/clean` no teardown. `--worker-check` names
-one too, the check a task must pass to complete; without it, the worker refuses every task. `--tracker` is `beads` or
-`beads-bv`, run with `--epic`, or `json`, run with `--prd`, and repeats, with one of `beads` and `beads-bv` at most;
-`json` by default. It chooses the seeded prompts, the configuration's `tracker` line and the run flag the launcher
-offers. `beads-bv` is ralph-tui's beads tracker with `bv` picking each next bead of the epic. `--instructions` names a
-Markdown file by its path from the repository root, and repeats for each file; the file must exist. What it publishes
-for people, sessions and other recipes:
+`--worktree-root` names the directory, by its path from the repository root, under whose `ralph/` run worktrees go;
+`.worktrees` by default. `--worktree-setup` and `--worktree-teardown` each name a committed executable by its path from
+the repository root, outside `.ralph-tui/`; without them, `bin/run` runs no setup and `bin/clean` no teardown.
+`--worker-check` names one too, the check a task must pass to complete; without it, the worker refuses every task.
+`--tracker` is `beads` or `beads-bv`, run with `--epic`, or `json`, run with `--prd`, and repeats, with one of `beads`
+and `beads-bv` at most; `json` by default. It chooses the seeded prompts, the configuration's `tracker` line and the run
+flag the launcher offers. `beads-bv` is ralph-tui's beads tracker with `bv` picking each next bead of the epic.
+`--instructions` names a Markdown file by its path from the repository root, and repeats for each file; the file must
+exist. What it publishes for people, sessions and other recipes:
 
 | Name | What it is |
 | --- | --- |

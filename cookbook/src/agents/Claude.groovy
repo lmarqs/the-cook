@@ -9,13 +9,10 @@ package io.github.lmarqs.cookbook.agents
  * top-level JSON keys; from the policy's base run, `permissions.allow`, `ask` and `deny` when they have rules, lists of
  * `Bash(<prefix> *)` rules and whole Claude rules, and `permissions.disableAutoMode`, `permissions.defaultMode` and
  * `sandbox.enabled` when the base run sets them, each key alone so the rest of `permissions` and `sandbox` stays the
- * team's; `hooks.SessionStart` alone, a command hook whose printed
- * `hookSpecificOutput.additionalContext` Claude Code adds to the session; and `hooks.WorktreeCreate` and
- * `hooks.WorktreeRemove` alone, command hooks that replace how Claude Code 2.1.308 makes and removes its worktrees:
- * the first prints the worktree's path as its last line, and the second removes it. A symbolic link from
- * `.claude/skills` to the shared skills completes the project setup: Claude Code finds skills only there. Hooks and
- * memory are reached by their paths from the repository root, so they need no link, and Claude Code reads `AGENTS.md`
- * natively.
+ * team's. Connecting seeds an empty settings file and always links it, whatever Cook writes into it, so the hooks and
+ * other keys the team writes there reach Claude Code. A symbolic link from `.claude/skills` to the shared skills
+ * completes the project setup: Claude Code finds skills only there. Hooks and memory are reached by their paths from
+ * the repository root, so they need no link, and Claude Code reads `AGENTS.md` natively.
  * `.claude/` holds only links and Claude's local files, so it can be deleted and cooked again.
  * For each other run whose overlay has keys, the same schema in `.agents/runs/<run>/claude/settings.json`, which
  * Claude Code layers over the project settings when started with `--settings`; and for each run, the body of its case
@@ -58,9 +55,8 @@ class Claude implements Harness {
   private Map settings = [:]
   private Map<String, String> directoryLinks = [:]
   private Map<String, String> agentFiles = [:]
-  private List sessionStart = []
-  private Map<List<String>, List> worktreeHooks = [:]
   private Map<String, String> overlays = [:]
+  private boolean connected
 
   /** The key path `approvals: none` sets in the base settings. */
   private static final List<String> DEFAULT_MODE = ['permissions', 'defaultMode']
@@ -157,39 +153,30 @@ class Claude implements Harness {
 
   /**
    * Links `.claude/skills` to the shared skills, which Claude Code finds only by that fixed path; the path is relative
-   * to this instance's directory.
+   * to this instance's directory. Places the adapter's `settings.json` and links it from `.claude/`, whether or not
+   * Cook writes anything into it.
    */
   void readDirectories(Map<String, String> paths) {
+    connected = true
     paths.findAll { name, path -> name == 'skills' }
     .each { name, path -> directoryLinks[name] = "../${path}".toString() }
   }
 
   /**
-   * Sets `hooks.SessionStart` to run `dispatcher`, a path relative to the project directory, as
-   * `"$CLAUDE_PROJECT_DIR"/<dispatcher> claude`; Claude Code adds the `additionalContext` it prints to the session.
-   * The rest of `hooks` stays the team's.
+   * Seeds `.agents/adapters/claude/settings.json` when absent, once connected and writing no key into it, as an empty
+   * object; never owned.
    */
-  void startSession(String dispatcher) {
-    sessionStart = [[hooks: [[type: 'command', command: "\"\$CLAUDE_PROJECT_DIR\"/${dispatcher} claude".toString()]]]]
+  @Seed(path = '.agents/adapters/claude/settings.json')
+  String settingsSeed() {
+    connected && !settings ? '{}\n' : null
   }
 
   /**
-   * Sets `hooks.WorktreeCreate` and `hooks.WorktreeRemove` to run `hook`, a path relative to the project directory, as
-   * `"$CLAUDE_PROJECT_DIR"/<hook> create` and `... remove`; Claude Code then makes and removes its worktrees only
-   * through it. The rest of `hooks` stays the team's. Returns true.
+   * `settings.json` once connected or when settings are set, then each shared directory linked, then `agents` for
+   * shared subagents.
    */
-  @Override
-  boolean createWorktrees(String hook) {
-    worktreeHooks = [WorktreeCreate: 'create', WorktreeRemove: 'remove'].collectEntries { event, action ->
-      def command = "\"\$CLAUDE_PROJECT_DIR\"/${hook} ${action}".toString()
-      [(['hooks', event]): [[hooks: [[type: 'command', command: command]]]]]
-    }
-    true
-  }
-
-  /** `settings.json` when settings are set, then each shared directory linked, then `agents` for shared subagents. */
   List<String> getLinkNames() {
-    (written() ? ['settings.json'] : []) + directoryLinks.keySet() + (agentFiles ? ['agents'] : [])
+    (linksSettings() ? ['settings.json'] : []) + directoryLinks.keySet() + (agentFiles ? ['agents'] : [])
   }
 
   /**
@@ -211,13 +198,12 @@ class Claude implements Harness {
   }
 
   /**
-   * Each supplied top-level key of `.agents/adapters/claude/settings.json`, owned whole, when settings are set; each
-   * `permissions` and `sandbox` key the base run renders, alone; `hooks.SessionStart` alone once a session-start
-   * dispatcher is set; and `hooks.WorktreeCreate` and `hooks.WorktreeRemove` alone once a worktree hook is set.
+   * Each supplied top-level key of `.agents/adapters/claude/settings.json`, owned whole, when settings are set, and
+   * each `permissions` and `sandbox` key the base run renders, alone.
    */
   @Keys(path = '.agents/adapters/claude/settings.json')
   Map settingsKeys() {
-    written() ?: null
+    settings ?: null
   }
 
   /**
@@ -231,10 +217,10 @@ class Claude implements Harness {
     overlays ?: null
   }
 
-  /** `.claude/settings.json`, a link to the adapter's file, when settings, permissions or the session start are set. */
+  /** `.claude/settings.json`, a link to the adapter's file, once connected or when settings are set. */
   @Links(path = '.claude')
   Map<String, String> adapterLinks() {
-    written() ? ['settings.json': '../.agents/adapters/claude/settings.json'] : null
+    linksSettings() ? ['settings.json': '../.agents/adapters/claude/settings.json'] : null
   }
 
   /** One relative link in `.claude/` per shared directory, such as `skills`, when the directories are connected. */
@@ -243,8 +229,8 @@ class Claude implements Harness {
     (directoryLinks + (agentFiles ? [agents: '../.agents/adapters/claude/agents'] : [:])) ?: null
   }
 
-  private Map written() {
-    settings + (sessionStart ? [(['hooks', 'SessionStart']): sessionStart] : [:]) + worktreeHooks
+  private boolean linksSettings() {
+    connected || settings
   }
 
   /**

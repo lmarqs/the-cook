@@ -126,10 +126,19 @@ check_links() {
       ok "$link is a tracked link that resolves"
     fi
   done
-  if [ "$links" -eq 0 ] && [ ! -f .agents/hooks.json ]; then
-    fail 'no links in .claude/ or .codex/ and no .agents/hooks.json' \
+  if [ "$links" -eq 0 ] && [ ! -f .agents/bin/launch ]; then
+    fail 'no links in .claude/ or .codex/ and no .agents/bin/launch' \
       'cook #connect with every harness the team uses, in the commit that seeds'
   fi
+
+  # The launcher names every harness #connect was cooked for; Antigravity needs no link.
+  for harness in $(sed -n "s/^harnesses='\(.*\)'\$/\1/p" .agents/bin/launch 2>/dev/null); do
+    case $harness in claude | codex) ;; *) continue ;; esac
+    if [ -z "$(find ".$harness" -type l 2>/dev/null)" ]; then
+      fail "$harness is connected and .$harness/ has no link" \
+        'cook #connect again with every harness the team uses, then commit the links'
+    fi
+  done
 }
 
 check_harness_files() {

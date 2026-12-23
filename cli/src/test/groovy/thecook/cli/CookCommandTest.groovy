@@ -47,7 +47,7 @@ class CookCommandTest {
     def stdout = new ByteArrayOutputStream()
     assert command(stdout, new ByteArrayOutputStream()).execute(['--help'] as String[]) == 0
     def usage = stdout.toString('UTF-8').replaceAll(/\s+/, ' ')
-    assert usage.contains('with the artifacts agents, beads, docs, git, hello and ralph;')
+    assert usage.contains('with the artifacts agents, beads, docs, git, hello, orca and ralph;')
   }
 
   @Test void missingUnknownAndRemovedOptionsAreUsageErrors() {

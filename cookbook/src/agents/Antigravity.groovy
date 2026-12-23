@@ -1,7 +1,7 @@
 package io.github.lmarqs.cookbook.agents
 
 /**
- * Models the settings and hooks Antigravity CLI (`agy`) reads in a repository.
+ * Models the settings Antigravity CLI (`agy`) reads in a repository.
  *
  * ## Writes for
  *
@@ -14,8 +14,7 @@ package io.github.lmarqs.cookbook.agents
  * effective settings file for every other run.
  *
  * Antigravity discovers `AGENTS.md`, `.agents/skills/`, `.agents/agents/` and `.agents/hooks.json` natively, so it
- * needs no hidden local directory and no symlinks. Cook owns only the `cook-session-start` key in `.agents/hooks.json`,
- * running `./hooks/session-start antigravity` from `.agents/`; every other named hook there stays the team's.
+ * needs no hidden local directory and no symlinks. The hooks in `.agents/hooks.json` are the team's.
  *
  * ## Instances
  *
@@ -37,8 +36,8 @@ package io.github.lmarqs.cookbook.agents
  *
  * ## With other models
  *
- * `io.github.lmarqs.cookbook.agents.Agents` drives this harness through `permit`, `readDirectories`, `startSession`
- * and `shareAgents`. It supplies the shared policy and paths; Antigravity translates them into its native files. The
+ * `io.github.lmarqs.cookbook.agents.Agents` drives this harness through `permit`, `readDirectories` and
+ * `shareAgents`. It supplies the shared policy and paths; Antigravity translates them into its native files. The
  * launcher takes each run's Antigravity case from `launch`.
  */
 @Ingredient
@@ -86,7 +85,6 @@ class Antigravity implements Harness {
   final List<String> ignoredFiles = []
 
   private Map settings = [:]
-  private Map hooks = [:]
   private Map<String, String> overlays = [:]
 
   /** The top-level settings keys each `approvals` value sets. */
@@ -154,32 +152,9 @@ class Antigravity implements Harness {
     }
   }
 
-  /**
-   * Sets `cook-session-start` in `.agents/hooks.json` to run `dispatcher` with `antigravity`. Antigravity sets a hook's
-   * working directory to the directory containing `hooks.json` (`.agents/`), so the command path is relative to
-   * `.agents/`. Every other named hook in `.agents/hooks.json` stays the team's.
-   */
-  @Override
-  void startSession(String dispatcher) {
-    def relative = Path.of('.agents')
-        .relativize(Path.of(dispatcher))
-        .normalize()
-        .toString()
-    def path = relative.startsWith('..') || relative.startsWith('/') ? relative : "./${relative}"
-    hooks['cook-session-start'] = [
-      SessionStart: [[type: 'command', command: "${path} antigravity".toString()]]
-    ]
-  }
-
   /** No-op: Antigravity discovers `.agents/agents/<name>.md` natively using `name`, `description` and the prompt. */
   @Override
   void shareAgents(List<Subagent> agents) {
-  }
-
-  /** Returns false and sets nothing: Antigravity 1.5.22 has no hook event for creating or removing a worktree. */
-  @Override
-  boolean createWorktrees(String hook) {
-    false
   }
 
   /**
@@ -189,12 +164,6 @@ class Antigravity implements Harness {
   @Keys(path = '.agents/adapters/antigravity/settings.json')
   Map settingsKeys() {
     settings ?: null
-  }
-
-  /** The `cook-session-start` key of `.agents/hooks.json`, owned alone, once a session-start dispatcher is set. */
-  @Keys(path = '.agents/hooks.json')
-  Map hookKeys() {
-    hooks ?: null
   }
 
   /**
