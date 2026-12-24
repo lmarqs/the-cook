@@ -1,5 +1,5 @@
 {%- include title.html -%}
-{%- capture full_title -%}{% if page.path == "site/index.html" %}the-cook: repository configuration for teams and coding agents{% else %}{{ page_title | strip_html }} · the-cook{% endif %}{%- endcapture -%}
+{%- capture full_title -%}{% if page.path == "site/index.html" %}the-cook: repository configuration for teams and coding agents{% else %}{{ page.search_title | default: page_title | strip_html }} · the-cook{% endif %}{%- endcapture -%}
 {%- assign summary = page.description | default: site.description -%}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -49,11 +49,10 @@
       "image": {{ share_image | jsonify }},
       "applicationCategory": "DeveloperApplication",
       "operatingSystem": "Linux, macOS",
-      "programmingLanguage": "Groovy",
       "license": "https://www.apache.org/licenses/LICENSE-2.0",
       "codeRepository": {{ site.source_url | jsonify }},
       "downloadUrl": {{ site.source_url | append: "/releases/latest" | jsonify }},
-      "softwareRequirements": "None: each release bundles its Java runtime",
+      "softwareRequirements": "None",
       "keywords": "coding agents, AGENTS.md, Claude Code, Codex, repository configuration, configuration management, developer tools",
       "author": { "@type": "Person", "name": "lmarqs", "url": "https://github.com/lmarqs" },
       {%- if site.release %}

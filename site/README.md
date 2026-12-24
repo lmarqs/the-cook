@@ -12,7 +12,7 @@ into the site:
 | `_includes/` | The head, top bar, sidebar and footer the layouts share; the head carries the title, description, canonical link, Open Graph and Twitter tags, and the JSON-LD of the page |
 | `_includes/icons/` | Inline SVG icons, `{% include icons/<name>.svg %}`, drawn in the colour of the text around them |
 | `_data/nav.yml` | The docs sidebar in reading order, and the title each page shows on the site |
-| `assets/` | `site.css`, the lab theme in dark and light schemes; `site.js`, heading anchors, the page contents, copy buttons, source links and Mermaid diagrams; `demo.js`, the landing page's demo, which only the `home` layout loads; `hat.svg`, the favicon and the brand mark in the top bar; `the-lab-768.webp` and `the-lab-1536.webp`, the lab at two widths, which the landing page shows in its hero and its problem scenes, and `the-lab-share.jpg`, its 1200x800 link-preview image, all cut from `docs/assets/the-lab.png`, which stays the README's image on GitHub |
+| `assets/` | `site.css`, the lab theme in dark and light schemes; `site.js`, heading anchors, the page contents, copy buttons, which send Analytics the event `copy_command` with the first 100 characters copied, source links and Mermaid diagrams; `demo.js`, the landing page's demo, which only the `home` layout loads; `hat.svg`, the favicon and the brand mark in the top bar; `the-lab-768.webp` and `the-lab-1536.webp`, the lab at two widths, which the landing page shows in its hero and its problem scenes, and `the-lab-share.jpg`, its 1200x800 link-preview image, all cut from `docs/assets/the-lab.png`, which stays the README's image on GitHub |
 | `index.html` | The landing page, served at `/` |
 | `llms.txt` | The summary of Cook and its key pages that answer engines read, served at `/llms.txt` |
 | `prepare` | Readies a checkout for the build: copies `_config.yml` to the root with the release tag, and gives the root `README.md` front matter so Jekyll renders it as a page |
@@ -55,14 +55,19 @@ site/preview v6.1.0
 It builds into `build/site/_site` and serves `http://localhost:4000/the-cook/`. The tag only labels the pages; the
 content is the working tree.
 
+`site/check build/site/_site` then reports pages that share a title or description or lack one, and links into the site
+from the landing page and `llms.txt` that lead nowhere. The Pages workflow runs it before it deploys.
+
 ## Pages and the sidebar
 
 A new Markdown page renders on the site as it is. The `description` in its front matter, which every page under
 `docs/` carries, is the page's description for search engines and link previews. A page outside `docs/` gets its
 description from `defaults` in `_config.yml`, and a page with neither gets the site's. The agent-facing skill pages
 under `cookbook/src/*/skills` carry `robots: noindex, follow` and `sitemap: false` there, because their titles repeat
-across skills. `jekyll-sitemap` writes `sitemap.xml`, which the head links; a project site's `robots.txt` is not read
-by crawlers, so submit the sitemap in the search consoles. To list a page in the sidebar, add its path and title to
+across skills, and so do the texts under `cookbook/src/*/instructions`, which recipes write into `AGENTS.md`. The
+decision records and the standards carry only `sitemap: false`. A page's `search_title` in `defaults` replaces its
+sidebar title in the browser tab and in search results. `jekyll-sitemap` writes `sitemap.xml`, which the head links;
+crawlers read `robots.txt` only at the root of the host, so the one in the `lmarqs.github.io` repository lists it. To list a page in the sidebar, add its path and title to
 `_data/nav.yml`; a page under a listed folder, such as one ADR, marks its entry current through `match`.
 A ```` ```mermaid ```` code block renders as a diagram in the page's colours, with
 Mermaid 11.4.1 loaded from jsDelivr on pages that have one; `site.js` pins its SHA-384, so a new version takes a new

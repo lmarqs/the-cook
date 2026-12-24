@@ -37,6 +37,7 @@ exclude:
   - cookbook/test
   - cookbook/src/agents/skills/agents-layout/templates
   - cookbook/src/git/templates
+  - site/check
   - site/preview
   - site/prepare
   - site/README.md
@@ -49,18 +50,22 @@ defaults:
   - scope:
       path: README.md
     values:
+      search_title: "Cook: shared AGENTS.md and agent settings"
       description: Introduces Cook, which manages repository configuration for teams working with coding agents, and shows how to install it and cook a first recipe.
   - scope:
       path: cookbook/README.md
     values:
+      search_title: "Cookbooks: recipes for AGENTS.md, Git and docs"
       description: Lists the cookbook artifacts Cook runs today and shows the shape of a recipe and its ingredients.
   - scope:
       path: cookbook/src/agents/README.md
     values:
+      search_title: Recipes for AGENTS.md, permissions and skills
       description: Describes the agents cookbook artifact, which gives every coding agent in a repository the same guidance, permissions and skills.
   - scope:
       path: cookbook/src/docs/README.md
     values:
+      search_title: One docs/ tree for people and coding agents
       description: Describes the docs cookbook artifact, which makes docs/ the one tree that people and coding agents both read.
   - scope:
       path: cookbook/src/docs/principles.md
@@ -69,6 +74,7 @@ defaults:
   - scope:
       path: cookbook/src/git/README.md
     values:
+      search_title: Git worktree recipe with setup scripts
       description: Describes the git cookbook artifact, which gives a repository one ignored root for linked worktrees with setup and teardown scripts.
   - scope:
       path: cookbook/src/hello/README.md
@@ -77,6 +83,7 @@ defaults:
   - scope:
       path: cookbook/src/ralph/README.md
     values:
+      search_title: Run coding agents unattended with ralph-tui
       description: Describes the ralph cookbook artifact, which sets up ralph-tui to run coding agents unattended in a worktree of their own.
   - scope:
       path: core/README.md
@@ -86,6 +93,42 @@ defaults:
       path: infra/README.md
     values:
       description: Describes how infra connects the core to the places cookbook releases come from, such as Maven repositories and local paths.
+  - scope:
+      path: docs/get-started.md
+    values:
+      search_title: Set up Claude Code and Codex with one policy
+  - scope:
+      path: docs/write-a-recipe.md
+    values:
+      search_title: Write and share your own recipe
+  - scope:
+      path: docs/features/cli.md
+    values:
+      search_title: "cook CLI reference: commands and options"
+  - scope:
+      path: docs/features/install.md
+    values:
+      search_title: Install Cook with Homebrew, mise or a package
+  - scope:
+      path: docs/features/update.md
+    values:
+      search_title: Update recipes to newer releases
+  - scope:
+      path: docs/features/replicate.md
+    values:
+      search_title: Recreate recipe output from cook.lock
+  - scope:
+      path: docs/features/discard.md
+    values:
+      search_title: Discard a recipe and keep your own lines
+  - scope:
+      path: cookbook/src/beads/README.md
+    values:
+      description: Describes the beads cookbook artifact, which sets how a repository tracks tasks with Beads and documents Beads Viewer.
+  - scope:
+      path: cookbook/src/orca/README.md
+    values:
+      description: Describes the orca cookbook artifact, which has Orca run a team's setup and teardown scripts in the worktrees it creates.
   # A page's own front matter takes only description, audience and keywords, so a moved page's old URL is kept here.
   - scope:
       path: docs/features/traps.md
@@ -96,4 +139,19 @@ defaults:
       path: cookbook/src/*/skills
     values:
       robots: noindex, follow
+      sitemap: false
+  # Text that recipes write into AGENTS.md, not pages for a reader.
+  - scope:
+      path: cookbook/src/*/instructions
+    values:
+      robots: noindex, follow
+      sitemap: false
+  # Contributor pages stay indexable through links; the sitemap lists only the pages written for users.
+  - scope:
+      path: docs/adrs
+    values:
+      sitemap: false
+  - scope:
+      path: docs/ux
+    values:
       sitemap: false

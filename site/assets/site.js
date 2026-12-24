@@ -74,6 +74,9 @@
         navigator.clipboard.writeText(code.textContent).then(function () {
           button.textContent = "copied";
           setTimeout(function () { button.textContent = "copy"; }, 1500);
+          if (typeof window.gtag === "function") {
+            window.gtag("event", "copy_command", { command: code.textContent.slice(0, 100) });
+          }
         });
       });
       block.appendChild(button);
