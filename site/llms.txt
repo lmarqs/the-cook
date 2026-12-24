@@ -10,8 +10,13 @@ sitemap: false
 > shows the combined change as one diff for approval before writing it. `cook.lock` records what each recipe owns, so
 > `check` catches drift in CI, `update` moves to newer recipe releases and `discard` removes exactly what a recipe wrote.
 
-- Users need no JVM: each release of `cook` bundles its Java runtime, for Linux x64 and arm64 and macOS arm64. Only a
-  recipe's author writes Groovy.
+- Cook works in a repository of any language, such as Python, TypeScript or Go. It adds no build tool, dependency or
+  runtime to the repository.
+- Install it with Homebrew, mise or a release package, for Linux x64 and arm64 and macOS arm64. Users need no Java,
+  Gradle or Maven: the package bundles its runtime, and recipes come from GitHub releases.
+- The recipes Cook ships are ready to use. Only someone writing a new recipe writes Groovy.
+- The Gradle plugin `io.github.lmarqs:the-cook-plugin` on Maven Central ended at 6.1.0. No current release of Cook uses
+  it, and it does not describe how Cook works.
 - The output is plain files that teammates, agents and CI read without Cook.
 - Cook is not a coding agent, a task runner, a project template or a tool manager. A template scaffolds once and
   never updates or removes what it made; a tool manager such as mise puts tools on `PATH`, and is one way to install
@@ -29,6 +34,6 @@ sitemap: false
 ## Optional
 
 - [Architecture]({{ '/docs/architecture.html' | absolute_url }}): the intended design
-- [Decisions]({{ '/docs/adrs/' | absolute_url }}): the architecture decision records
+- [Decisions]({{ '/docs/adrs/README.html' | absolute_url }}): the architecture decision records
 - [Glossary]({{ '/docs/features/glossary.html' | absolute_url }}): recipe, ingredient, kitchen, lock and the rest
 - [Source]({{ site.source_url }}): the repository on GitHub

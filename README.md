@@ -12,16 +12,19 @@ audience: Developers familiar with Git who are evaluating Cook or trying it for 
 
 **The cook: cook the best product without any source of contamination.**
 
-the-cook manages repository configuration for teams working with coding agents. Recipes are Groovy files that
-write tools' native configuration files. Cook shows one diff for review before writing changes. Each release bundles
-its Java runtime, so using Cook needs no JVM; only a recipe's author writes Groovy.
+the-cook manages repository configuration for teams working with coding agents: `AGENTS.md`, Claude Code and Codex
+settings, permissions, skills and worktrees. Recipes write each tool's native files, and Cook shows one diff for review
+before writing changes.
+
+It works in a repository of any language, such as Python, TypeScript or Go. `cook` is one command from Homebrew or mise,
+and the repository gains no build tool, dependency or runtime.
 
 Reuse the same recipes across repositories, reviewing the changes each repository needs. The output remains plain
 files that teammates, agents and CI can read without Cook. Recipes can also install skills: instructions that guide
 an agent through work that needs judgment.
 
 For developers familiar with Git, start below to install Cook and try a recipe. [Write a recipe](docs/write-a-recipe.md)
-covers authoring; [Developing Cook](DEVELOPMENT.md) covers building and contributing code.
+covers authoring your own, in Groovy; [Developing Cook](DEVELOPMENT.md) covers building and contributing code.
 [Philosophy](docs/philosophy.md) explains why Cook exists and how it differs from templates and tool managers, and
 [the site](https://lmarqs.github.io/the-cook/) contains the docs of the latest release.
 
@@ -72,6 +75,12 @@ export PATH="$HOME/.local/share/cook/bin:$PATH"
 Then `cook --help`. A team that wants every machine and CI on one release pins it in `mise.toml`;
 [install](docs/features/install.md) covers pinning, upgrades and macOS paths. Without a `cook.toml`, coordinates such
 as `io.github.lmarqs.cookbook:agents:<version>#connect` resolve from this repository's GitHub releases.
+
+### Java, Gradle and Maven
+
+Using Cook needs none of them: each release bundles its runtime, and recipes come from GitHub releases. Only writing a
+recipe involves Groovy. The Gradle plugin `io.github.lmarqs:the-cook-plugin` on Maven Central ended at 6.1.0; no
+current release of Cook uses it.
 
 ### From source
 
