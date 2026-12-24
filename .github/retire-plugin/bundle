@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Usage: SIGNING_KEY=... SIGNING_PASSWORD=... .github/retire-plugin/bundle <output directory>
+# Writes <output directory>/bundle.zip, the signed release that marks the plugin retired, as Maven Central takes it.
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+pom=the-cook-plugin-6.1.1.pom
+mkdir -p "$1"
+out=$(cd "$1" && pwd)
+dir=io/github/lmarqs/the-cook-plugin/6.1.1
+
+GNUPGHOME=$(mktemp -d)
+export GNUPGHOME
+trap 'gpgconf --kill gpg-agent; rm -rf "$GNUPGHOME"' EXIT
+gpg --batch --quiet --import <<<"$SIGNING_KEY"
+
+mkdir -p "$out/$dir"
+cp "$here/$pom" "$out/$dir/"
+cd "$out/$dir"
+gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 0 --armor --detach-sign "$pom" <<<"$SIGNING_PASSWORD"
+gpg --batch --quiet --verify "$pom.asc" "$pom"
+openssl md5 -r "$pom" | cut -d ' ' -f 1 >"$pom.md5"
+openssl sha1 -r "$pom" | cut -d ' ' -f 1 >"$pom.sha1"
+cd "$out"
+rm -f bundle.zip
+zip -qr bundle.zip io
