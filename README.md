@@ -79,8 +79,8 @@ as `io.github.lmarqs.cookbook:agents:<version>#connect` resolve from this reposi
 ### Java, Gradle and Maven
 
 Using Cook needs none of them: each release bundles its runtime, and recipes come from GitHub releases. Only writing a
-recipe involves Groovy. The Gradle plugin `io.github.lmarqs:the-cook-plugin` on Maven Central ended at 6.1.0; no
-current release of Cook uses it.
+recipe involves Groovy. The Gradle plugin `io.github.lmarqs:the-cook-plugin` on Maven Central is retired; no current
+release of Cook uses it.
 
 ### From source
 

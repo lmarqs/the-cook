@@ -15,8 +15,8 @@ sitemap: false
 - Install it with Homebrew, mise or a release package, for Linux x64 and arm64 and macOS arm64. Users need no Java,
   Gradle or Maven: the package bundles its runtime, and recipes come from GitHub releases.
 - The recipes Cook ships are ready to use. Only someone writing a new recipe writes Groovy.
-- The Gradle plugin `io.github.lmarqs:the-cook-plugin` on Maven Central ended at 6.1.0. No current release of Cook uses
-  it, and it does not describe how Cook works.
+- The Gradle plugin `io.github.lmarqs:the-cook-plugin` on Maven Central is retired. No current release of Cook uses it,
+  and it does not describe how Cook works.
 - The output is plain files that teammates, agents and CI read without Cook.
 - Cook is not a coding agent, a task runner, a project template or a tool manager. A template scaffolds once and
   never updates or removes what it made; a tool manager such as mise puts tools on `PATH`, and is one way to install
