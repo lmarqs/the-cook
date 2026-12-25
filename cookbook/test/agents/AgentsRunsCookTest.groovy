@@ -41,7 +41,7 @@ class AgentsRunsCookTest {
 if [ "${1:-}" = --version ]; then echo "stub ${STUB_VERSION}"; exit 0; fi
 sleeper=
 trap 'if [ -n "$sleeper" ]; then kill "$sleeper"; fi; echo term >>"$STUB_LOG"
-  while [ -n "${STUB_FINISH:-}" ] && [ ! -e "$STUB_FINISH" ]; do sleep 0.02; done
+  while [ -n "${STUB_FINISH:-}" ] && [ ! -e "$STUB_FINISH" ] && [ -e "$STUB_LOG" ]; do sleep 0.02; done
   exit "${STUB_TERM:-143}"' TERM
 echo "$$" >"$STUB_LOG.pid"
 if [ -n "${STUB_KEEP:-}" ]; then cp -RP "$CODEX_HOME" "$STUB_KEEP"; fi
@@ -710,7 +710,7 @@ No base: plain sessions follow each person's settings; the policy applies only t
   @Test void startsNoCodexAndRemovesItsHomeWhenASignalArrivesWhileTheHomeIsBuilt() {
     def kitchen = launchable(fixture('policy.yaml'))
     // A launcher that starts Codex after all goes on only once Codex has logged that it ran.
-    def trace = '$([ -z "${pid:-}" ] || while [ ! -e "$STUB_LOG" ]; do sleep 0.02; done)+ '
+    def trace = '$([ -z "${pid:-}" ] || while [ ! -e "$STUB_LOG" ] && [ -d "$HOME" ]; do sleep 0.02; done)+ '
 
     [['mktemp', 'cp'], [false, true]].combinations().each { utility, group ->
       def process = start(kitchen, ['worker', 'codex'], [PATH: held(utility), PS4: trace], ['sh', '-x'])
@@ -977,14 +977,14 @@ exit 7
 
   /**
    * A `PATH` on which `utility` first writes its process ID to `reached()` and waits for `release()`, then runs
-   * `command`.
+   * `command`. The wait also ends once the test's folder is deleted, so a failed test leaves no process.
    */
   private String held(String utility, String command = utility) {
     [reached(), release()].each { it.delete() }
     shim(utility, """\
 echo "\$\$" >'${reached().path}.tmp'
 mv '${reached().path}.tmp' '${reached().path}'
-while [ ! -e '${release().path}' ]; do sleep 0.02; done
+while [ ! -e '${release().path}' ] && [ -e '${reached().path}' ]; do sleep 0.02; done
 PATH=\${PATH#*:}
 exec ${command} "\$@"
 """)
