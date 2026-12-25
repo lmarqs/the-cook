@@ -137,8 +137,8 @@ final class Draft {
   }
 
   /**
-   * Writes the changes to the disk, after checking that no file changed since the draft read it. On a failed write, the
-   * changes already made are undone.
+   * Writes the changes to the disk, after checking that no file's content or owner's executable bit changed since the
+   * draft read it. On a failed write, the changes already made are undone.
    */
   void commit() {
     def paths = changes
@@ -148,7 +148,10 @@ final class Draft {
     }
 
     paths.each { path ->
-      if (repository.snapshot(repository.target(path)).hash != before[path].hash) {
+      def was = before[path]
+      def now = repository.snapshot(repository.target(path))
+
+      if (now.hash != was.hash || executableChanged(was.mode, now.mode)) {
         throw new IllegalStateException("Changed since preview: ${path}")
       }
     }
@@ -185,10 +188,10 @@ final class Draft {
         (now.kind == 'file' && executableChanged(was.mode, now.mode))
   }
 
-  // Git records only the owner's executable bit; the umask of each clone decides the others. The disk's mode is null on
-  // a file system without POSIX permissions, where no write could settle a difference.
+  // Git records only the owner's executable bit; the umask of each clone decides the others. A mode is null for a
+  // link, an absent file, and on a file system without POSIX permissions, where no write could settle a difference.
   private static boolean executableChanged(String was, String now) {
-    was && ownerExecutes(was) != ownerExecutes(now)
+    was && now && ownerExecutes(was) != ownerExecutes(now)
   }
 
   private static boolean ownerExecutes(String mode) {
