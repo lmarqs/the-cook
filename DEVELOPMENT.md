@@ -6,7 +6,8 @@ audience: Contributors who know Git and Gradle and are new to building Cook.
 # Developing Cook
 
 Use Java 17 to build Cook, and run `./gradlew check cliBuild jpackageTest` before submitting a change.
-The [`check` workflow](.github/workflows/check.yml) runs the same command, then `./cook check`, on every pull request.
+On pull requests, the [`check` workflow](.github/workflows/check.yml) runs the same command and follows it with
+`./cook check` if it passes.
 This guide covers local builds, packaging and development tools. To install a release and try Cook, follow the
 [quick start](README.md#quick-start).
 

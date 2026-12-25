@@ -1,7 +1,7 @@
 name: check
 
-# Pull requests can come from forks, and the build runs their code, so this workflow gets a read-only token and no
-# secrets: keep it on pull_request, because pull_request_target would run that code with this repository's privileges.
+# pull_request checks the proposed merge, and GitHub gives a run from a fork a read-only token and no secrets.
+# pull_request_target would check out the default branch instead, so the checks would miss the proposed change.
 on:
   pull_request:
 
