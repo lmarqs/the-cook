@@ -24,8 +24,9 @@ Remove it again:  cook discard io.github.lmarqs.cookbook:hello#world
 List a cookbook:  cook help io.github.lmarqs.cookbook:agents:<version>, at the version cook --version prints
 Read a recipe:    cook help <recipe>
 
-The official cookbook is io.github.lmarqs.cookbook, with the artifacts agents, git, docs and ralph. A team's own
-recipes come from the repositories its cook.toml lists, or from .groovy files inside the repository.
+The official cookbook is io.github.lmarqs.cookbook, with the artifacts agents, beads, docs, git, hello, orca and
+ralph. A team's own recipes come from the repositories its cook.toml lists, or from .groovy files inside the
+repository.
 
 Coding agents: read cook help io.github.lmarqs.cookbook:hello:<version>#agent.
 Docs: https://lmarqs.github.io/the-cook/

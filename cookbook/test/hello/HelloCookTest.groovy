@@ -1,5 +1,6 @@
 package thecook
 
+import static thecook.Cookbook.COOKBOOK
 import static thecook.Kitchens.cook
 
 import org.junit.Rule
@@ -26,6 +27,24 @@ class HelloCookTest {
     assert agent.contains('cook discard io.github.lmarqs.cookbook:hello#agent')
     proposal.commit()
     assert kitchen.list() as Set == ['repository', 'cook.lock'] as Set
+  }
+
+  @Test void theWorldRecipeNamesEveryPublishedArtifact() {
+    assert printedOnOneLine(WORLD).contains("with the artifacts ${publishedArtifacts()}.")
+  }
+
+  @Test void theAgentRecipeNamesEveryPublishedArtifact() {
+    assert printedOnOneLine(AGENT).contains("Its artifacts are ${publishedArtifacts()}, released at")
+  }
+
+  private String printedOnOneLine(String recipe) {
+    cook(kitchenWithTheHelloJar(), [(recipe): [:]]).recipes.first().yieldText.replaceAll(/\s+/, ' ')
+  }
+
+  // The directories cookbook/build.gradle publishes.
+  private static String publishedArtifacts() {
+    def names = COOKBOOK.listFiles().findAll { it.isDirectory() && !it.name.startsWith('.') }*.name.sort()
+    "${names.init().join(', ')} and ${names.last()}"
   }
 
   private File kitchenWithTheHelloJar() {

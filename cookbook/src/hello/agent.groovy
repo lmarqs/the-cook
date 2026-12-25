@@ -20,8 +20,8 @@ Never touches: any other file.
 Cook writes a repository's configuration from recipes and records what it wrote in cook.lock.
 
 Find recipes:
-- The official cookbook is io.github.lmarqs.cookbook. Its artifacts are agents, git, docs and ralph, released at
-  the version cook --version prints.
+- The official cookbook is io.github.lmarqs.cookbook. Its artifacts are agents, beads, docs, git, hello, orca
+  and ralph, released at the version cook --version prints.
 - cook help io.github.lmarqs.cookbook:agents:<version> lists an artifact's recipes, and
   cook help <coordinates>#<recipe> prints one recipe's help, arguments and what to do after cooking.
 - A team's own recipes come from the repositories its cook.toml lists, or from .groovy files inside the
