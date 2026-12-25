@@ -1,0 +1,27 @@
+name: check
+
+# Pull requests can come from forks, and the build runs their code, so this workflow gets a read-only token and no
+# secrets: keep it on pull_request, because pull_request_target would run that code with this repository's privileges.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - run: ./gradlew check cliBuild jpackageTest
+      - run: ./cook check
