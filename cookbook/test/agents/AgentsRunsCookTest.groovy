@@ -34,8 +34,8 @@ class AgentsRunsCookTest {
   private static final List<String> WORKER_CODEX =
   '--dangerously-bypass-hook-trust -c approval_policy=never -c sandbox_mode=danger-full-access'.split(' ')
   // Stands in for claude and codex: prints STUB_VERSION, or logs CODEX_HOME and its arguments, copies the home to
-  // STUB_KEEP before the launcher removes it, waits STUB_SLEEP seconds and exits STUB_EXIT. On TERM it logs `term`, waits for the file
-  // STUB_FINISH and exits STUB_TERM.
+  // STUB_KEEP before the launcher removes it, waits STUB_SLEEP seconds and exits STUB_EXIT. On TERM it logs `term`,
+  // waits for the file STUB_FINISH and exits STUB_TERM.
   private static final String STUB = '''\
 #!/bin/sh
 if [ "${1:-}" = --version ]; then echo "stub ${STUB_VERSION}"; exit 0; fi
