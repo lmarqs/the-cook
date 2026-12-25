@@ -43,11 +43,11 @@ class CookCommandTest {
     assert !usage.contains('Maven')
   }
 
-  @Test void theUsageListsEveryReleasedCookbookArtifact() {
+  @Test void theUsageListsEveryPublishedCookbookArtifact() {
     def stdout = new ByteArrayOutputStream()
     assert command(stdout, new ByteArrayOutputStream()).execute(['--help'] as String[]) == 0
     def usage = stdout.toString('UTF-8').replaceAll(/\s+/, ' ')
-    assert usage.contains('with the artifacts agents, beads, docs, git, hello, orca and ralph;')
+    assert usage.contains("with the artifacts ${publishedArtifacts()};")
   }
 
   @Test void missingUnknownAndRemovedOptionsAreUsageErrors() {
@@ -941,6 +941,15 @@ cook: discard: cook.lock lists no recipe acme:notes#notes; nothing was written
   check the recipe's name; cook.lock lists none
 '''
     }
+  }
+
+  // The directories cookbook/build.gradle publishes.
+  private static String publishedArtifacts() {
+    def names = new File(System.getProperty('cook.repository'), 'cookbook/src').listFiles()
+        .findAll { it.isDirectory() && !it.name.startsWith('.') }
+        *.name
+        .sort()
+    "${names.init().join(', ')} and ${names.last()}"
   }
 
   private static Object command(ByteArrayOutputStream stdout, ByteArrayOutputStream stderr, String input = null) {

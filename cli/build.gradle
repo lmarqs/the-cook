@@ -20,7 +20,8 @@ tasks.named('processResources') {
 tasks.named('test') {
   exclude '**/JpackageTest*'
   systemProperty 'cook.version', version
-  // The cookbook README's rendered help is checked against the help of the repository's own cookbook.
+  // The cookbook README's rendered help and the artifacts the usage lists are checked against the repository's own
+  // cookbook.
   inputs.files(fileTree('../cookbook') { exclude 'build/**', '.gradle/**', 'test/**' })
   systemProperty 'cook.repository', file('..').absolutePath
 }
