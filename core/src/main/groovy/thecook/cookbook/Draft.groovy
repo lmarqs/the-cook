@@ -6,6 +6,8 @@ import thecook.formats.Document
 
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.nio.file.attribute.PosixFilePermission
+import java.nio.file.attribute.PosixFilePermissions
 
 /**
  * The kitchen as the recipes of one invocation leave it, held in memory. Recipes read and write it in order, so
@@ -74,7 +76,10 @@ final class Draft {
     found.findAll { name, kind -> kind } as Map<String, String>
   }
 
-  /** Writes `content` to `path`; `mode` replaces the file's permissions, which otherwise stay as they are. */
+  /**
+   * Writes `content` to `path`; `mode` replaces the file's permissions, which otherwise stay as they are. A `mode` that
+   * differs from the disk only in bits other than the owner's executable bit is not a change by itself.
+   */
   void write(String path, String content, String mode = null) {
     def current = state(path)
     after[path] = [exists: true, content: content, kind: 'file',
@@ -102,7 +107,7 @@ final class Draft {
     after[path] = [exists: false, content: null, kind: null, mode: null]
   }
 
-  /** The paths whose content, kind or permissions differ from the disk, in path order. */
+  /** The paths whose content, kind or owner's executable bit differ from the disk, in path order. */
   List<String> getChanges() {
     after.keySet()
         .findAll { changed(it) }
@@ -177,7 +182,17 @@ final class Draft {
     def was = before[path]
     def now = after[path]
     was.exists != now.exists || was.content != now.content || was.kind != now.kind ||
-        (now.kind == 'file' && was.mode != now.mode)
+        (now.kind == 'file' && executableChanged(was.mode, now.mode))
+  }
+
+  // Git records only the owner's executable bit; the umask of each clone decides the others. The disk's mode is null on
+  // a file system without POSIX permissions, where no write could settle a difference.
+  private static boolean executableChanged(String was, String now) {
+    was && ownerExecutes(was) != ownerExecutes(now)
+  }
+
+  private static boolean ownerExecutes(String mode) {
+    PosixFilePermissions.fromString(mode).contains(PosixFilePermission.OWNER_EXECUTE)
   }
 
   private void put(String path, Map state) {
