@@ -30,6 +30,14 @@ floor() {
   ! older_than "$have" "$2" || { echo "launch: $1 $have is older than $2" >&2; exit 3; }
 }
 
+# Ends Codex on any signal with TERM, as a background job ignores INT. The file stops a Codex whose shell has not
+# started it yet: that shell discards a signal it gets before it resets the launcher's traps.
+stop_codex() {
+  stopping=1
+  [ -z "$home" ] || true 2>/dev/null >"$home/stopping" || :
+  [ -z "$pid" ] || kill -TERM "$pid" 2>/dev/null || :
+}
+
 codex_home() {
   [ -z "$print" ] || return 0
   rules=$overlay/rules/run.rules
@@ -43,6 +51,8 @@ codex_home() {
   find "$state" -mindepth 1 -maxdepth 1 -mtime +7 -exec sh -c 'for old; do
     pid=$(cat "$old/launcher.pid" 2>/dev/null) && kill -0 "$pid" 2>/dev/null || rm -rf "$old"
   done' sh {} + 2>/dev/null || true
+  home='' pid='' stopping=''
+  trap stop_codex TERM INT HUP
   home=$(mktemp -d "$state/$run.XXXXXX")
   echo "$$" >"$home/launcher.pid"
   if [ -e "$base/auth.json" ]; then
@@ -92,14 +102,19 @@ run_codex() {
   fi
   if [ -n "$print" ]; then printf '%s\n' codex "$@"; exit 0; fi
   exec 3<&0                          # a background job's stdin is /dev/null otherwise
-  codex "$@" <&3 3<&- &
+  ( [ ! -e "$home/stopping" ] || exit 143; exec codex "$@" ) <&3 3<&- &
   pid=$!
-  trap 'kill -TERM "$pid" 2>/dev/null || :' TERM INT HUP   # a background job ignores INT
+  [ -z "$stopping" ] || stop_codex
   status=0
-  while :; do
-    if wait "$pid"; then status=0; break; else status=$?; fi
-    kill -0 "$pid" 2>/dev/null || break   # a trapped signal interrupted wait: keep waiting
+  wait "$pid" || status=$?
+  # A signal interrupts wait with the signal's status, so wait again for Codex's own.
+  while [ -n "$stopping" ] || kill -0 "$pid" 2>/dev/null; do
+    stopping='' again=0
+    wait "$pid" || again=$?
+    [ "$again" -ne 127 ] || break   # the wait before had already returned Codex's status
+    status=$again
   done
+  trap : TERM INT HUP
   rm -rf "$home" 2>/dev/null || :   # best effort: a leftover home is left for the 7-day sweep
   exit "$status"
 }

@@ -3,7 +3,7 @@ version: 1
 recipes:
   - name: "io.github.lmarqs.cookbook:agents#connect"
     source: "io.github.lmarqs.cookbook:agents:0.0.0#connect"
-    sha256: "e8c86ec4328aa35b526526d698b5d1fea41f9ecd2ee007a412683526e533d4a9"
+    sha256: "94514565ceca249b8ebc13e8ff0ad191aed547643745caff450457cc5daa49a6"
     arguments:
       "harness": ["antigravity","claude","codex"]
     owns:
@@ -32,7 +32,7 @@ recipes:
         - ".codex/rules"
   - name: "io.github.lmarqs.cookbook:agents#seed"
     source: "io.github.lmarqs.cookbook:agents:0.0.0#seed"
-    sha256: "e8c86ec4328aa35b526526d698b5d1fea41f9ecd2ee007a412683526e533d4a9"
+    sha256: "94514565ceca249b8ebc13e8ff0ad191aed547643745caff450457cc5daa49a6"
     arguments: {}
     owns: {}
   - name: "io.github.lmarqs.cookbook:beads#tracker"

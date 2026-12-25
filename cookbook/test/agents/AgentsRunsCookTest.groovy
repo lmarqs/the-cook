@@ -623,31 +623,30 @@ No base: plain sessions follow each person's settings; the policy applies only t
   @Test void forwardsTerminationToCodexAndRemovesItsHome() {
     def kitchen = launchable(fixture('policy.yaml'))
 
-    ['TERM', 'INT', 'HUP'].each { signal ->
-      log().delete()
-      def process = start(kitchen, ['worker', 'codex', 'exec', 'hi'], [STUB_SLEEP: '30'])
+    ['TERM', 'INT', 'HUP'].each { signal -> assertForwards(kitchen, signal) }
+  }
 
-      try {
-        def deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+  @Test void forwardsASignalThatArrivesAsSoonAsCodexStarts() {
+    assertForwardsWhenSlow('[ -z "${pid:-}" ]')
+  }
 
-        while (!log().exists() && System.nanoTime() < deadline && process.alive) {
-          Thread.sleep(20)
-        }
+  @Test void exitsWithCodexsCodeWhenCodexEndsRightAfterASignalInterruptsTheWait() {
+    assertForwardsWhenSlow('[ "${status:-0}" = 0 ]')
+  }
 
-        assert log().exists()
-        def used = new File(log().readLines()[0])
+  @Test void startsNoCodexAndRemovesItsHomeWhenASignalArrivesWhileTheHomeIsBuilt() {
+    def kitchen = launchable(fixture('policy.yaml'))
+    def bin = new File(folder.root, 'signalling')
+    bin.mkdirs()
+    def cp = new File(bin, 'cp')
+    cp.text = '#!/bin/sh\nkill -TERM "$PPID"\nexec /bin/cp "$@"\n'
+    assert cp.setExecutable(true)
+    def path = "${bin.canonicalPath}:${stubs()}:${System.getenv('PATH')}".toString()
 
-        assert ['kill', "-${signal}", "${process.pid()}"].execute().waitFor() == 0
+    assert launch(kitchen, ['worker', 'codex'], [PATH: path])[0] == 143
 
-        assert process.waitFor(5, TimeUnit.SECONDS) : "${signal}: the launcher is still running"
-        assert [signal, process.exitValue()] == [signal, 143]
-        def logged = log().readLines()
-        assert [signal, logged[-1]] == [signal, 'term']
-        assert !used.exists()
-      } finally {
-        process.destroyForcibly()
-      }
-    }
+    assert !log().exists()
+    assert new File(state(), 'cook/codex').list() == [] as String[]
   }
 
   @Test void keepsCodexsExitCodeWhenASignalArrivesAfterCodexExits() {
@@ -860,11 +859,50 @@ exit 7
   }
 
   /**
-   * Starts the launcher with the stubs first on `PATH`, `HOME` and `XDG_STATE_HOME` in the temporary folder, and no
-   * global or system Git configuration.
+   * Asserts that a launcher forwards each signal while every step it takes once `fast` fails lasts 0.1 seconds: the
+   * shell expands `PS4` before each command it traces.
    */
-  private Process start(File directory, List<String> arguments, Map<String, String> more) {
-    def builder = new ProcessBuilder(['.agents/bin/launch'] + arguments).directory(directory)
+  private void assertForwardsWhenSlow(String fast) {
+    def kitchen = launchable(fixture('policy.yaml'))
+    def slow = [PS4: "\$(${fast} || sleep 0.1)+ ".toString()]
+
+    ['TERM', 'INT', 'HUP'].each { signal -> assertForwards(kitchen, signal, slow, ['sh', '-x']) }
+  }
+
+  /** Sends `signal` to a launcher once its Codex runs, and asserts that Codex ends and its home is removed. */
+  private void assertForwards(File kitchen, String signal, Map<String, String> more = [:], List<String> shell = []) {
+    log().delete()
+    def process = start(kitchen, ['worker', 'codex', 'exec', 'hi'], [STUB_SLEEP: '30'] + more, shell)
+
+    try {
+      def deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+
+      while (!log().exists() && System.nanoTime() < deadline && process.alive) {
+        Thread.sleep(20)
+      }
+
+      assert log().exists()
+      def used = new File(log().readLines()[0])
+
+      assert ['kill', "-${signal}", "${process.pid()}"].execute().waitFor() == 0
+
+      assert process.waitFor(5, TimeUnit.SECONDS) : "${signal}: the launcher is still running"
+      assert [signal, process.exitValue()] == [signal, 143]
+      def logged = log().readLines()
+      assert [signal, logged[-1]] == [signal, 'term']
+      assert !used.exists()
+    } finally {
+      process.destroyForcibly()
+    }
+  }
+
+  /**
+   * Starts the launcher with the stubs first on `PATH`, `HOME` and `XDG_STATE_HOME` in the temporary folder, and no
+   * global or system Git configuration. `shell` runs it, or its own `#!` line without one.
+   */
+  private Process start(File directory, List<String> arguments, Map<String, String> more,
+      List<String> shell = []) {
+    def builder = new ProcessBuilder(shell + ['.agents/bin/launch'] + arguments).directory(directory)
     builder.environment().with {
       remove('CODEX_HOME')
       remove('COOK_CODEX_BASE')
