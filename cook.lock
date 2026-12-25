@@ -93,22 +93,3 @@ recipes:
           path: ["scripts","setup"]
         - file: "orca.yaml"
           path: ["setupAgentStartupPolicy"]
-  - name: "io.github.lmarqs.cookbook:ralph#ralph-tui"
-    source: "io.github.lmarqs.cookbook:ralph:0.0.0#ralph-tui"
-    sha256: "c8f1740146760eb860439171057bfd17d1ad711bd89e0920a4962a40629d7784"
-    arguments:
-      "harness": ["claude","codex"]
-      "worktree-setup": [".worktrees/setup"]
-      "worktree-teardown": [".worktrees/teardown"]
-      "tracker": ["beads","json"]
-      "instructions": ["AGENTS.md"]
-    owns:
-      sections:
-        - file: ".gitignore"
-          id: "io.github.lmarqs.cookbook:ralph#ralph-tui/ralph-tui"
-        - file: "AGENTS.md"
-          id: "io.github.lmarqs.cookbook:ralph#ralph-tui/ralph-tui"
-      files:
-        - ".ralph-tui/bin/clean"
-        - ".ralph-tui/bin/run"
-        - ".ralph-tui/bin/worker"
