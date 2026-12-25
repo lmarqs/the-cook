@@ -1,0 +1,27 @@
+name: check
+
+# pull_request checks the proposed merge, and GitHub gives a run from a fork a read-only token and no secrets.
+# pull_request_target would check out the default branch instead, so the checks would miss the proposed change.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - run: ./gradlew check cliBuild jpackageTest
+      - run: ./cook check
