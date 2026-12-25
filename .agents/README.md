@@ -17,7 +17,7 @@ directory of its own.
 | `skills/` | One directory per skill with its `SKILL.md`. Codex and Antigravity read it natively; Claude through `/.claude/skills` | The team |
 | `hooks/` | Scripts that each harness's hook settings run, by their path from the repository root, and the files they load | The team |
 | `memory/` | The traps sessions met in one area, a file each, read when `AGENTS.md` points to them; no secrets | The team |
-| `agents/` | One Markdown file per subagent. Antigravity reads it natively; Cook renders each into `adapters/<harness>/agents/`, which `/.claude/agents` and `/.codex/agents` link to | The team |
+| `agents/` | One Markdown file per subagent. Antigravity reads it natively; Cook renders each into `adapters/claude/agents/` and `adapters/codex/agents/`, which `/.claude/agents` and `/.codex/agents` link to | The team |
 | `permission/policy.yaml` | What agents may run: `sets` of commands and tools, and `runs` that allow, ask about or deny them, with an optional `base` run every session loads | The team |
 | `adapters/<harness>/` | Each harness's settings. Cook renders the base run into `permissions.allow`, `ask` and `deny` and the base run's choices in `claude/settings.json` and `antigravity/settings.json`, its choices in `codex/config.toml`, and `codex/rules/cook.rules`, each only while the policy sets it | Cook |
 | `adapters/<harness>/`, every other key and file | Settings such as `permissions.disableBypassPermissionsMode`, `hooks`, `env` and `[mcp_servers]`, written in the harness's own format. Antigravity's hooks go in `.agents/hooks.json` instead | The team |
