@@ -223,7 +223,7 @@ final class KeyTarget extends Target {
   }
 }
 
-/** A whole file, with the permissions its declaration names, in the `rwxr-xr-x` form. */
+/** A whole file, written with the permissions its declaration names, in the `rwxr-xr-x` form. */
 class FileTarget extends Target {
   // Permissions are written, not owned, so the lock does not record them.
   private final String mode

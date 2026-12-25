@@ -52,7 +52,10 @@ import java.lang.annotation.Target
   String[] under() default []
 }
 
-/** The whole file; `mode` sets permissions such as `0755`. */
+/**
+ * The whole file; `mode` sets its permissions, such as `0755`, when Cook writes it. The rules in `cookbook/README.md`,
+ * under "In an ingredient", say when a difference in permissions alone causes a write.
+ */
 @Target([ElementType.METHOD, ElementType.FIELD])
 @Retention(RetentionPolicy.RUNTIME)
 @interface File {
@@ -60,7 +63,7 @@ import java.lang.annotation.Target
   String mode() default ''
 }
 
-/** One whole file per map entry, under `path`; `mode` sets permissions such as `0755`. */
+/** One whole file per map entry, under `path`; `mode` sets the permissions of each, as in `File`. */
 @Target([ElementType.METHOD, ElementType.FIELD])
 @Retention(RetentionPolicy.RUNTIME)
 @interface Files {

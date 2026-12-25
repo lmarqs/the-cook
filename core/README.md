@@ -52,7 +52,7 @@ Each owned part is a `Target` that writes itself, withdraws itself and gives its
 | --- | --- |
 | `SectionTarget` | `BlockDocument`, with markers in the file's comment syntax: `<!-- -->` in Markdown, `#` elsewhere |
 | `KeyTarget` | `JsonDocument`, `TomlDocument` or `YamlDocument`, which edit one key path and keep the rest of the text |
-| `FileTarget` | The whole file, with the permissions its declaration names |
+| `FileTarget` | The whole file, written with the permissions its declaration names; [the author's API](../cookbook/README.md#in-an-ingredient) says when permissions alone cause a write |
 | `LinkTarget` | A symbolic link |
 
 Withdrawing a key drops the JSON object, TOML table or YAML mapping it leaves empty, unless that parent was empty

@@ -99,7 +99,7 @@ settings | owned |
 | `.agents/runs/<run>/antigravity/settings.json` | Full effective settings for the run (merging the base run): \
 `permissions.allow`, `ask` and `deny`, `agentMode`, `toolPermission` and `enableTerminalSandbox`; passed via \
 `--settings` by the launcher | `--harness=antigravity` and a run, not the base, that renders settings | owned |
-| `.agents/bin/launch` | The launcher, mode 0755: one case per run and harness | A harness and the policy has \
+| `.agents/bin/launch` | The launcher, executable: one case per run and harness | A harness and the policy has \
 a run | owned |
 | `.agents/runs/README.md` | One entry per run: the choices it leaves to each person, for the base run, or to the \
 machine; the sets the base run leaves to each person's mode; with `--harness=codex` or `--harness=antigravity`, the \

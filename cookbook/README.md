@@ -183,6 +183,10 @@ Rules:
 - Sections, keys and lines are written only into regular files. When the path is a symbolic link, cooking fails,
   naming the link and its target, and writes nothing.
 - `path` joins to the instance's `directory`. `${property}` in a path reads the instance, for files the recipe names.
+- Cook applies a declared `mode` in full whenever it writes the file. When only permissions differ, it writes the file
+  only if the owner's executable bit differs, the one permission Git records. A clone's `0775` therefore passes
+  `cook check` against `0755`, and a declared `0600` does not tighten an existing `0644` file whose text already
+  matches.
 - Declare the entry the recipe means, never the list or file around it: a step, a requirement, a line. Ownership then
   covers only that entry, and cooking again finds it in place.
 - A `Map` segment in a key path selects one entry of a list: `[id: 'cache']` the map entry whose `id` is `cache`,
