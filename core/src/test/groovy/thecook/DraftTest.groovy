@@ -8,6 +8,7 @@ import org.junit.rules.TemporaryFolder
 import thecook.cookbook.Draft
 
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Paths
 import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
@@ -113,6 +114,66 @@ class DraftTest {
     draft.commit()
 
     assert launch.text == 'new\n'
+  }
+
+  @Test void refusesAFileReplacedByALinkToItsOwnTextSinceThePreview() {
+    def kitchen = folder.newFolder()
+    write(kitchen, 'current', 'missing')
+    def current = new File(kitchen, 'current').toPath()
+    def draft = new Draft(kitchen)
+    draft.write('current', 'new\n')
+    Files.delete(current)
+    Files.createSymbolicLink(current, Paths.get('missing'))
+
+    def failure = assertThrows(IllegalStateException) { draft.commit() }
+
+    assert failure.message == 'Changed since preview: current'
+    assert Files.readSymbolicLink(current) == Paths.get('missing')
+  }
+
+  @Test void refusesALinkReplacedByAFileHoldingItsTargetSinceThePreview() {
+    def kitchen = folder.newFolder()
+    def current = new File(kitchen, 'current').toPath()
+    Files.createSymbolicLink(current, Paths.get('missing'))
+    def draft = new Draft(kitchen)
+    draft.write('current', 'new\n')
+    Files.delete(current)
+    write(kitchen, 'current', 'missing')
+
+    def failure = assertThrows(IllegalStateException) { draft.commit() }
+
+    assert failure.message == 'Changed since preview: current'
+    assert Files.isRegularFile(current, LinkOption.NOFOLLOW_LINKS)
+    assert current.text == 'missing'
+  }
+
+  @Test void createsAnAbsentFileAndAnAbsentLink() {
+    def kitchen = folder.newFolder()
+    def draft = new Draft(kitchen)
+    draft.write('NOTES.md', 'notes\n')
+    draft.link('linked.md', 'NOTES.md')
+
+    draft.commit()
+
+    assert new File(kitchen, 'NOTES.md').text == 'notes\n'
+    assert Files.readSymbolicLink(new File(kitchen, 'linked.md').toPath()) == Paths.get('NOTES.md')
+  }
+
+  @Test void turnsAFileIntoALinkAndALinkIntoAFile() {
+    def kitchen = folder.newFolder()
+    write(kitchen, 'file', 'missing')
+    def file = new File(kitchen, 'file').toPath()
+    def link = new File(kitchen, 'link').toPath()
+    Files.createSymbolicLink(link, Paths.get('missing'))
+    def draft = new Draft(kitchen)
+    draft.link('file', 'missing')
+    draft.write('link', 'missing')
+
+    draft.commit()
+
+    assert Files.readSymbolicLink(file) == Paths.get('missing')
+    assert Files.isRegularFile(link, LinkOption.NOFOLLOW_LINKS)
+    assert link.text == 'missing'
   }
 
   private static void write(File kitchen, String path, String text) {

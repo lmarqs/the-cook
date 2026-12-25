@@ -61,8 +61,9 @@ kitchen or enter `.git`.
 
 ## Writing
 
-`Draft.commit` checks that the content and the owner's executable bit of every path it is about to write are still what
-the draft read, then writes each path atomically. When a write fails, it restores the paths it already wrote and fails.
+`Draft.commit` checks that the content, the kind (file or link) and the owner's executable bit of every path it is about
+to write are still what the draft read, then writes each path atomically. When a write fails, it restores the paths it
+already wrote and fails.
 
 ## Differences from the intended architecture
 
