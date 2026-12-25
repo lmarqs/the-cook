@@ -1,11 +1,14 @@
 package thecook
 
+import static org.junit.Assert.assertThrows
+
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import thecook.cookbook.Draft
 
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Paths
 import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
@@ -85,6 +88,94 @@ class DraftTest {
     assert !Files.getPosixFilePermissions(launch.toPath()).contains(PosixFilePermission.OWNER_EXECUTE)
   }
 
+  @Test void refusesAFileWhoseOwnersExecutableBitChangedSinceThePreview() {
+    ['rw-r--r--': 'rwxr--r--', 'rwxr-xr-x': 'rw-r-xr-x'].each { previewed, changed ->
+      def kitchen = folder.newFolder()
+      def launch = write(kitchen, 'launch', 'old\n', previewed)
+      def draft = new Draft(kitchen)
+      draft.write('launch', 'new\n')
+      permit(launch, changed)
+
+      def failure = assertThrows(IllegalStateException) { draft.commit() }
+
+      assert failure.message == 'Changed since preview: launch'
+      assert launch.text == 'old\n'
+      assert PosixFilePermissions.toString(Files.getPosixFilePermissions(launch.toPath())) == changed
+    }
+  }
+
+  @Test void writesAFileWhoseOtherPermissionsChangedSinceThePreview() {
+    def kitchen = folder.newFolder()
+    def launch = write(kitchen, 'launch', 'old\n', 'rwxr-xr-x')
+    def draft = new Draft(kitchen)
+    draft.write('launch', 'new\n')
+    permit(launch, 'rwxrwxr--')
+
+    draft.commit()
+
+    assert launch.text == 'new\n'
+  }
+
+  @Test void refusesAFileReplacedByALinkToItsOwnTextSinceThePreview() {
+    def kitchen = folder.newFolder()
+    write(kitchen, 'current', 'missing')
+    def current = new File(kitchen, 'current').toPath()
+    def draft = new Draft(kitchen)
+    draft.write('current', 'new\n')
+    Files.delete(current)
+    Files.createSymbolicLink(current, Paths.get('missing'))
+
+    def failure = assertThrows(IllegalStateException) { draft.commit() }
+
+    assert failure.message == 'Changed since preview: current'
+    assert Files.readSymbolicLink(current) == Paths.get('missing')
+  }
+
+  @Test void refusesALinkReplacedByAFileHoldingItsTargetSinceThePreview() {
+    def kitchen = folder.newFolder()
+    def current = new File(kitchen, 'current').toPath()
+    Files.createSymbolicLink(current, Paths.get('missing'))
+    def draft = new Draft(kitchen)
+    draft.write('current', 'new\n')
+    Files.delete(current)
+    write(kitchen, 'current', 'missing')
+
+    def failure = assertThrows(IllegalStateException) { draft.commit() }
+
+    assert failure.message == 'Changed since preview: current'
+    assert Files.isRegularFile(current, LinkOption.NOFOLLOW_LINKS)
+    assert current.text == 'missing'
+  }
+
+  @Test void createsAnAbsentFileAndAnAbsentLink() {
+    def kitchen = folder.newFolder()
+    def draft = new Draft(kitchen)
+    draft.write('NOTES.md', 'notes\n')
+    draft.link('linked.md', 'NOTES.md')
+
+    draft.commit()
+
+    assert new File(kitchen, 'NOTES.md').text == 'notes\n'
+    assert Files.readSymbolicLink(new File(kitchen, 'linked.md').toPath()) == Paths.get('NOTES.md')
+  }
+
+  @Test void turnsAFileIntoALinkAndALinkIntoAFile() {
+    def kitchen = folder.newFolder()
+    write(kitchen, 'file', 'missing')
+    def file = new File(kitchen, 'file').toPath()
+    def link = new File(kitchen, 'link').toPath()
+    Files.createSymbolicLink(link, Paths.get('missing'))
+    def draft = new Draft(kitchen)
+    draft.link('file', 'missing')
+    draft.write('link', 'missing')
+
+    draft.commit()
+
+    assert Files.readSymbolicLink(file) == Paths.get('missing')
+    assert Files.isRegularFile(link, LinkOption.NOFOLLOW_LINKS)
+    assert link.text == 'missing'
+  }
+
   private static void write(File kitchen, String path, String text) {
     def file = new File(kitchen, path)
     file.parentFile.mkdirs()
@@ -94,7 +185,11 @@ class DraftTest {
   private static File write(File kitchen, String path, String text, String mode) {
     write(kitchen, path, text)
     def file = new File(kitchen, path)
-    Files.setPosixFilePermissions(file.toPath(), PosixFilePermissions.fromString(mode))
+    permit(file, mode)
     file
+  }
+
+  private static void permit(File file, String mode) {
+    Files.setPosixFilePermissions(file.toPath(), PosixFilePermissions.fromString(mode))
   }
 }

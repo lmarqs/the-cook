@@ -41,11 +41,11 @@ class Repository {
   Map snapshot(File file) {
     if (Files.isSymbolicLink(file.toPath())) {
       String target = Files.readSymbolicLink(file.toPath()).toString()
-      return [exists: true, hash: digest(target.getBytes('UTF-8')), content: target, mode: null, kind: 'symlink']
+      return [exists: true, content: target, mode: null, kind: 'symlink']
     }
 
     if (!file.exists()) {
-      return [exists: false, hash: null, content: null, mode: null]
+      return [exists: false, content: null, mode: null, kind: null]
     }
 
     if (!Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS)) {
@@ -63,7 +63,7 @@ class Repository {
       throw new IllegalArgumentException("Invalid UTF-8 file: ${relative(file)}", error)
     }
 
-    [exists: true, hash: digest(bytes), content: text, mode: permissions(file)]
+    [exists: true, content: text, mode: permissions(file), kind: 'file']
   }
   private String relative(File file) {
     def root = directory.toPath()

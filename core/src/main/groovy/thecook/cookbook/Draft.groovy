@@ -137,8 +137,8 @@ final class Draft {
   }
 
   /**
-   * Writes the changes to the disk, after checking that no file changed since the draft read it. On a failed write, the
-   * changes already made are undone.
+   * Writes the changes to the disk, after checking that no path's content, kind or owner's executable bit changed
+   * since the draft read it. On a failed write, the changes already made are undone.
    */
   void commit() {
     def paths = changes
@@ -148,7 +148,7 @@ final class Draft {
     }
 
     paths.each { path ->
-      if (repository.snapshot(repository.target(path)).hash != before[path].hash) {
+      if (differ(before[path], onDisk(path))) {
         throw new IllegalStateException("Changed since preview: ${path}")
       }
     }
@@ -167,11 +167,14 @@ final class Draft {
 
   private Map state(String path) {
     if (!before.containsKey(path)) {
-      def snapshot = repository.snapshot(repository.target(path))
-      before[path] = snapshot + [kind: snapshot.exists ? (snapshot.kind ?: 'file') : null]
+      before[path] = onDisk(path)
     }
 
     after[path] ?: before[path]
+  }
+
+  private Map onDisk(String path) {
+    repository.snapshot(repository.target(path))
   }
 
   private static String shown(Map state) {
@@ -179,16 +182,18 @@ final class Draft {
   }
 
   private boolean changed(String path) {
-    def was = before[path]
-    def now = after[path]
-    was.exists != now.exists || was.content != now.content || was.kind != now.kind ||
-        (now.kind == 'file' && executableChanged(was.mode, now.mode))
+    differ(before[path], after[path])
   }
 
-  // Git records only the owner's executable bit; the umask of each clone decides the others. The disk's mode is null on
-  // a file system without POSIX permissions, where no write could settle a difference.
+  private static boolean differ(Map was, Map now) {
+    was.exists != now.exists || was.content != now.content || was.kind != now.kind ||
+        executableChanged(was.mode, now.mode)
+  }
+
+  // Git records only the owner's executable bit; the umask of each clone decides the others. A mode is null for a
+  // link, an absent file, and on a file system without POSIX permissions, where no write could settle a difference.
   private static boolean executableChanged(String was, String now) {
-    was && ownerExecutes(was) != ownerExecutes(now)
+    was && now && ownerExecutes(was) != ownerExecutes(now)
   }
 
   private static boolean ownerExecutes(String mode) {
