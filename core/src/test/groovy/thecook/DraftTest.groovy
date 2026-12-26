@@ -169,6 +169,16 @@ class DraftTest {
     assert Files.readSymbolicLink(current) == changed
   }
 
+  @Test void leavesALinkThatAlreadyPointsToAnAccentedTarget() {
+    def kitchen = folder.newFolder()
+    rawLink(kitchen.toPath().resolve('current'), 'caf\\303\\251')
+    def draft = new Draft(kitchen)
+
+    draft.link('current', 'caf\u00e9')
+
+    assert draft.changes == []
+  }
+
   @Test void restoresALinksNonUtf8TargetWhenALaterWriteFails() {
     def kitchen = folder.newFolder()
     def current = kitchen.toPath().resolve('current')

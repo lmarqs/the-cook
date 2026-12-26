@@ -203,8 +203,14 @@ final class Draft {
   }
 
   private static boolean differ(Map was, Map now) {
-    was.exists != now.exists || was.content != now.content || was.kind != now.kind ||
+    was.exists != now.exists || was.kind != now.kind || !sameContent(was.content, now.content) ||
         executableChanged(was.mode, now.mode)
+  }
+
+  // Java on macOS decomposes the accents of a path made from text but not of a link's target read from the disk, so
+  // equal text settles it, unless the text holds U+FFFD, which may stand for bytes that were lost.
+  private static boolean sameContent(Object was, Object now) {
+    was == now || was instanceof Path && was.toString() == now.toString() && !was.toString().contains('\uFFFD')
   }
 
   // Git records only the owner's executable bit; the umask of each clone decides the others. A mode is null for a
