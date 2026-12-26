@@ -80,8 +80,8 @@ link is one more thing to break, so there is no link a harness does not need.
 ## Links and adapters are committed
 
 A fresh clone, a cloud session or a CI job works with no cooking: the links and the rendered settings are in the
-repository. The review of a policy change shows exactly what each harness will enforce, because the rendered rules
-are in the same diff.
+repository. The review of a policy change shows what each harness is given to enforce, because the rendered rules are
+in the same diff, and so does `.agents/runs/README.md`, which names what a harness does not enforce.
 
 Ignoring `.claude/` and `.codex/` whole, and cooking the links in each checkout, would move six links out of Git and
 nothing else: Claude Code and Codex read only their own directories, so the links must exist, and the adapters stay
@@ -118,10 +118,10 @@ skip.
 
 ## One policy file, rendered per harness
 
-Writing permissions once for both harnesses means writing them in a form both can enforce. A prefix of literal words
-is that form: Claude renders `Bash(<words> *)`, Codex a `prefix_rule`. Wildcards, quotes and shell syntax are refused,
-because Codex cannot match them, and a rule that silently differs between harnesses is worse than one that is
-refused.
+Writing permissions once means writing them in a form every harness can enforce. A prefix of literal words is that
+form: Claude gets `Bash(<words> *)`, Codex a `prefix_rule`, Antigravity `command(<words>)`. Wildcards, quotes and
+shell syntax are refused, because Codex cannot match them, and a rule that silently differs between harnesses is worse
+than one that is refused.
 
 Some rules need what only one harness can say, such as a flag after the branch, or a tool other than the shell.
 `{claude: "<rule>"}` holds a whole Claude rule, and Codex's rules file lists it in a comment as not enforced, so the
@@ -247,7 +247,8 @@ workspace trust, cloning and pushing, is transport, and belongs to the kitchen.
 Whether someone is watching is a property of one run, not of the repository: the same person runs attended in the
 morning and leaves a worker running at night. So `approvals` belongs to a run, and is optional there: a run that sets
 it gets `--permission-mode` and Codex's approval keys in its command, and a run that leaves it out keeps each person's
-own mode. The base run's `approvals` reaches every plain session, so a team sets it there only when everyone agrees.
+own mode. The base run's `approvals` reaches the plain sessions of Claude, except `auto`, and of Codex, so a team sets
+it there only when everyone agrees.
 
 Claude's auto mode shows why a choice is not forced: Claude applies `defaultMode: "auto"` only from user or managed
 settings, so `approvals: auto` on the base run writes nothing, and each person who wants auto mode sets it in
@@ -278,7 +279,7 @@ keeps these paths stable:
 | --- | --- |
 | Instructions | The root `AGENTS.md`, which both harnesses read natively |
 | Skills | The `.claude/skills` link for Claude; `.agents/skills/` for Codex |
-| The base run, for every session | The `.claude/settings.json` link for Claude; the `.codex/config.toml` and `.codex/rules` links for Codex |
+| The base run | The `.claude/settings.json` link for Claude; the `.codex/config.toml` and `.codex/rules` links for Codex, in a trusted project; its command for Antigravity |
 | Any run, on any connected harness | Its command in `.agents/runs/README.md`, run from the root of the checkout or worktree |
 | What each run leaves to the machine, and what a harness does not enforce | `.agents/runs/README.md` |
 
@@ -339,8 +340,8 @@ Codex has no such setting: its rules hold under its bypass flag ([codex.md](code
 
 ## A guardrail, not enforcement
 
-The policy records what the team agreed agents may do, and both harnesses apply it to the commands they run. These
-step outside it:
+The policy records what the team agreed agents may do, and each harness applies [the part that reaches
+it](policy.md#what-reaches-each-harness). These step outside it:
 
 | Route | Effect | How it is known |
 | --- | --- | --- |

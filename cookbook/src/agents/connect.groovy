@@ -2,10 +2,10 @@
 Connects each selected harness to the shared agent layout: renders the shared policy's base run into its settings
 under `.agents/adapters/<harness>/` and every other run into an overlay under `.agents/runs/`, whose `README.md` gives
 the command that starts each run, and links the harness's own directory, `.claude/` or `.codex/`, to its settings and
-to the shared directories. Codex can load no overlay: it enforces the base run's rules in every run. It writes no
-hook: the hooks in each harness's settings are the team's. Each harness reads `AGENTS.md` natively and reaches hooks
-and memory by their paths. The links are committed, so a fresh clone needs no cooking; Git ignores everything else in
-the harness directories.
+to the shared directories. Codex can load no overlay: in a trusted project it enforces the base run's command
+prefixes, whichever run is started. It writes no hook: the hooks in each harness's settings are the team's. Each
+harness reads `AGENTS.md` natively and reaches hooks and memory by their paths. The links are committed, so a fresh
+clone needs no cooking; Git ignores everything else in the harness directories.
 
 ## API
 
@@ -41,7 +41,8 @@ natively |
   later. Nothing checks the version when a run starts.
 - `.agents/permission/policy.yaml` in the draft, the team's, at version 3: its `sets` name entries, and each of its
   `runs` allows, asks or denies sets and may set `approvals`, `contain` and `network`. The run `base` names renders
-  into each harness's settings, which every session loads; every other run into its overlay and its command. A choice
+  into each harness's settings, which Claude Code loads in every session, Codex in a trusted project and Antigravity
+  by its command; every other run into its overlay and its command. A choice
   no run sets renders nothing, so each person's settings decide it. A policy of another version, or one Cook could not
   render as written, such as a run looser than the base, is refused, and nothing is written. When absent, the starter
   is seeded, whose base run grants nothing.
@@ -186,7 +187,8 @@ the run, the choice or the rules, until the recipe is cooked again.
 - Codex enforces none of the decisions a run other than the base makes: no flag of `codex` or `codex exec` loads a
   rule file for one session, and `-c` and `--profile` add no rule (tested on 0.171.0). A set the base allows and the
   run denies runs in Codex. `.agents/runs/README.md` names these decisions under each run. To stop a command in every
-  Codex run, deny its set in the base run, which binds every session; otherwise only the run's containment limits it.
+  Codex run, deny it by a prefix in the base run; otherwise only the run's containment limits it. A Claude rule never
+  reaches Codex or Antigravity, from any run.
 - Claude's bypass mode stays available until the team writes `"disableBypassPermissionsMode": "disable"` under
   `permissions` in `.agents/adapters/claude/settings.json`; no `--settings` file lifts it then, and no flag except
   `--setting-sources user`, which skips all project settings. No run's command uses bypass mode.

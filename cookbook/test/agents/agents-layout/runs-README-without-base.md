@@ -13,7 +13,7 @@ No base: plain sessions follow each person's settings; the policy applies only t
   - Claude: `claude --settings .agents/runs/attended/claude/settings.json`
   - Codex: `codex`
   - Warning: Codex does not enforce this run's own decisions: ask `gh`; allow `./gradlew`. No rule of this policy applies.
-  - Codex does not enforce these Claude rules: mcp__github__*.
+  - Codex does not enforce these Claude rules: ask `mcp__github__*`.
   - Codex limits MCP tools with mcp_servers.<id>.disabled_tools in .agents/adapters/codex/config.toml.
 - online: every choice is set.
   - Claude: `claude --permission-mode auto --settings .agents/runs/online/claude/settings.json`

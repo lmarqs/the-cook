@@ -21,7 +21,7 @@ directory of its own.
 | `permission/policy.yaml` | Sets of commands and tools and the runs that allow, ask about or deny them. Claude loads the optional `base` from project settings, as does Codex in trusted projects. Antigravity gets it only through `agy --settings` | The team |
 | `adapters/<harness>/` | Each harness's settings. Cook renders the base run into `permissions.allow`, `ask` and `deny` and the base run's choices in `claude/settings.json` and `antigravity/settings.json`, its choices in `codex/config.toml`, and `codex/rules/cook.rules`, each only while the policy sets it | Cook |
 | `adapters/<harness>/`, every other key and file | Settings such as `permissions.disableBypassPermissionsMode`, `hooks`, `env` and `[mcp_servers]`, written in the harness's own format. Antigravity's hooks go in `.agents/hooks.json` instead | The team |
-| `runs/` | One overlay per run but the base, for each harness, and `runs/README.md`, which gives the command that starts each run and says what it leaves to each person or the machine. Codex gets no overlay file | Cook |
+| `runs/` | An overlay per run but the base for Claude and Antigravity, when the run adds settings, and `runs/README.md`, which gives the command that starts each run and says what it leaves to each person or the machine and what a harness does not enforce | Cook |
 | `/.claude/`, `/.codex/` links | Committed, so a fresh clone, a cloud session or CI reads the setup with no cooking | Cook |
 | `/.claude/settings.local.json` | Personal preferences and standing approvals | Each person; Cook never writes it |
 
@@ -53,9 +53,9 @@ as `--model <model>`, go at its end.
 
 | Harness | The base run | Any other run |
 | --- | --- | --- |
-| Claude | `claude` | `claude` with a flag for the approvals the run sets and `--settings` with its overlay |
-| Codex | `codex` | `codex` with one `-c` per choice the run sets. Codex enforces the base run's rules, and none the run adds: a command the base allows and the run denies runs |
-| Antigravity | `agy --settings .agents/adapters/antigravity/settings.json`, because plain `agy` does not load that file | `agy --settings` with the run's own file |
+| Claude | `claude` | `claude` with a flag for the approvals the run sets, and `--settings` with its overlay when it has one |
+| Codex | `codex` | `codex` with one `-c` per choice the run sets. Codex enforces the base run's prefixes, and nothing the run adds: a command the base allows and the run denies runs |
+| Antigravity | `agy --settings .agents/adapters/antigravity/settings.json`, because plain `agy` does not load that file; `agy` alone when the run renders no settings | `agy --settings` with the run's own file, when it has one |
 
 For example, this starts Claude in a run `worker` that sets `approvals: none` and `contain: external`:
 
@@ -117,7 +117,7 @@ network_access = true
 ```
 
 Codex's sandbox with network on reaches a local Docker socket: set it only where none is reachable. A run that sets
-`approvals`, `contain` or `network` overrides the person's value for that run.
+`approvals`, `contain` or `network` overrides the person's Codex value for that run.
 
 Claude reads an `AGENTS.md` only while no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` exists in its
 directory or one above; any of them makes it skip that `AGENTS.md`. `.gitignore` keeps them out of commits, so none

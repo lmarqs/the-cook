@@ -5,7 +5,7 @@ Which file a change to the layout is made in, and what follows it.
 | To | Edit | Then |
 | --- | --- | --- |
 | Tell every agent something | `AGENTS.md` | Commit |
-| Allow, ask before or deny a command in every session | A set in `sets` of `.agents/permission/policy.yaml`, listed under `allow`, `ask` or `deny` of the base run | Cook `#connect`, review, commit |
+| Allow, ask before or deny a command in every session the base run [reaches](policy.md#what-reaches-each-harness) | A set in `sets` of `.agents/permission/policy.yaml`, listed under `allow`, `ask` or `deny` of the base run | Cook `#connect`, review, commit |
 | Allow, ask before or deny a command in one kind of run, such as unattended workers | A set listed in that run under `runs` in the same file | Cook `#connect`, review, commit |
 | Set who answers prompts, what contains a run, or its network | That run's `approvals`, `contain` or `network` in the same file; leave it out to keep it each person's | Cook `#connect`, review `.agents/runs/README.md`, commit |
 | Share a skill, hook script or memory file | `.agents/skills/`, `hooks/` or `memory/` | Commit; the links expose it |

@@ -8,7 +8,7 @@ the same thing, the term lists it under Avoid.
 | Harness | A program that runs an agent, such as Claude Code, Codex or Antigravity | AI Agent, tool |
 | Run | A kind of agent session, declared under `runs` in `policy.yaml`: the sets it allows, asks about or denies, and the choices it makes; in prose, also one session of that kind | Role, profile |
 | Set | A named list of entries under `sets` in `policy.yaml`: which commands or tools, never what may happen to them | Group |
-| Base run | The run `base` names, from which the shared configuration every session loads is generated | Default run |
+| Base run | The run `base` names, from which the shared configuration is generated: Claude loads it in every session, Codex in a trusted project, Antigravity by its command | Default run |
 | Overlay | What a run other than the base adds to it for one session: its settings file in `.agents/runs/<run>/<harness>/` and the flags in its command. Codex loads no such file, so there it is the flags alone | Role file |
 | Choice | A run's `approvals`, `contain` or `network`; optional, and decided by each person or machine when left out | |
 | Transport | Whatever gets a launch into a container or jail and its result back, such as ssh, a jail or egress rules; the kitchen's, never the layout's | |

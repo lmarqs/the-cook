@@ -1,6 +1,6 @@
 ---
 name: agents-layout
-description: Shared .agents/ layout that gives every harness in a repository the same instructions, permissions, skills and subagents. Use it to adopt the layout; change agent instructions, permissions, runs, skills, subagents or memory; investigate an agent that ignores the setup or runs what the team did not expect; or learn why the layout is shaped this way. Not for the repository's own code, or a person's harness settings outside this repository.
+description: Shared .agents/ layout that gives the harnesses in a repository shared instructions, permissions, skills and subagents. Use it to adopt the layout; change agent instructions, permissions, runs, skills, subagents or memory; investigate an agent that ignores the setup or runs what the team did not expect; or learn why the layout is shaped this way. Not for the repository's own code, or a person's harness settings outside this repository.
 argument-hint: "[adopt | review [--fix]]"
 ---
 
@@ -21,7 +21,7 @@ The words after the skill's name choose a procedure.
 
 One repository, many ways of working: one person runs a harness at the keyboard, another leaves a different one
 working alone, a third has one harness coordinate another's workers through a loop runner. The layout gives all of
-them the same knowledge and the same agreed permissions. The policy names the kinds of run the team uses, such as an
+them the same knowledge and one agreed policy. The policy names the kinds of run the team uses, such as an
 attended session and an unattended worker, and what each may do; each person still picks the harness and model, and
 every choice the policy leaves out.
 
@@ -102,9 +102,9 @@ Everything the team shares with agents, apart from `AGENTS.md` and the policy, g
 - **Start every run with its command in `.agents/runs/README.md`, from the repository root.** A run's overlay takes
   effect only through that command: a plain `claude` or `codex` loads the base run alone, and a plain `agy` no policy at
   all. The same file says what each run leaves to the machine.
-- **Deny in the base run what no Codex run may do.** Codex enforces the base run's rules in every run and none of
-  another run's own ([references/policy.md](references/policy.md#codex-and-a-runs-own-rules)); the file above warns
-  under each run it leaves open.
+- **Deny by a prefix in the base run what no Codex run may do.** Codex enforces the base run's prefixes and no Claude
+  rule or other run's rules ([references/policy.md](references/policy.md#what-reaches-each-harness)); the file above
+  warns under each run this leaves open.
 - **Use `ask` for the commands a person must approve, and for nothing else.** An interactive Claude session
   starts in auto mode, where a classifier decides each command the policy does not list, so `ask` is what brings a
   person in

@@ -61,7 +61,7 @@ defaults:
       path: cookbook/src/agents/README.md
     values:
       search_title: Recipes for AGENTS.md, permissions and skills
-      description: Describes the agents cookbook artifact, which gives every coding agent in a repository the same guidance, permissions and skills.
+      description: Describes the agents cookbook artifact, which gives the coding agents in a repository shared guidance, permissions and skills.
   - scope:
       path: cookbook/src/docs/README.md
     values:

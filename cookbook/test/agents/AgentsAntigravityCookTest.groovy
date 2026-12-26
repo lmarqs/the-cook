@@ -83,10 +83,10 @@ class AgentsAntigravityCookTest {
       '- attended (base): approvals and contain are left to each person.',
       "  - Sets left to each person's mode: git-publish, packages, edit.",
       "  - Antigravity: `agy --settings ${SETTINGS}`".toString(),
-      "${unenforced}mcp__github__*, Bash(git push * --force*).".toString(),
+      "${unenforced}deny `Bash(git push * --force*)`; allow `mcp__github__*`.".toString(),
       '- worker: every choice is set.',
       "  - Antigravity: `agy --settings ${WORKER}`".toString(),
-      "${unenforced}Edit, Write, Bash(git push * --force*), mcp__github__*.".toString(),
+      "${unenforced}deny `Bash(git push * --force*)`, `mcp__github__*`; allow `Edit`, `Write`.".toString(),
     ]
   }
 

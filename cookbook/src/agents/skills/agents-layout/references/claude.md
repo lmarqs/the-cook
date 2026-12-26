@@ -121,9 +121,9 @@ checkout's `.claude/settings.local.json` (tested, with a deny, in a worktree tha
 ## Runs
 
 The command of any run but the base is `claude` with `--permission-mode default`, `auto` or `dontAsk` for `approvals:
-human`, `auto` or `none`, and `--settings` with the run's overlay; a run that leaves `approvals` out gets no
-`--permission-mode`, so the person's own mode decides. The base run starts as plain `claude`, since every session
-already loads its settings ([policy.md](policy.md#the-command-of-a-run)).
+human`, `auto` or `none`, and `--settings` with the run's overlay when it holds a key; a run that leaves `approvals`
+out gets no `--permission-mode`, so the person's own mode decides. The base run starts as plain `claude`, since every
+session already loads its settings ([policy.md](policy.md#the-command-of-a-run)).
 
 `claude -p` with no mode starts in `default`, not in auto mode (tested with 2.1.326), and with `--permission-prompts
 none` refuses whatever would ask. So a run that leaves `approvals` out and runs under `-p` stops at its first `ask` or

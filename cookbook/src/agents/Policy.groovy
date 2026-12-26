@@ -138,15 +138,23 @@ class Policy {
   }
 
   /**
-   * Each Claude-only rule `run` is under, the base's included, as a `[decision, rule]` pair, in decision and set order.
+   * The Claude-only rules `run` is under, the base's included, by the decision on each, strictest first; a rule under
+   * several decisions is listed once, under the strictest.
    */
-  List<List<String>> claudeRules(Run run) {
+  Map<String, List<String>> claudeRules(Run run) {
     def decisions = effective(run)
-    DECISIONS.collectMany { decision ->
-      entries(decisions[decision])
-          .findAll { it.claude }
-          .collect { [decision, it.claude] }
+    def rules = DECISIONS.reverse().collectMany { decision ->
+      def claude = entries(decisions[decision])*.claude
+      claude.findAll().collect { [decision, it] }
     }
+    def strictest = rules.unique { it[1] }.groupBy { it[0] }
+    strictest.collectEntries { decision, pairs -> [decision, pairs*.getAt(1)] }
+  }
+
+  /** `items` by decision as text, such as ``deny `gh`; allow `git push`, `npm install` ``, strictest first. */
+  static String listed(Map<String, List<String>> items) {
+    def named = DECISIONS.reverse().findAll { items[it] }
+    named.collect { decision -> "${decision} " + items[decision].collect { "`${it}`" }.join(', ') }.join('; ')
   }
 
   /** The entries of the sets named in `setNames`, in the order of `sets`. */

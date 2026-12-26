@@ -83,9 +83,9 @@ class Codex implements Harness {
 
   /**
    * Codex-specific notes for `run` in `.agents/runs/README.md`: for a run other than the base, the commands
-   * its own decisions change, since no Codex session loads them; any Claude-only rules Codex does not enforce; the MCP
-   * key that limits denied or asked MCP tools; the Docker-socket warning when `network: on` is in effect; and a warning
-   * for a base run with `contain: external`, which every plain session loads.
+   * its own decisions change, since no Codex session loads them; any Claude-only rules Codex does not enforce, by
+   * decision; the MCP key that limits denied or asked MCP tools; the Docker-socket warning when `network: on` is
+   * in effect; and a warning for a base run with `contain: external`, which every plain session loads.
    */
   @Override
   List<String> runNotes(Run run, Policy policy) {
@@ -93,11 +93,14 @@ class Codex implements Harness {
     def unenforced = policy.claudeRules(run)
 
     if (unenforced) {
-      def rules = unenforced.collect { it[1] }.unique()
-      notes << "Codex does not enforce these Claude rules: ${rules.join(', ')}.".toString()
+      notes << "Codex does not enforce these Claude rules: ${Policy.listed(unenforced)}.".toString()
     }
 
-    if (unenforced.any { decision, rule -> decision != 'allow' && rule.startsWith('mcp__') }) {
+    if (['deny', 'ask'].any { decision ->
+          unenforced[decision].any {
+            it.startsWith('mcp__')
+          }
+        }) {
       notes << 'Codex limits MCP tools with mcp_servers.<id>.disabled_tools in .agents/adapters/codex/config.toml.'
     }
 
@@ -315,36 +318,26 @@ class Codex implements Harness {
 
   /**
    * A warning naming the commands `run` decides otherwise than the base's rules, which are all Codex loads, by the
-   * decision the run makes, strictest first, and those of them the base's rules allow or ask about; empty when the
-   * base's rules give every command the run's decision.
+   * decision the run makes; empty when the base's rules give every command the run's decision.
    */
   private static List<String> unloaded(Run run, Policy policy) {
     def own = policy.layered(run)
     def loaded = policy.baseRun?.decisions ?: [allow: [], ask: [], deny: []]
     def together = own.collectEntries { decision, sets -> [decision, sets + loaded[decision]] }
-    def differing = { decisions ->
-      def commands = policy.entries(decisions.values().flatten()).collectMany { it.prefixes() }
-      commands.unique().findAll { policy.decisionOn(it, together) != policy.decisionOn(it, loaded) }
-    }
-    def unenforced = differing(own)
+    def entries = policy.entries(own.values().flatten())
+    def commands = entries.collectMany { it.prefixes() }.unique()
+    def unenforced = commands.findAll { policy.decisionOn(it, together) != policy.decisionOn(it, loaded) }
 
     if (!unenforced) {
       return []
     }
 
     def intended = unenforced.groupBy { policy.decisionOn(it, together) }
-    def named = ['deny', 'ask', 'allow'].findAll { intended[it] }.collect { "${it} ${quoted(intended[it])}" }
-    def looser = differing(together).groupBy { policy.decisionOn(it, loaded) }
-    def verbs = [allow: 'allow', ask: 'ask about'].findAll { decision, verb -> looser[decision] }
-    def instead = verbs.collect { decision, verb -> "${verb} ${quoted(looser[decision])}" }.join(' and ')
-    def clause = instead ? ", and they ${instead}" : ''
-    def applied = policy.base ? "Of this policy, only the base run's rules apply${clause}." :
+    def named = Policy.listed(intended.collectEntries { decision, words -> [decision, words*.join(' ')] })
+    def applied = policy.base ? "Codex applies only the base run's rules, and they still decide every command they " +
+        'name, narrower ones included: what they allow is allowed, whatever this run says.' :
         'No rule of this policy applies.'
-    ["Warning: Codex does not enforce this run's own decisions: ${named.join('; ')}. ${applied}".toString()]
-  }
-
-  private static String quoted(List<List<String>> commands) {
-    commands.collect { "`${it.join(' ')}`" }.join(', ')
+    ["Warning: Codex does not enforce this run's own decisions: ${named}. ${applied}".toString()]
   }
 
   /** The Codex keys for the choices `run` sets, in the order its command passes them. */

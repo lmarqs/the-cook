@@ -59,8 +59,8 @@ class Antigravity implements Harness {
 
   /**
    * Antigravity-specific notes for `run` in `.agents/runs/README.md`: any Claude-only rules Antigravity does not
-   * enforce, the sandbox network note when `network: on` is in effect, and a warning for a base run with
-   * `contain: external`, which only its command loads.
+   * enforce, by decision; what `network` leaves to its sandbox, when one is in effect; and a warning for a base run
+   * with `contain: external`, which only its command loads.
    */
   @Override
   List<String> runNotes(Run run, Policy policy) {
@@ -68,13 +68,16 @@ class Antigravity implements Harness {
     def unenforced = policy.claudeRules(run)
 
     if (unenforced) {
-      def rules = unenforced.collect { it[1] }.unique()
-      notes << "Antigravity does not enforce these Claude rules: ${rules.join(', ')}.".toString()
+      notes << "Antigravity does not enforce these Claude rules: ${Policy.listed(unenforced)}.".toString()
     }
 
-    if (policy.choices(run).network == 'on') {
+    def network = policy.choices(run).network
+
+    if (network == 'on') {
       notes << "Note: Antigravity's sandbox has no blanket network switch; " +
           'allow domains with read_url(<domain>) rules.'
+    } else if (network == 'off') {
+      notes << 'Note: `network: off` writes no Antigravity setting: its sandbox blocks the network by default.'
     }
 
     if (policy.isBase(run) && run.contain == 'external') {

@@ -25,6 +25,9 @@ class AgentsRunsCookTest {
   ['approval_policy', 'approvals_reviewer', 'sandbox_mode', 'sandbox_workspace_write']
   private static final String BASE_RUN = "  attended:                # no choices: each person's settings decide\n"
   private static final String SUMMARY = '.agents/runs/README.md'
+  private static final String BASE_RULES = "Codex applies only the base run's rules, and they still decide every " +
+  'command they name, narrower ones included: what they allow is allowed, whatever this run says.'
+
   @Rule public TemporaryFolder folder = new TemporaryFolder()
 
   @Test void rendersTheBaseRunAndAnOverlayForClaude() {
@@ -349,10 +352,8 @@ runs:
 
     assert warnings() == [
       "- Warning: Codex does not enforce this run's own decisions: deny `gh`, `git merge`; ask `./gradlew`; " +
-      "allow `git push`. Of this policy, only the base run's rules apply, and they allow `./gradlew`, `gh` " +
-      'and ask about `git merge`.',
-      "- Warning: Codex does not enforce this run's own decisions: allow `git push`. " +
-      "Of this policy, only the base run's rules apply.",
+      "allow `git push`. ${BASE_RULES}",
+      "- Warning: Codex does not enforce this run's own decisions: allow `git push`. ${BASE_RULES}",
     ]
 
     def policy = new File(kitchen, '.agents/permission/policy.yaml')
@@ -514,7 +515,7 @@ runs:
     deny:  [merge, images, drop]
 ''') == [
       "Warning: Codex does not enforce this run's own decisions: deny `gh pr merge`, `docker`, `git clean`. " +
-      "Of this policy, only the base run's rules apply, and they allow `gh pr merge`, `docker ps`.",
+      BASE_RULES,
     ]
   }
 
@@ -525,13 +526,18 @@ base: attended
 sets:
   build: [[./gradlew]]
   mcp:   [{claude: "mcp__github__*"}]
+  edit:  [{claude: "Edit"}, {claude: "Write"}]
+  fetch: [{claude: "WebFetch"}]
+  write: [{claude: "Write"}]
 runs:
   attended:
     allow: [build, mcp]
   worker:
-    allow: [build]
+    allow: [build, edit]
+    ask:   [write]
+    deny:  [fetch]
 ''') == [
-      'Codex does not enforce these Claude rules: mcp__github__*.',
+      'Codex does not enforce these Claude rules: deny `mcp__github__*`, `WebFetch`; ask `Write`; allow `Edit`.',
       'Codex limits MCP tools with mcp_servers.<id>.disabled_tools in .agents/adapters/codex/config.toml.',
     ]
   }
@@ -579,6 +585,7 @@ runs:
     def docker = "  - Warning: Codex's sandbox with network on reaches a local Docker socket."
     def domains = "  - Note: Antigravity's sandbox has no blanket network switch; " +
         'allow domains with read_url(<domain>) rules.'
+    def off = '  - Note: `network: off` writes no Antigravity setting: its sandbox blocks the network by default.'
 
     connect(kitchen, ['antigravity', 'claude', 'codex']).commit()
 
@@ -590,6 +597,8 @@ runs:
     assert entry(kitchen, 'offline').take(2) ==
     ['- offline: every choice is set.', '  - From the base run: approvals none.']
     assert entry(kitchen, 'contained').containsAll([docker, domains])
+    assert off in entry(kitchen, 'offline')
+    assert !(off in entry(kitchen, 'external')) && !(off in entry(kitchen, 'plain'))
     assert entry(kitchen, 'external')[1].startsWith('  - Claude: ')
     ['offline', 'external'].each {
       assert !entry(kitchen, it).any {

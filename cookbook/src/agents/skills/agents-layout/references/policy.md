@@ -4,11 +4,10 @@
 denies sets, and may say who answers its prompts, what contains it and whether it reaches the network. Cooking
 `io.github.lmarqs.cookbook:agents#connect` renders it into each harness's own files under `.agents/adapters/`, an
 overlay per run under `.agents/runs/`, and `.agents/runs/README.md`, which gives the command that starts each run.
-Codex enforces the base run's rules in every run and [no rule of another run](#codex-and-a-runs-own-rules). It is the
-only file to edit for permissions. Harness facts were tested with Claude Code 2.1.340 to 2.1.341 and codex-cli
-0.171.0, and documented for Antigravity CLI 1.5.22; [claude.md](claude.md), [codex.md](codex.md) and
-[antigravity.md](antigravity.md) give each one with its version.
-[design.md](design.md#choices-are-optional-consistency-is-enforced) says why the schema is shaped this way.
+[What reaches each harness](#what-reaches-each-harness) differs. It is the only file to edit for permissions. Harness
+facts were tested with Claude Code 2.1.340 to 2.1.341 and codex-cli 0.171.0, and documented for Antigravity CLI
+1.5.22; [claude.md](claude.md), [codex.md](codex.md) and [antigravity.md](antigravity.md) give each one with its
+version. [design.md](design.md#choices-are-optional-consistency-is-enforced) says why the schema is shaped this way.
 
 ## Top level
 
@@ -58,10 +57,10 @@ cannot say, and for tools other than the shell.
 
 Codex and Antigravity do not enforce a Claude rule: Codex's rules match shell commands only
 ([codex.md](codex.md#permissions)), and Antigravity uses its own `action(target)` syntax
-([antigravity.md](antigravity.md#permissions-and-runs)). Codex's rules file lists the rule in a comment,
-`# Not enforced by Codex: <rule> (<set>, <decision>)`, and `.agents/runs/README.md` names it for each harness that
-skips it. Prefer a prefix wherever one can express the rule, because a prefix reaches every harness. Codex limits MCP
-tools with `mcp_servers.<id>.disabled_tools`, a key the team writes in `.agents/adapters/codex/config.toml`.
+([antigravity.md](antigravity.md#permissions-and-runs)). Codex's rules file lists the rule in a comment, `# Not
+enforced by Codex: <rule> (<set>, <decision>)`, and `.agents/runs/README.md` names it for each harness that skips it.
+Prefer a prefix wherever one can express the rule: it is the only form Codex and Antigravity can enforce. Codex limits
+MCP tools with `mcp_servers.<id>.disabled_tools`, a key the team writes in `.agents/adapters/codex/config.toml`.
 
 ## Runs
 
@@ -111,6 +110,19 @@ The Claude base keys are in `.agents/adapters/claude/settings.json`; the Codex o
 `.agents/adapters/codex/config.toml` and `.agents/adapters/codex/rules/cook.rules`, which exists only with a base run
 that lists a set. A Claude overlay file exists only when it has a key. The flags are part of [the run's
 command](#the-command-of-a-run).
+
+## What reaches each harness
+
+| The policy says | Claude | Codex | Antigravity |
+| --- | --- | --- | --- |
+| A prefix in the base run | Every session | Every session in a trusted project | A session started with the run's command |
+| A prefix in another run | A session started with the run's command | Never | A session started with the run's command |
+| A Claude rule, in any run | Same as a prefix in that run | Never | Never |
+| `approvals: auto` in the base run | Never | Same as a prefix in the base run | Same as a prefix in the base run |
+| `network` | Never | From the base run, same as a prefix in the base run; from another, by its command | Never: its sandbox blocks the network by default |
+| Any other choice | Same as a prefix in that run | From the base run, same as a prefix in the base run; from another, by its command | Same as a prefix in that run |
+
+A flag or a setting of the person can still [step outside it](design.md#a-guardrail-not-enforcement).
 
 ## The base run
 
@@ -169,10 +181,10 @@ only when the run is the base. In any other run, Codex applies the base run's ru
 | Any decision | The same | As both say |
 
 `.agents/runs/README.md` warns under each such run and names the commands Codex decides otherwise, compared by prefix:
-a command another set of the base run already decides the same way is not among them. To stop a command in
-every Codex run, deny its set in the base run, which denies it in every session of every harness. To limit one Codex
-run, contain it, with `contain: harness` or with a container that holds neither the credentials nor the network the
-command needs.
+a command another set of the base run already decides the same way is not among them. To stop a command in every Codex
+run, deny it by a prefix in the base run. A deny written as a Claude rule reaches neither Codex nor Antigravity, from
+the base run or any other. To limit one Codex run, contain it, with `contain: harness` or with a container that holds
+neither the credentials nor the network the command needs.
 
 ## What Cook leaves to each person
 

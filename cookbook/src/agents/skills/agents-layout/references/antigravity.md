@@ -38,8 +38,9 @@ settings for that session only, without saving it.
   `toolPermission: "request-review"` (in headless `-p` mode, workspace edits are approved and any unlisted command, web
   or MCP call that would ask is soft-denied).
 - **`contain`**: `harness` sets `enableTerminalSandbox: true`; `external` sets `enableTerminalSandbox: false`.
-- **`network`**: Antigravity's terminal sandbox blocks outbound network by default (`network: off`). It has no blanket
-  sandbox network toggle for `network: on`; allow specific domains with `read_url(<domain>)` allow rules.
+- **`network`**: Cook writes no setting for either value. Antigravity's terminal sandbox blocks outbound network by
+  default, which is what `network: off` asks for. It has no blanket sandbox network toggle for `network: on`; allow
+  specific domains with `read_url(<domain>)` allow rules.
 
 ## Hooks
 
