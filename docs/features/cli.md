@@ -53,7 +53,7 @@ cook ./recipe.groovy
 cook check
 
 # Recreate a recipe's output from the lock
-cook replicate io.github.lmarqs.cookbook:ralph#ralph-tui
+cook replicate io.github.lmarqs.cookbook:beads#tracker
 
 # Remove what two recipes own
 cook discard io.github.lmarqs.cookbook:agents#connect recipe
@@ -272,8 +272,8 @@ cook: check: 2 files differ from what cook.lock records; nothing was written
 ```
 
 Check shows no `Confirm` texts and asks nothing, because it never writes; it takes `-C` and no batch option. Output a
-clone does not commit, such as `.ralph-tui/` with `--share=clone`, is absent from a fresh clone, so check reports it
-there; a CI step names the recipes whose output is committed.
+clone does not commit, such as `.beads/config.yaml` with `--share=clone`, is absent from a fresh clone, so check
+reports it there; a CI step names the recipes whose output is committed.
 
 ## Exit status
 

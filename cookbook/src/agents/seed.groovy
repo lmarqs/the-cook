@@ -16,17 +16,15 @@ cook --force io.github.lmarqs.cookbook:agents:<version>#seed
 cook --skip io.github.lmarqs.cookbook:agents:<version>#seed
 ```
 
-Paths, scripts and commands other recipes, launchers and people rely on:
+Paths, scripts and commands other recipes, loop runners and people rely on:
 
 | Path or command | What it is |
 | --- | --- |
 | `AGENTS.md` | The instructions every harness reads |
-| `.agents/permission/policy.yaml` | The shared policy, which `#connect` renders into each harness's settings, an \
-overlay per run and the launcher |
+| `.agents/permission/policy.yaml` | The shared policy, which `#connect` renders into each harness's settings, and an \
+overlay per run |
 | `.agents/skills/`, `.agents/hooks/`, `.agents/memory/`, `.agents/agents/` | The shared directories, each \
 described in `.agents/README.md` |
-| The Launching table in `.agents/README.md` | The launch command for each harness, `.agents/bin/launch <run> \
-<harness>` |
 | `sh .agents/skills/agents-layout/scripts/check.sh` | The layout check, with `--skill=agents-layout` |
 | `/agents-layout` in Claude Code, `$agents-layout` in Codex | The skill, taking `adopt`, `review` or `review --fix` |
 

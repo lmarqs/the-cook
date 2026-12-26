@@ -3,7 +3,7 @@ version: 1
 recipes:
   - name: "io.github.lmarqs.cookbook:agents#connect"
     source: "io.github.lmarqs.cookbook:agents:0.0.0#connect"
-    sha256: "ba9b993e035eb0fdc8e651eb68c5ee9eff6b532ec93ccb989eed78759c2c1b98"
+    sha256: "82da7bd32dc32fa907e4ebab488d81af7212ed625a0f9ccf92d11f729c9cb434"
     arguments:
       "harness": ["antigravity","claude","codex"]
     owns:
@@ -22,7 +22,6 @@ recipes:
         - file: ".agents/adapters/claude/settings.json"
           path: ["permissions","deny"]
       files:
-        - ".agents/bin/launch"
         - ".agents/runs/README.md"
       links:
         - ".claude/settings.json"
@@ -32,12 +31,12 @@ recipes:
         - ".codex/rules"
   - name: "io.github.lmarqs.cookbook:agents#seed"
     source: "io.github.lmarqs.cookbook:agents:0.0.0#seed"
-    sha256: "ba9b993e035eb0fdc8e651eb68c5ee9eff6b532ec93ccb989eed78759c2c1b98"
+    sha256: "82da7bd32dc32fa907e4ebab488d81af7212ed625a0f9ccf92d11f729c9cb434"
     arguments: {}
     owns: {}
   - name: "io.github.lmarqs.cookbook:beads#tracker"
     source: "io.github.lmarqs.cookbook:beads:0.0.0#tracker"
-    sha256: "1c7487d33dcc702e07de0e230592bfb521661b1db3bd8b1aa1c39fa8b125a262"
+    sha256: "5f86f2f4181e083ff2fa633c48942b4cbbc6597d66fbcca0a981bc82ceca09c2"
     arguments:
       "instructions": [".agents/skills/beads/SKILL.md"]
     owns:
@@ -59,7 +58,7 @@ recipes:
           path: ["no-git-ops"]
   - name: "io.github.lmarqs.cookbook:beads#viewer"
     source: "io.github.lmarqs.cookbook:beads:0.0.0#viewer"
-    sha256: "1c7487d33dcc702e07de0e230592bfb521661b1db3bd8b1aa1c39fa8b125a262"
+    sha256: "5f86f2f4181e083ff2fa633c48942b4cbbc6597d66fbcca0a981bc82ceca09c2"
     arguments:
       "instructions": [".agents/skills/beads/SKILL.md"]
     owns:

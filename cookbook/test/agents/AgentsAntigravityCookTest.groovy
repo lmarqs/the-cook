@@ -17,18 +17,11 @@ class AgentsAntigravityCookTest {
   private static final String SETTINGS = '.agents/adapters/antigravity/settings.json'
   private static final String WORKER = '.agents/runs/worker/antigravity/settings.json'
   private static final String BASE_RUN = "  attended:                # no choices: each person's settings decide\n"
-  private static final String LAUNCHER = '.agents/bin/launch'
   private static final String SUMMARY = '.agents/runs/README.md'
-  private static final String STUB = '''\
-#!/bin/sh
-if [ "${1:-}" = --version ]; then echo "stub ${STUB_VERSION}"; exit 0; fi
-printf '%s\\n' "$@" >"$STUB_LOG"
-exit 0
-'''
 
   @Rule public TemporaryFolder folder = new TemporaryFolder()
 
-  @Test void rendersAndLaunchesAntigravitySettingsForBaseAndWorkerRuns() {
+  @Test void rendersAntigravitySettingsAndTheCommandForBaseAndWorkerRuns() {
     def kitchen = kitchen(fixture('policy.yaml'))
 
     connect(kitchen).commit()
@@ -82,16 +75,19 @@ exit 0
       enableTerminalSandbox: false,
     ]
 
-    def summary = new File(kitchen, SUMMARY).text
-    assert summary.contains('Plain `agy` does not auto-load `.agents/adapters/antigravity/settings.json`')
-    assert summary.contains('Antigravity does not enforce: mcp__github__*, Bash(git push * --force*).')
-
-    def launcher = new File(kitchen, LAUNCHER).text
-    assert launcher.contains("harnesses='agy'\n")
-    assert launcher.contains('  attended:antigravity)\n    floor agy 1.5.22\n' +
-    '    go agy --settings "$top/.agents/adapters/antigravity/settings.json" "$@"\n    ;;\n')
-    assert launcher.contains('  worker:antigravity)\n    floor agy 1.5.22\n' +
-    '    go agy --settings "$overlay/settings.json" "$@"\n    ;;\n')
+    def unenforced = '  - Antigravity does not enforce these Claude rules: '
+    assert new File(kitchen, SUMMARY).readLines().drop(5) == [
+      'Plain `agy` does not load `.agents/adapters/antigravity/settings.json`: start Antigravity with a command ' +
+      'below, the base run included, so the policy applies. `--settings` needs Antigravity CLI 1.5.22 or later.',
+      '',
+      '- attended (base): approvals and contain are left to each person.',
+      "  - Sets left to each person's mode: git-publish, packages, edit.",
+      "  - Antigravity: `agy --settings ${SETTINGS}`".toString(),
+      "${unenforced}deny `Bash(git push * --force*)`; allow `mcp__github__*`.".toString(),
+      '- worker: every choice is set.',
+      "  - Antigravity: `agy --settings ${WORKER}`".toString(),
+      "${unenforced}deny `Bash(git push * --force*)`, `mcp__github__*`; allow `Edit`, `Write`.".toString(),
+    ]
   }
 
   @Test void writesEachAntigravityChoiceOnlyWhenTheBaseRunSetsIt() {
@@ -138,25 +134,30 @@ exit 0
     assert new File(noBase, WORKER).exists()
   }
 
-  @Test void launchesAntigravityChecksVersionFloorAndRemovesFilesWhenDropped() {
-    def kitchen = kitchen(fixture('policy.yaml'))
-    assert run(kitchen, ['git', 'init', '-q'])[0] == 0
+  @Test void startsPlainAntigravityForARunThatRendersNoSettings() {
+    def kitchen = kitchen('version: 3\nbase: attended\nruns:\n  attended: {}\n  open: {}\n')
+
     connect(kitchen).commit()
 
-    def printed = launch(kitchen, ['--print', 'attended', 'antigravity', '--model', 'pro'])
-    assert printed == [0, lines('agy', '--settings', "${kitchen.canonicalPath}/${SETTINGS}", '--model', 'pro'), '',]
+    assert new File(kitchen, SUMMARY).readLines().count('  - Antigravity: `agy`') == 2
+  }
 
-    def ran = launch(kitchen, ['worker', 'antigravity', '-p', 'hi'])
-    assert ran == [0, '', '']
-    assert log().readLines() == ['--settings', "${kitchen.canonicalPath}/${WORKER}", '-p', 'hi']
+  @Test void warnsOfNoSandboxOnlyForTheCommandThatLoadsTheBaseRun() {
+    def kitchen = kitchen('version: 3\nbase: attended\nruns:\n  attended:\n    contain: external\n')
 
-    def version = launch(kitchen, ['--version'], [STUB_VERSION: '1.5.30'])
-    assert version == [0, 'stub 1.5.30\n', '']
+    connect(kitchen).commit()
 
-    def tooOld = launch(kitchen, ['attended', 'antigravity'], [STUB_VERSION: '1.5.21'])
-    assert tooOld == [3, '', 'launch: agy 1.5.21 is older than 1.5.22\n']
+    assert new File(kitchen, SUMMARY).readLines().findAll { it.contains('sandbox') } == [
+      "  - Warning: this command runs without Antigravity's sandbox; plain `agy` keeps each person's own setting.",
+    ]
+  }
+
+  @Test void removesAntigravitysFilesWhenItIsDropped() {
+    def kitchen = kitchen(fixture('policy.yaml'))
+    connect(kitchen).commit()
 
     connect(kitchen, ['claude']).commit()
+
     assert !new File(kitchen, WORKER).exists()
     assert !new File(kitchen, SETTINGS).exists()
     assert !new File(kitchen, '.agents/hooks.json').exists()
@@ -171,55 +172,12 @@ exit 0
     kitchen
   }
 
-  private List launch(File directory, List<String> arguments, Map<String, String> more = [:]) {
-    def builder = new ProcessBuilder(['.agents/bin/launch'] + arguments).directory(directory)
-    builder.environment().with {
-      putAll([PATH: "${stubs()}:${System.getenv('PATH')}".toString(), GIT_CONFIG_GLOBAL: '/dev/null',
-        GIT_CONFIG_NOSYSTEM: '1', STUB_LOG: log().path, STUB_VERSION: '9.9.9'])
-      putAll(more)
-    }
-    def process = builder.start()
-    def output = new StringBuilder()
-    def error = new StringBuilder()
-    process.waitForProcessOutput(output, error)
-    [process.exitValue(), output.toString(), error.toString()]
-  }
-
-  private String stubs() {
-    def bin = new File(folder.root, 'stubs')
-    def stub = new File(bin, 'agy')
-
-    if (!stub.exists()) {
-      bin.mkdirs()
-      stub.text = STUB
-      assert stub.setExecutable(true)
-    }
-
-    bin.canonicalPath
-  }
-
-  private File log() {
-    new File(folder.root, 'stub.log').canonicalFile
-  }
-
   private static Set owned(File kitchen) {
     CookLock.parse(new File(kitchen, 'cook.lock').text).owned('io.github.lmarqs.cookbook:agents#connect') as Set
   }
 
   private static Proposal connect(File kitchen, List<String> harnesses = ['antigravity']) {
     cook(kitchen, CONNECT, [harness: harnesses])
-  }
-
-  private static List run(File directory, List<String> command) {
-    def environment = (System.getenv() + [GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'])
-    .collect { name, value -> "${name}=${value}" }
-    def process = command.execute(environment, directory)
-    def output = process.text
-    [process.waitFor(), output]
-  }
-
-  private static String lines(Object... values) {
-    values.collect { "${it}\n" }.join('')
   }
 
   private static String fixture(String name) {

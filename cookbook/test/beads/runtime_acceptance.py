@@ -20,7 +20,7 @@ NAME = "io.github.lmarqs.cookbook:beads#"
 REPO = Path(__file__).resolve().parents[3]
 ENV = {
     k: v for k, v in os.environ.items()
-    if not k.startswith(("BD_", "BEADS_", "GIT_", "BV_", "RALPH_", "AWS_", "OPENAI_", "ANTHROPIC_"))
+    if not k.startswith(("BD_", "BEADS_", "GIT_", "BV_", "AWS_", "OPENAI_", "ANTHROPIC_"))
     and not any(s in k for s in ("TOKEN", "API_KEY", "SECRET", "CREDENTIAL"))
 }
 ENV.update(
@@ -38,7 +38,6 @@ class Acceptance:
         assert self.root.is_relative_to(Path("/tmp")), "Use a disposable /tmp directory"
         self.bd = shutil.which("bd")
         self.bv = shutil.which("bv")
-        self.ralph = shutil.which("ralph-tui")
         self.cook = REPO / "cook"
         self.results = []
 
@@ -77,7 +76,7 @@ class Acceptance:
             args.append("--share=" + share)
         guard = self.root / "cook-only-bin"
         guard.mkdir(exist_ok=True)
-        for tool in ("bd", "bv", "ralph-tui"):
+        for tool in ("bd", "bv"):
             wrapper = guard / tool
             wrapper.write_text('#!/bin/sh\necho native >> '
                                + shlex.quote(str(self.root / "native-during-cook.log"))
@@ -208,122 +207,6 @@ bd --db "$beads_dir" export -o "$beads_dir/issues.jsonl" &&
         archived.rename(export)
         self.native(repo, "update", prefix + "-gate", "--title", title)
         self.viewer(worktree, store, "recovered")
-
-    def runners(self):
-        registry = Path.home() / ".config/ralph-tui/sessions.json"
-        before = json.loads(registry.read_text()) if registry.exists() else {"sessions": {}}
-        trace = self.root / "trace-bin"
-        trace.mkdir(exist_ok=True)
-        for label, real in (("bd", self.bd), ("bv", self.bv)):
-            wrapper = trace / label
-            wrapper.write_text(
-                "#!/usr/bin/env python3\nimport os, sys, json\n"
-                "with open(" + repr(str(self.root / "tracker-trace.jsonl")) + ", 'a') as stream:\n"
-                "    stream.write(json.dumps(dict(pid=os.getpid(), ppid=os.getppid(), cwd=os.getcwd(), "
-                "binary=" + repr(label) + ", args=sys.argv[1:])) + '\\n')\n"
-                "os.execv(" + repr(real) + ", [" + repr(real) + "] + sys.argv[1:])\n"
-            )
-            wrapper.chmod(0o755)
-        worker = self.root / "fake-worker.py"
-        worker.write_text(
-            "#!/usr/bin/env python3\nimport sys, json, os\n"
-            "if '--version' in sys.argv:\n    print('Synthetic worker 1.0.0'); sys.exit(0)\n"
-            "prompt = sys.stdin.read()\n"
-            "with open(" + repr(str(self.root / "worker-trace.jsonl")) + ", 'a') as stream:\n"
-            "    stream.write(json.dumps(dict(pid=os.getpid(), cwd=os.getcwd(), prompt=prompt)) + '\\n')\n"
-            "print(json.dumps({'type':'assistant','message':{'content':[{'type':'text',"
-            "'text':'Synthetic work. <promise>COMPLETE</promise>'}]}}), flush=True)\n"
-            "print(json.dumps({'type':'result','subtype':'success',"
-            "'result':'Synthetic work. <promise>COMPLETE</promise>'}), flush=True)\n"
-        )
-        worker.chmod(0o755)
-        for share in ("team", "clone"):
-            for tracker in ("beads", "beads-bv"):
-                repo = self.setup("runner-" + share + "-" + tracker, str(self.root / "team.git"))
-                self.cook_recipe(repo, TRACKER, share)
-                self.cook_recipe(repo, VIEWER)
-                self.run(repo, [self.cook, "--batch-approve", "io.github.lmarqs.cookbook:ralph:0.0.0#ralph-tui",
-                                "--harness=claude", "--tracker=" + tracker, "--share=" + share])
-                config = repo / ".ralph-tui/config.toml"
-                config.write_text(config.read_text() + f'''\n[[agents]]
-name = "fake"
-plugin = "claude"
-command = "{worker}"
-[agents.options]
-printMode = "stream"
-skipPermissions = false
-''')
-                # These are team-owned seeded runner settings, rather than Cook-owned policy.
-                config.write_text(config.read_text().replace("autoCommit = true", "autoCommit = false"))
-                self.commit(repo, "Synthetic native runner configuration")
-                worktree = repo / ".worktrees/ralph/acceptance"
-                proc = self.run(repo, [repo / ".ralph-tui/bin/run", "acceptance", "--epic", "empty-team-epic",
-                                      "--agent", "fake", "--iterations", "1", "--serial", "--headless",
-                                      "--no-setup", "--no-notify", "--no-sandbox", "--prompt",
-                                      worktree / ".ralph-tui/templates" / (tracker + ".hbs")],
-                                {"PATH": str(trace) + ":" + ENV["PATH"]})
-                selected = "empty-team-quick" if tracker == "beads" else "empty-team-gate"
-                self.check(f"{repo.name}: native serial iteration selects expected task",
-                           f"Task {selected}: COMPLETED" in proc.stdout
-                           and "Iterations: 1, Tasks completed: 1" in proc.stdout)
-                state = json.loads(self.native(worktree, "show", selected, "--json").stdout)[0]
-                self.check(f"{repo.name}: native runner owns completion", state["status"] == "closed"
-                           and state["close_reason"] == "Completed by agent")
-                self.check(f"{repo.name}: selected main store", not (worktree / ".beads/embeddeddolt").exists())
-        self.json_runner(worker)
-        after = json.loads(registry.read_text()) if registry.exists() else {"sessions": {}}
-        result = {
-            "existing_registry_entries_preserved": all(after.get("sessions", {}).get(k) == v
-                                                       for k, v in before.get("sessions", {}).items()),
-            "existing_entry_count": len(before.get("sessions", {})),
-            "new_entry_count": len(set(after.get("sessions", {})) - set(before.get("sessions", {}))),
-        }
-        self.check("unrelated native session registry entries preserved", result["existing_registry_entries_preserved"])
-        (self.root / "registry-verification.json").write_text(json.dumps(result, indent=2) + "\n")
-        calls = [json.loads(line) for line in (self.root / "tracker-trace.jsonl").read_text().splitlines()]
-        workers = [json.loads(line) for line in (self.root / "worker-trace.jsonl").read_text().splitlines()]
-        self.check("five synthetic workers only", len(workers) == 5)
-        for entry in workers[:4]:
-            mutations = [call for call in calls if call["cwd"] == entry["cwd"]
-                         and call["binary"] == "bd" and call["args"][0] in ("update", "close")]
-            self.check(entry["cwd"] + ": worker never mutates tracker", mutations
-                       and all(call["ppid"] != entry["pid"] for call in mutations)
-                       and "Never close or update the bead, and do not run `bd`" in entry["prompt"])
-        (self.root / "runners-complete.json").write_text(json.dumps({"assertions": len(self.results)}) + "\n")
-
-    def json_runner(self, worker):
-        repo = self.setup("runner-json")
-        self.run(repo, [self.cook, "--batch-approve", "io.github.lmarqs.cookbook:ralph:0.0.0#ralph-tui",
-                        "--harness=claude", "--tracker=json", "--share=team"])
-        config = repo / ".ralph-tui/config.toml"
-        config.write_text(config.read_text().replace("autoCommit = true", "autoCommit = false") + f'''
-[[agents]]
-name = "fake"
-plugin = "claude"
-command = "{worker}"
-[agents.options]
-printMode = "stream"
-skipPermissions = false
-''')
-        prd = repo / "prd.json"
-        prd.write_text(json.dumps({"project": "Synthetic JSON", "branchName": "main", "description": "No Beads",
-                                  "userStories": [{"id": "US-001", "title": "Synthetic JSON story",
-                                                   "description": "No network or agent", "acceptanceCriteria": [],
-                                                   "priority": 1, "passes": False, "dependsOn": []}]}) + "\n")
-        self.commit(repo, "Synthetic JSON runner")
-        native_free = self.root / "json-bin"
-        native_free.mkdir()
-        for tool in ("bun", "ralph-tui"):
-            (native_free / tool).symlink_to(shutil.which(tool))
-        env = {"PATH": str(native_free) + ":/usr/bin:/bin"}
-        self.check("JSON PATH contains no bd", shutil.which("bd", path=env["PATH"]) is None)
-        self.check("JSON PATH contains no bv", shutil.which("bv", path=env["PATH"]) is None)
-        worktree = repo / ".worktrees/ralph/acceptance"
-        proc = self.run(repo, [repo / ".ralph-tui/bin/run", "acceptance", "--prd", prd, "--agent", "fake",
-                              "--iterations", "1", "--serial", "--headless", "--no-setup", "--no-notify",
-                              "--no-sandbox", "--prompt", worktree / ".ralph-tui/templates/json.hbs"], env)
-        self.check("JSON runs without Beads", "Task US-001: COMPLETED" in proc.stdout
-                   and json.loads(prd.read_text())["userStories"][0]["passes"])
 
     def idempotent(self, repo, share):
         paths = [repo / p for p in (".gitignore", "AGENTS.md", ".beads/config.yaml", "cook.lock")]
@@ -465,7 +348,6 @@ def matches_pinned_version(tool, output, expected):
     patterns = {
         "bd": r"bd version (\S+)(?: \([^()\r\n]+\))?",
         "bv": r"bv v(\S+)",
-        "ralph-tui": r"ralph-tui (\S+)",
     }
     match = re.fullmatch(patterns[tool], output.strip())
     return match is not None and match.group(1) == expected
@@ -473,27 +355,19 @@ def matches_pinned_version(tool, output, expected):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=["lifecycle", "runners"])
     parser.add_argument("root", type=Path)
     args = parser.parse_args()
     suite = Acceptance(args.root)
-    if args.phase == "lifecycle":
-        args.root.mkdir(parents=True, exist_ok=False)
-    else:
-        assert (args.root / "lifecycle-complete.json").exists(), "Run lifecycle first"
-    for tool, binary, version in (("bd", suite.bd, "1.3.1"), ("bv", suite.bv, "0.25.2"),
-                                  ("ralph-tui", suite.ralph, "0.12.0")):
+    args.root.mkdir(parents=True, exist_ok=False)
+    for tool, binary, version in (("bd", suite.bd, "1.3.1"), ("bv", suite.bv, "0.25.2")):
         assert binary, "Install pinned native prerequisites explicitly before running"
         proc = suite.run(args.root, [binary, "--version"])
         suite.check("pinned version " + version, matches_pinned_version(tool, proc.stdout + proc.stderr, version))
     binaries = {str(Path(path).resolve()): hashlib.sha256(Path(path).read_bytes()).hexdigest()
-                for path in (suite.bd, suite.bv, suite.ralph)}
+                for path in (suite.bd, suite.bv)}
     (args.root / "binary-sha256.json").write_text(json.dumps(binaries, indent=2) + "\n")
     (args.root / "platform.json").write_text(json.dumps({"platform": platform.platform()}, indent=2) + "\n")
-    if args.phase == "lifecycle":
-        suite.lifecycle()
-    else:
-        suite.runners()
+    suite.lifecycle()
 
 
 if __name__ == "__main__":

@@ -132,11 +132,11 @@ A recipe that connects to something another recipe or the team provides, such as
 refuses to cook when that is missing from the draft, and writes nothing
 ([0030](../adrs/0030-recipe-connections.md)). The refusal names what to define and what to cook, in the
 [error message](messages-and-docs.md#error-messages) order, because the person can then make the connection without
-reading the recipe. For example, the intended wording for a file a recipe names:
+reading the recipe. For example, for a file a recipe names:
 
 ```text
-cook: io.github.lmarqs.cookbook:ralph:0.0.0#ralph-tui: --worker-run=worker needs .agents/bin/launch
-  cook io.github.lmarqs.cookbook:agents#connect first, or before this recipe in the same invocation, with the run in the policy
+cook: io.github.lmarqs.cookbook:orca:0.0.0#worktrees: --worktree-setup=.worktrees/setup needs .worktrees/setup
+  write the executable, or cook io.github.lmarqs.cookbook:git#worktrees first, or before this recipe in the same invocation, which seeds .worktrees/setup and .worktrees/teardown
 ```
 
 ## Stable output

@@ -15,9 +15,9 @@ package io.github.lmarqs.cookbook.agents
  * Codex `prefix_rule` syntax: `prefix_rule(pattern = ["git", ["status", "diff"]], decision = "allow")`, where a nested
  * list holds alternatives for one word, with `allow`, `prompt` or `forbidden` decisions. `.codex/` holds only links,
  * so it can be deleted and cooked again.
- * For each other run, its overlay rules in `.agents/runs/<run>/codex/rules/run.rules`, which the launcher copies into
- * the run's own Codex home; and for each run, the body of its case in the launcher: `go codex "$@"` for the base run,
- * whose choices every session already loads, and for any other run `codex` with one `-c` per choice the run sets.
+ * For each run, the command that starts it: `codex` for the base run, whose choices every session already loads, and
+ * for any other run `codex` with one `-c` per choice the run sets. Codex loads no rule file for one session, so another
+ * run's own decisions reach no Codex session, and `runNotes` names them.
  *
  * ## Instances
  *
@@ -41,16 +41,14 @@ package io.github.lmarqs.cookbook.agents
  *
  * `io.github.lmarqs.cookbook.agents.Agents` drives this harness through `permit` and `readDirectories`.
  * It supplies the shared policy and paths; Codex translates the policy into its native settings and rules,
- * and checks that the shared paths are the ones it reads natively. The launcher takes each run's Codex case from
- * `launch`. The same command prefixes do not mean
- * identical enforcement across harnesses; review the generated rules against Codex's permission model.
+ * and checks that the shared paths are the ones it reads natively. `.agents/runs/README.md` takes each
+ * run's Codex command from `command`. The same command prefixes do not mean identical enforcement across harnesses;
+ * review the generated rules against Codex's permission model.
  */
 @Ingredient
 class Codex implements Harness {
   /** The harness name `codex`, used to select Codex. */
   final String name = 'codex'
-  /** The CLI executable `codex`. */
-  final String binary = 'codex'
   /** `.codex`, which holds only links Cook makes. */
   final String localDirectory = '.codex'
   private Map config = [:]
@@ -58,14 +56,10 @@ class Codex implements Harness {
   private Map<String, String> rules = [:]
   private List<String> commands = []
   private Map<String, String> agentFiles = [:]
-  private Map<String, String> overlays = [:]
   private boolean connected
 
   /** The key path `network` owns in `config.toml`. */
   private static final List<String> NETWORK_ACCESS = ['sandbox_workspace_write', 'network_access']
-
-  /** What an overlay's first line names when the recipe gives no arguments. */
-  private static final String DEFAULT_COOKED_WITH = 'io.github.lmarqs.cookbook:agents#connect'
 
   /** The Codex decision for each policy decision. */
   private static final Map<String, String> DECISIONS = [allow: 'allow', ask: 'prompt', deny: 'forbidden']
@@ -80,28 +74,42 @@ class Codex implements Harness {
   /** The `sandbox_mode` each `contain` value sets. */
   private static final Map<String, String> SANDBOX_MODES = [harness: 'workspace-write', external: 'danger-full-access']
 
-  /** None: plain `codex` loads `.codex/` natively. */
-  final List<String> runsNotes = []
+  /** What each person's Codex needs before a command enforces anything, and the flag that undoes a run's sandbox. */
+  final List<String> runsNotes = [
+    'Codex reads `.codex/`, the base run\'s rules and settings included, only in a project the person trusts. ' +
+    '`--sandbox` or `-s` at the end of a command replaces the sandbox the run sets. The commands were tested with ' +
+    'codex-cli 0.171.0.',
+  ]
 
   /**
-   * Codex-specific notes for `run` in `.agents/runs/README.md`: any Claude-only rules Codex does not enforce, the MCP
-   * key that limits denied or asked MCP tools, and the Docker-socket warning when `network: on`.
+   * Codex-specific notes for `run` in `.agents/runs/README.md`: for a run other than the base, the commands
+   * its own decisions change, since no Codex session loads them; any Claude-only rules Codex does not enforce, by
+   * decision; the MCP key that limits denied or asked MCP tools; the Docker-socket warning when `network: on` is
+   * in effect; and a warning for a base run with `contain: external`, which every plain session loads.
    */
   @Override
   List<String> runNotes(Run run, Policy policy) {
-    List<String> notes = []
+    List<String> notes = policy.isBase(run) ? [] : unloaded(run, policy)
     def unenforced = policy.claudeRules(run)
 
     if (unenforced) {
-      notes << "Codex does not enforce: ${unenforced.collect { it[1] }.join(', ')}.".toString()
+      notes << "Codex does not enforce these Claude rules: ${Policy.listed(unenforced)}.".toString()
     }
 
-    if (unenforced.any { decision, rule -> decision != 'allow' && rule.startsWith('mcp__') }) {
+    if (['deny', 'ask'].any { decision ->
+          unenforced[decision].any {
+            it.startsWith('mcp__')
+          }
+        }) {
       notes << 'Codex limits MCP tools with mcp_servers.<id>.disabled_tools in .agents/adapters/codex/config.toml.'
     }
 
-    if (run.network == 'on') {
+    if (policy.choices(run).network == 'on') {
       notes << "Warning: Codex's sandbox with network on reaches a local Docker socket."
+    }
+
+    if (policy.isBase(run) && run.contain == 'external') {
+      notes << "Warning: every plain Codex session in a trusted project runs without Codex's sandbox."
     }
 
     notes
@@ -118,18 +126,10 @@ class Codex implements Harness {
    * stays `allow`, `ask` becomes `prompt` and `deny` becomes `forbidden`, followed by one comment per Claude rule,
    * which Codex cannot enforce, naming its set and decision. These keys, and a whole `sandbox_workspace_write` when
    * `network` is set, replace values supplied by an earlier `config` call. `cookedWith`, when given, opens the rules
-   * as a comment naming the recipe and the arguments that cook them again. Renders each other run's overlay rules for
-   * `runFiles`, with or without a base.
+   * as a comment naming the recipe and the arguments that cook them again. Any other run renders no file.
    */
   @Override
   void permit(Policy policy, String cookedWith = null) {
-    def overlaid = policy.runs.values().findAll { !policy.isBase(it) }
-    overlays = overlaid.collectEntries { run ->
-      def lines = ["# ${cookedWith ?: DEFAULT_COOKED_WITH}, run ${run.name}".toString()] +
-      rules(policy, policy.layered(run), run)
-      ["${run.name}/codex/rules/run.rules".toString(), lines.join('\n') + '\n']
-    }
-
     def base = policy.baseRun
 
     if (!base) {
@@ -141,7 +141,7 @@ class Codex implements Harness {
     }
 
     config += choices(base)
-    commands = rules(policy, policy.layered(base), base)
+    commands = rules(policy, base)
 
     if (commands && cookedWith) {
       commands.add(0, "# ${cookedWith}".toString())
@@ -149,24 +149,15 @@ class Codex implements Harness {
   }
 
   /**
-   * The body lines of the launcher's `<run>:codex)` case, without `;;`. The base run starts `codex` with only the
-   * person's arguments, since every session loads its settings. Any other run checks codex-cli is at least 0.171.0,
-   * builds a Codex home holding its overlay rules, then starts Codex with `--dangerously-bypass-hook-trust` and one
-   * `-c` per choice it sets. A run that sets `contain` starts it with `run_codex contained`, which drops a `--sandbox`,
-   * `--sandbox=<mode>` or `-s <mode>` the caller passes, since that flag would override the `sandbox_mode` the policy
-   * sets.
+   * `codex` for the base run, since every trusted session loads its settings, and for any other run `codex` with one
+   * `-c` per choice it sets.
    */
   @Override
-  List<String> launch(Run run, Policy policy) {
-    if (policy.isBase(run)) {
-      return ['go codex "$@"']
-    }
-
-    def flags = choices(run).collect { key, value ->
+  String command(Run run, Policy policy) {
+    def flags = policy.isBase(run) ? [] : choices(run).collect { key, value ->
       "-c ${key instanceof List ? key.join('.') : key}=${value}"
     }
-    def start = "run_codex ${run.contain ? 'contained' : 'open'} --dangerously-bypass-hook-trust"
-    ['floor codex 0.171.0', 'codex_home', ([start] + flags + '"$@"').join(' ')]
+    (['codex'] + flags).join(' ')
   }
 
   /**
@@ -288,16 +279,6 @@ class Codex implements Harness {
   }
 
   /**
-   * `<run>/codex/rules/run.rules` under `.agents/runs/` for each run that is not the base, even one without rules: a
-   * comment naming the recipe, its arguments and the run, then the run's overlay rules in the base rules' form. The
-   * launcher copies it into the run's Codex home.
-   */
-  @Files(path = '.agents/runs')
-  Map<String, String> runFiles() {
-    overlays ?: null
-  }
-
-  /**
    * One link in `.codex/` per adapter file or directory, once connected: `config.toml`, `hooks.json` and `rules`, then
    * `agents` for shared subagents.
    */
@@ -313,20 +294,18 @@ class Codex implements Harness {
   }
 
   /**
-   * The rules for the set names under each decision of `decisions`, each set's entries in the order of the policy's
-   * sets, then a comment per Claude rule naming its set and `run`'s own decision for it, `unlisted` when the run does
-   * not list the set.
+   * The rules for the sets under each decision of `run`, in the order of the policy's sets, then a comment per Claude
+   * rule naming its set and decision.
    */
-  private static List<String> rules(Policy policy, Map<String, List<String>> decisions, Run run) {
+  private static List<String> rules(Policy policy, Run run) {
     List<String> prefixes = []
     List<String> unenforced = []
 
     DECISIONS.each { decision, codexDecision ->
-      policy.sets.findAll { name, entries -> name in decisions[decision] }.each { set, entries ->
+      policy.sets.findAll { name, entries -> name in run.decisions[decision] }.each { set, entries ->
         entries.each { Command command ->
           if (command.claude) {
-            def own = run.decision(set) ?: 'unlisted'
-            unenforced << "# Not enforced by Codex: ${command.claude} (${set}, ${own})".toString()
+            unenforced << "# Not enforced by Codex: ${command.claude} (${set}, ${decision})".toString()
           } else {
             prefixes << "prefix_rule(pattern = ${pattern(command.prefix)}, decision = \"${codexDecision}\")".toString()
           }
@@ -337,7 +316,31 @@ class Codex implements Harness {
     prefixes + unenforced
   }
 
-  /** The Codex keys for the choices `run` sets, in the order the launcher passes them. */
+  /**
+   * A warning naming the commands `run` decides otherwise than the base's rules, which are all Codex loads, by the
+   * decision the run makes; empty when the base's rules give every command the run's decision.
+   */
+  private static List<String> unloaded(Run run, Policy policy) {
+    def own = policy.layered(run)
+    def loaded = policy.baseRun?.decisions ?: [allow: [], ask: [], deny: []]
+    def together = own.collectEntries { decision, sets -> [decision, sets + loaded[decision]] }
+    def entries = policy.entries(own.values().flatten())
+    def commands = entries.collectMany { it.prefixes() }.unique()
+    def unenforced = commands.findAll { policy.decisionOn(it, together) != policy.decisionOn(it, loaded) }
+
+    if (!unenforced) {
+      return []
+    }
+
+    def intended = unenforced.groupBy { policy.decisionOn(it, together) }
+    def named = Policy.listed(intended.collectEntries { decision, words -> [decision, words*.join(' ')] })
+    def applied = policy.base ? "Of this policy, Codex applies only the base run's rules, in a trusted project, and " +
+        'they decide every command they name, narrower ones included, whatever this run says.' :
+        'No rule of this policy applies.'
+    ["Warning: Codex does not enforce this run's own decisions: ${named}. ${applied}".toString()]
+  }
+
+  /** The Codex keys for the choices `run` sets, in the order its command passes them. */
   private static Map choices(Run run) {
     Map keys = [:] + (APPROVALS[run.approvals] ?: [:])
 

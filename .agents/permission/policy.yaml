@@ -1,20 +1,21 @@
 # What coding agents may do in this repository, whoever runs them, with whichever harness or model. Cooking
 # io.github.lmarqs.cookbook:agents#connect renders this file into each harness's settings under .agents/adapters/,
-# into an overlay per run under .agents/runs/, and into .agents/bin/launch, which starts a run:
-# `.agents/bin/launch <run> <claude|codex|antigravity>`. Edit this file, then cook again; .agents/runs/README.md then says what
-# each run leaves to each person or the machine. This page documents every field:
+# and into an overlay per run under .agents/runs/. Edit this file, then cook again; .agents/runs/README.md then gives
+# the command that starts each run, and says what the run leaves to each person or the machine and what a harness
+# does not enforce. This page documents every field, and what reaches each harness:
 # https://github.com/lmarqs/the-cook/blob/main/cookbook/src/agents/skills/agents-layout/references/policy.md
 
 # The policy format; only version 3 is read.
 version: 3
 
-# The run the shared config every session loads, .claude/settings.json and .codex/, is generated from.
+# The run the shared config is generated from. Claude loads it in every session, Codex in a trusted project, and
+# Antigravity by the command .agents/runs/README.md gives.
 base: attended
 
 # Named lists of entries. A set says which commands or tools, never what may happen to them: the runs decide. An
 # entry is the literal words a command starts with: [git, push] covers `git push origin main`; a nested list holds
-# alternatives for one word. {claude: "<rule>"} is a whole Claude rule, which Codex cannot enforce. Every set must
-# be named by a run.
+# alternatives for one word. {claude: "<rule>"} is a whole Claude rule, which Codex and Antigravity cannot
+# enforce. Every set must be named by a run.
 sets:
   build:
     - [./gradlew, check]
@@ -28,7 +29,7 @@ sets:
 # Each choice is optional; when a run leaves one out, Cook writes nothing for it and each person's settings decide:
 # - approvals: human, auto or none: who answers what would prompt; with none, nobody does and it is refused.
 # - contain: harness or external: the harness's own sandbox, or a container or jail around the run.
-# - network: on or off, whether the harness's sandbox reaches the network; only with contain: harness.
+# - network: on or off, only with contain: harness: whether Codex's sandbox reaches the network. It sets no other's.
 runs:
   attended: # no choices: each person's settings decide
     allow: [build, git-read, git-publish]

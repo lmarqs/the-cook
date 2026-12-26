@@ -10,8 +10,8 @@ package io.github.lmarqs.cookbook.agents
  * `.agents/runs/<run>/antigravity/settings.json` for every other run: `permissions.allow`, `ask` and `deny` when they
  * have rules, lists of `command(<prefix>)` rules, plus `agentMode`, `toolPermission` and `enableTerminalSandbox` when
  * the run sets `approvals` or `contain`. Antigravity CLI does not auto-load a committed project `settings.json`, so
- * `.agents/bin/launch <run> antigravity` passes `--settings` with the adapter file for the base run and the run's full
- * effective settings file for every other run.
+ * each run's command passes `--settings` with the adapter file for the base run and the run's full effective settings
+ * file for every other run.
  *
  * Antigravity discovers `AGENTS.md`, `.agents/skills/`, `.agents/agents/` and `.agents/hooks.json` natively, so it
  * needs no hidden local directory and no symlinks. The hooks in `.agents/hooks.json` are the team's.
@@ -37,16 +37,13 @@ package io.github.lmarqs.cookbook.agents
  * ## With other models
  *
  * `io.github.lmarqs.cookbook.agents.Agents` drives this harness through `permit`, `readDirectories` and
- * `shareAgents`. It supplies the shared policy and paths; Antigravity translates them into its native files. The
- * launcher takes each run's Antigravity case from `launch`.
+ * `shareAgents`. It supplies the shared policy and paths; Antigravity translates them into its native files.
+ * `.agents/runs/README.md` takes each run's Antigravity command from `command`.
  */
 @Ingredient
 class Antigravity implements Harness {
   /** The harness name `antigravity`, used to select Antigravity. */
   final String name = 'antigravity'
-
-  /** The CLI executable `agy`, which the launcher runs and checks with `--version`. */
-  final String binary = 'agy'
 
   /** None: Antigravity reads `.agents/` natively and has no hidden local directory of its own. */
   final String localDirectory = null
@@ -54,15 +51,16 @@ class Antigravity implements Harness {
   /** None: Antigravity needs no symlinks. */
   final List<String> linkNames = []
 
-  /** Reminds readers that plain `agy` does not auto-load `.agents/adapters/antigravity/settings.json`. */
+  /** Reminds readers that plain `agy` does not load the policy, and names the version `--settings` needs. */
   final List<String> runsNotes = [
-    'Plain `agy` does not auto-load `.agents/adapters/antigravity/settings.json`; start Antigravity through ' +
-    '`.agents/bin/launch <run> antigravity` so the policy applies.',
+    'Plain `agy` does not load `.agents/adapters/antigravity/settings.json`: start Antigravity with a command below, ' +
+    'the base run included, so the policy applies. `--settings` needs Antigravity CLI 1.5.22 or later.',
   ]
 
   /**
    * Antigravity-specific notes for `run` in `.agents/runs/README.md`: any Claude-only rules Antigravity does not
-   * enforce, and the sandbox network note when `network: on`.
+   * enforce, by decision; what `network` leaves to its sandbox, when one is in effect; and a warning for a base run
+   * with `contain: external`, which only its command loads.
    */
   @Override
   List<String> runNotes(Run run, Policy policy) {
@@ -70,12 +68,20 @@ class Antigravity implements Harness {
     def unenforced = policy.claudeRules(run)
 
     if (unenforced) {
-      notes << "Antigravity does not enforce: ${unenforced.collect { it[1] }.join(', ')}.".toString()
+      notes << "Antigravity does not enforce these Claude rules: ${Policy.listed(unenforced)}.".toString()
     }
 
-    if (run.network == 'on') {
+    def network = policy.choices(run).network
+
+    if (network == 'on') {
       notes << "Note: Antigravity's sandbox has no blanket network switch; " +
           'allow domains with read_url(<domain>) rules.'
+    } else if (network == 'off') {
+      notes << 'Note: `network: off` writes no Antigravity setting: its sandbox blocks the network by default.'
+    }
+
+    if (policy.isBase(run) && run.contain == 'external') {
+      notes << "Warning: this command runs without Antigravity's sandbox; plain `agy` keeps each person's own setting."
     }
 
     notes
@@ -120,20 +126,17 @@ class Antigravity implements Harness {
   }
 
   /**
-   * The body lines of the launcher's `<run>:antigravity)` case, without `;;`. Because `agy` does not auto-load a
-   * project `settings.json`, both the base run (when it renders settings) and any other run (when it renders settings)
-   * check `agy` is at least 1.5.22 and pass `--settings` with the adapter or overlay file.
+   * `agy --settings` with the adapter file for the base run and the run's own file for any other, because `agy` does
+   * not load a project `settings.json`; `agy` alone for a run that renders no settings.
    */
   @Override
-  List<String> launch(Run run, Policy policy) {
+  String command(Run run, Policy policy) {
     if (!keys(run, policy)) {
-      return ['go agy "$@"']
+      return 'agy'
     }
 
-    String file = policy.isBase(run) ?
-        '"$top/.agents/adapters/antigravity/settings.json"' :
-        '"$overlay/settings.json"'
-    ['floor agy 1.5.22', "go agy --settings ${file} \"\$@\"".toString()]
+    def directory = policy.isBase(run) ? '.agents/adapters/antigravity' : ".agents/runs/${run.name}/antigravity"
+    "agy --settings ${directory}/settings.json"
   }
 
   /** Adds top-level settings keys; a supplied key replaces its earlier value whole. */
@@ -169,7 +172,7 @@ class Antigravity implements Harness {
   /**
    * `<run>/antigravity/settings.json` under `.agents/runs/` for each run that is not the base and has effective
    * settings: `permissions.allow`, `ask` and `deny`, `agentMode`, `toolPermission` and `enableTerminalSandbox`. The
-   * launcher passes it with `--settings`.
+   * run's command passes it with `--settings`.
    */
   @Files(path = '.agents/runs')
   Map<String, String> runFiles() {
@@ -187,22 +190,19 @@ class Antigravity implements Harness {
    * auto-load `.agents/adapters/antigravity/settings.json`.
    */
   private static Map<Object, Object> keys(Run run, Policy policy) {
-    Run shared = policy.isBase(run) ? null : policy.baseRun
     Map<String, List<String>> decisions = policy.effective(run)
     Map<Object, Object> keys = Policy.DECISIONS.collectEntries { decision ->
       [(['permissions', decision]): policy.entries(decisions[decision]).collectMany { rules(it) }]
     }.findAll { key, rules -> rules }
 
-    String approvals = run.approvals ?: shared?.approvals
+    def choices = policy.choices(run)
 
-    if (approvals) {
-      keys += APPROVALS[approvals]
+    if (choices.approvals) {
+      keys += APPROVALS[choices.approvals]
     }
 
-    String contain = run.contain ?: shared?.contain
-
-    if (contain) {
-      keys.enableTerminalSandbox = contain == 'harness'
+    if (choices.contain) {
+      keys.enableTerminalSandbox = choices.contain == 'harness'
     }
 
     keys

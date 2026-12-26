@@ -64,7 +64,7 @@ metadata, runtime exports, team-owned seeds and unrelated text. It restores no p
   warnings; require successful explicit export before presenting current recommendations. Stale output is diagnostic.
   A missing export plus failed refresh exits 1. After cooking names the measured authority fields.
 - Fresh local bootstrap may omit native metadata.json. Viewer still ranks but reports diagnostic_top_pick and a
-  message instead of an actionable top-level ID. Ralph 0.12.0 beads-bv falls back to bd ready in this case.
+  message instead of an actionable top-level ID.
   Native remote bootstrap can create metadata. Keep diagnostics visible; do not manufacture metadata or upgrade
   the tool pins to hide this limit. A selection never reserves or claims a task.
 ''')
@@ -119,13 +119,13 @@ Missing export plus failed refresh exits 1. Inspect authority and warnings, requ
 presenting current recommendations, and retain stale output only as diagnostic information.
 
 Without native metadata.json, Viewer can rank but emits diagnostic_top_pick and a message instead of an actionable
-top-level ID; ralph 0.12.0 beads-bv then falls back to bd ready. Native remote bootstrap can create metadata.
+top-level ID. Native remote bootstrap can create metadata.
 Do not fabricate metadata or promise graph selection when the response cannot support it.
 
 Agents use robot commands. People can replace --robot-triage with no robot flag for `bv --db "$beads_dir"` TUI use
 after successful export. Selection never claims a task: check current state and claim explicitly with
-`bd --db "$beads_dir" update <id> --claim`. Ordinary task mutation stays with bd; runner worker restrictions stay
-in ralph prompts. Cook again with --instructions=AGENTS.md, repeated for each existing file needing this guidance.
+`bd --db "$beads_dir" update <id> --claim`. Ordinary task mutation stays with bd.
+Cook again with --instructions=AGENTS.md, repeated for each existing file needing this guidance.
 Commit the owned ignores, instruction sections and cook.lock; keep runtime exports and task data under native policy.
 ''')
 import io.github.lmarqs.cookbook.beads.BeadsViewer

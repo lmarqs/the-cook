@@ -10,7 +10,7 @@ Each term has one meaning, which every page uses, and an entry links the page th
 
 | Term | Meaning |
 | --- | --- |
-| Agent harness | A program that runs an agent and consumes its native configuration and guidance, such as Claude Code or Codex. Ralph TUI's agent plugin names the same thing: its `claude` and `codex` plugins are the harnesses of those names. See [ingredients](../architecture.md#ingredients-recipes-and-cookbooks). |
+| Agent harness | A program that runs an agent and consumes its native configuration and guidance, such as Claude Code or Codex. See [ingredients](../architecture.md#ingredients-recipes-and-cookbooks). |
 | Agent-content directory | A repository convention such as `.agents/` for skills, memory and guidance. Program support determines what is consumed. |
 | Batch | An ordered collection of declared file operations, reviewed as one final diff and approved as a whole. It can include directory and symlink operations, but external command execution is not a batch action. |
 | Batch approval | Approval for all declared operations in the final terminal diff. `--batch-approve` displays that diff and proceeds without prompting; otherwise Cook asks before target writes. Noninteractive execution alone does not authorize writes. See [CLI](cli.md). |
@@ -27,7 +27,7 @@ Each term has one meaning, which every page uses, and an entry links the page th
 | Key path | The address of structured content within a file. An operation on a declared key preserves unrelated keys. |
 | Kitchen | The directory Cook cooks in: the invocation's current working directory, or the directory that `-C <dir>` or `--kitchen=<dir>` names, as if Cook had started there. Declared writes and deletions stay within it, after symlinks resolve, wherever the executable or recipe is. See the [CLI reference](cli.md#kitchen). |
 | Knowledge | Durable, reviewed repository guidance, such as prose, memory and skills. Recipes can declare guidance files; usefulness and program compliance still require human judgment. |
-| Loop runner | A program that runs a coding agent over a series of tasks, such as Ralph TUI. Recipes can declare its native configuration; the runner and whoever drives it start it, select tasks, choose models and parallelism, create working copies and signal completion. |
+| Loop runner | A program that runs a coding agent over a series of tasks, often each in its own worktree. Recipes can declare its native configuration; the runner and whoever drives it start it, select tasks, choose models and parallelism, create working copies and signal completion. |
 | Marker | One of the `cook:begin <recipe>/<region>` and `cook:end <recipe>/<region>` lines, in the file format's comment syntax, that bound a section and name its owning recipe's short name and its region. See [declared targets](../architecture.md#ordered-composition-and-declared-targets). |
 | Memory | The traps sessions met in one area of a repository, learned from a correction or a failure, that no other file owns; written and reviewed by contributors. `.agents/memory/` and references in `AGENTS.md` are example conventions. See [instruction files and conventions](../ux/generated-content-standards.md#instruction-files-and-conventions). |
 | Native file | A file in the format and location the configured program consumes directly. |

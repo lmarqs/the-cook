@@ -15,8 +15,8 @@ package io.github.lmarqs.cookbook.agents
  * the repository root, so they need no link, and Claude Code reads `AGENTS.md` natively.
  * `.claude/` holds only links and Claude's local files, so it can be deleted and cooked again.
  * For each other run whose overlay has keys, the same schema in `.agents/runs/<run>/claude/settings.json`, which
- * Claude Code layers over the project settings when started with `--settings`; and for each run, the body of its case
- * in the launcher, which starts `claude` with the run's `--permission-mode` and that file.
+ * Claude Code layers over the project settings when started with `--settings`; and for each run, the
+ * command that starts `claude` with the run's `--permission-mode` and that file.
  *
  * ## Instances
  *
@@ -39,17 +39,15 @@ package io.github.lmarqs.cookbook.agents
  * ## With other models
  *
  * `io.github.lmarqs.cookbook.agents.Agents` drives this harness through `permit` and `readDirectories`.
- * It supplies the shared policy and paths; Claude translates them into its native files. The launcher takes each run's
- * Claude case from `launch`. The same command
- * prefixes do not mean identical enforcement across harnesses; review the generated permissions against
- * Claude's permission model. `localFiles` supplies ignore patterns for `io.github.lmarqs.cookbook.git.Git`.
+ * It supplies the shared policy and paths; Claude translates them into its native files. `.agents/runs/README.md`
+ * takes each run's Claude command from `command`. The same command prefixes do not mean identical enforcement across
+ * harnesses; review the generated permissions against Claude's permission model.
+ * `localFiles` supplies ignore patterns for `io.github.lmarqs.cookbook.git.Git`.
  */
 @Ingredient
 class Claude implements Harness {
   /** The harness name `claude`, used to select Claude Code. */
   final String name = 'claude'
-  /** The CLI executable `claude`. */
-  final String binary = 'claude'
   /** `.claude`, which holds only links Cook makes and files Claude Code writes locally. */
   final String localDirectory = '.claude'
   private Map settings = [:]
@@ -70,16 +68,37 @@ class Claude implements Harness {
   /** The key path `contain` sets. */
   private static final List<String> SANDBOX = ['sandbox', 'enabled']
 
-  /** The `--permission-mode` each `approvals` value launches a run with. */
+  /** The `--permission-mode` each `approvals` value starts a run with. */
   private static final Map<String, String> PERMISSION_MODES = [human: 'default', auto: 'auto', none: 'dontAsk']
 
-  /** None: plain `claude` loads `.claude/settings.json` natively. */
-  final List<String> runsNotes = []
+  /** The Claude Code version `--permission-mode` needs. */
+  final List<String> runsNotes = ['A command with `--permission-mode` needs Claude Code 2.1.302 or later.']
 
-  /** None: Claude Code enforces every policy rule and choice natively. */
+  /**
+   * Claude-specific notes for `run` in `.agents/runs/README.md`: the choices in effect that its command and settings do
+   * not carry, `approvals: auto` from the base run and `network`; and a warning for a base run with
+   * `contain: external`, which every plain session loads.
+   */
   @Override
   List<String> runNotes(Run run, Policy policy) {
-    []
+    List<String> notes = []
+    def choices = policy.choices(run)
+
+    if (choices.approvals == 'auto' && (policy.isBase(run) || !run.approvals)) {
+      notes << 'Warning: `approvals: auto` does not reach Claude here, since a project cannot set auto mode: the ' +
+          "person's own mode decides."
+    }
+
+    if (choices.network) {
+      notes << "Warning: `network` does not reach Claude: the team's `sandbox.network` keys decide what its sandbox " +
+          'reaches.'
+    }
+
+    if (policy.isBase(run) && run.contain == 'external') {
+      notes << "Warning: every plain Claude session runs without Claude's sandbox."
+    }
+
+    notes
   }
 
   /** Kitchen-root ignore patterns for the local settings file Claude Code writes. */
@@ -122,28 +141,27 @@ class Claude implements Harness {
   }
 
   /**
-   * The body lines of the launcher's `<run>:claude)` case, without `;;`. The base run starts `claude` with only the
-   * person's arguments, since every session loads its settings. Any other run checks Claude Code is at least 2.1.302
-   * when it sets `approvals`, then starts `claude` with `--permission-mode` `default`, `auto` or `dontAsk` for
-   * `approvals` `human`, `auto` or `none`, and `--settings "$overlay/settings.json"` when its overlay is written.
+   * `claude` for the base run, since every session loads its settings. For any other run, `claude` with
+   * `--permission-mode` `default`, `auto` or `dontAsk` for `approvals` `human`, `auto` or `none`, and `--settings` with
+   * the run's overlay when it is written.
    */
   @Override
-  List<String> launch(Run run, Policy policy) {
+  String command(Run run, Policy policy) {
     if (policy.isBase(run)) {
-      return ['go claude "$@"']
+      return 'claude'
     }
 
-    def words = ['go claude']
+    def words = ['claude']
 
     if (run.approvals) {
-      words << "--permission-mode ${PERMISSION_MODES[run.approvals]}".toString()
+      words << "--permission-mode ${PERMISSION_MODES[run.approvals]}"
     }
 
     if (overlay(run, policy)) {
-      words << '--settings "$overlay/settings.json"'
+      words << "--settings .agents/runs/${run.name}/claude/settings.json"
     }
 
-    (run.approvals ? ['floor claude 2.1.302'] : []) + (words + '"$@"').join(' ')
+    words.join(' ')
   }
 
   /** Adds top-level settings keys, hooks included; a supplied key replaces its earlier value whole. */
@@ -210,7 +228,7 @@ class Claude implements Harness {
    * `<run>/claude/settings.json` under `.agents/runs/` for each run that is not the base and has an overlay:
    * `permissions.allow`, `ask` and `deny` from the run's overlay decisions, each left out when empty,
    * `permissions.disableAutoMode` set to `disable` when the run sets `approvals: human`, and `sandbox.enabled` when it
-   * sets `contain`. The launcher passes it with `--settings`.
+   * sets `contain`. The run's command passes it with `--settings`.
    */
   @Files(path = '.agents/runs')
   Map<String, String> runFiles() {
@@ -247,7 +265,7 @@ class Claude implements Harness {
     run.contain ? keys + [(SANDBOX): run.contain == 'harness'] : keys
   }
 
-  // The launcher passes the mode as --permission-mode, so an overlay carries no defaultMode.
+  // The run's command passes the mode as --permission-mode, so an overlay carries no defaultMode.
   private static Map<List<String>, Object> overlay(Run run, Policy policy) {
     keys(run, policy).findAll { path, value -> path != DEFAULT_MODE }
   }

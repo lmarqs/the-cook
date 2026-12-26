@@ -7,9 +7,6 @@ import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import groovy.toml.TomlSlurper
 import java.nio.file.Files
-import java.nio.file.LinkOption
-import java.nio.file.attribute.PosixFilePermissions
-import java.util.concurrent.TimeUnit
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -20,65 +17,16 @@ import thecook.cookbook.KeyTarget
 
 class AgentsRunsCookTest {
   private static final String CONNECT = 'io.github.lmarqs.cookbook:agents:0.1.0#connect'
-  private static final String LAUNCH = 'io.github.lmarqs.cookbook:agents:0.1.0#launch-check'
   private static final String SETTINGS = '.agents/adapters/claude/settings.json'
   private static final String WORKER = '.agents/runs/worker/claude/settings.json'
   private static final String CONFIG = '.agents/adapters/codex/config.toml'
   private static final String COOK_RULES = '.agents/adapters/codex/rules/cook.rules'
-  private static final String WORKER_RULES = '.agents/runs/worker/codex/rules/run.rules'
   private static final List<String> CODEX_CHOICES =
   ['approval_policy', 'approvals_reviewer', 'sandbox_mode', 'sandbox_workspace_write']
   private static final String BASE_RUN = "  attended:                # no choices: each person's settings decide\n"
-  private static final String LAUNCHER = '.agents/bin/launch'
   private static final String SUMMARY = '.agents/runs/README.md'
-  private static final List<String> WORKER_CODEX =
-  '--dangerously-bypass-hook-trust -c approval_policy=never -c sandbox_mode=danger-full-access'.split(' ')
-  // Stands in for claude and codex: prints STUB_VERSION, or logs CODEX_HOME and its arguments, copies the home to
-  // STUB_KEEP before the launcher removes it, waits STUB_SLEEP seconds and exits STUB_EXIT. On TERM it logs `term`,
-  // waits for the file STUB_FINISH and exits STUB_TERM.
-  private static final String STUB = '''\
-#!/bin/sh
-if [ "${1:-}" = --version ]; then echo "stub ${STUB_VERSION}"; exit 0; fi
-sleeper=
-trap 'if [ -n "$sleeper" ]; then kill "$sleeper"; fi; echo term >>"$STUB_LOG"
-  while [ -n "${STUB_FINISH:-}" ] && [ ! -e "$STUB_FINISH" ] && [ -e "$STUB_LOG" ]; do sleep 0.02; done
-  exit "${STUB_TERM:-143}"' TERM
-echo "$$" >"$STUB_LOG.pid"
-if [ -n "${STUB_KEEP:-}" ]; then cp -RP "$CODEX_HOME" "$STUB_KEEP"; fi
-{ printf '%s\\n' "${CODEX_HOME:-}"; printf '%s\\n' "$@"; } >"$STUB_LOG.tmp"
-mv "$STUB_LOG.tmp" "$STUB_LOG"
-if [ -n "${STUB_SLEEP:-}" ]; then
-  sleep "$STUB_SLEEP" </dev/null >/dev/null 2>&1 &
-  sleeper=$!
-  wait "$sleeper"
-fi
-exit "${STUB_EXIT:-0}"
-'''
-
-  // Runs the launcher, `$0`, with a `wait` that runs `hold` before it returns. In bash 3.2, `set -e`
-  // ends the script when `command` fails, even before `||`.
-  private static final String HOLD_AFTER_WAIT = '''\
-wait() {
-  set +e
-  command wait "$@"
-  code=$?
-  set -e
-  hold
-  return "$code"
-}
-. "$0"
-'''
-
-  // Runs the launcher, `$0`, with a `kill` that does nothing, as when Codex's shell discards the signal. The signal
-  // handler's `echo` resets PS4: in bash 3.2, a PS4 that runs commands makes an assignment after a false test fail.
-  private static final String IGNORE_KILL = '''\
-kill() { :; }
-echo() {
-  if [ "$1" = stop ]; then PS4='+ '; fi
-  command echo "$@"
-}
-. "$0"
-'''
+  private static final String BASE_RULES = "Of this policy, Codex applies only the base run's rules, in a trusted " +
+  'project, and they decide every command they name, narrower ones included, whatever this run says.'
 
   @Rule public TemporaryFolder folder = new TemporaryFolder()
 
@@ -201,7 +149,7 @@ echo() {
     assert !lock.text.contains('path: ["permissions"]\n')
   }
 
-  @Test void claudeLaunchLinesFollowTheRunsChoices() {
+  @Test void claudeCommandsFollowTheRunsChoices() {
     def kitchen = kitchen('''\
 version: 3
 base: attended
@@ -221,28 +169,25 @@ runs:
     allow: [build]
 ''')
 
-    cook(kitchen, LAUNCH, [:]).commit()
+    connect(kitchen).commit()
 
-    assert new File(kitchen, 'LAUNCH.txt').text == '''\
-attended:
-go claude "$@"
-unattended:
-floor claude 2.1.302
-go claude --permission-mode dontAsk --settings "$overlay/settings.json" "$@"
-auto:
-floor claude 2.1.302
-go claude --permission-mode auto --settings "$overlay/settings.json" "$@"
-human:
-floor claude 2.1.302
-go claude --permission-mode default --settings "$overlay/settings.json" "$@"
-plain:
-go claude --settings "$overlay/settings.json" "$@"
-same:
-go claude "$@"
-'''
+    def settings = { "--settings .agents/runs/${it}/claude/settings.json" }
+    assert commands(kitchen, 'Claude') == [
+      attended: 'claude',
+      unattended: "claude --permission-mode dontAsk ${settings('unattended')}",
+      auto: "claude --permission-mode auto ${settings('auto')}",
+      human: "claude --permission-mode default ${settings('human')}",
+      plain: "claude ${settings('plain')}",
+      same: 'claude',
+    ].collectEntries { run, command -> [run, command.toString()] }
+    ['unattended', 'auto', 'human', 'plain'].each {
+      assert new File(kitchen, ".agents/runs/${it}/claude/settings.json").file
+    }
+    assert new File(kitchen, SUMMARY).text
+    .contains('\nA command with `--permission-mode` needs Claude Code 2.1.302 or later.\n')
   }
 
-  @Test void rendersTheBaseRulesAndAnOverlayForCodex() {
+  @Test void rendersTheBaseRulesAndNoOverlayForCodex() {
     def kitchen = kitchen(fixture('policy.yaml'))
 
     connect(kitchen, ['codex']).commit()
@@ -252,8 +197,7 @@ go claude "$@"
     assert rules[1] == '# io.github.lmarqs.cookbook:agents#connect --harness=codex'
     assert rules.last() == '# cook:end io.github.lmarqs.cookbook:agents#connect/commands'
     assert rules[2..-2].join('\n') + '\n' == fixture('codex-commands.rules')
-    assert new File(kitchen, WORKER_RULES).text == fixture('codex-run-worker.rules')
-    assert !new File(kitchen, '.agents/runs/attended').exists()
+    assert new File(kitchen, '.agents/runs').list() as List == ['README.md']
     def config = new File(kitchen, CONFIG)
     assert !config.exists() || CODEX_CHOICES.every { !config.text.contains(it) }
     assert !owned(kitchen).any { it instanceof KeyTarget && it.file == CONFIG }
@@ -288,12 +232,7 @@ go claude "$@"
     assert !new File(kitchen, COOK_RULES).exists()
     assert new File(kitchen, CONFIG).text == '\n'
     assert !owned(kitchen).any { it.toString().contains('cook.rules') }
-    // Nothing loads beneath a run without a base, so each overlay holds the run's own decisions.
-    assert new File(kitchen, '.agents/runs/attended/codex/rules/run.rules').text ==
-    '# io.github.lmarqs.cookbook:agents#connect --harness=codex, run attended\n' + fixture('codex-commands.rules')
-    def worker = new File(kitchen, WORKER_RULES).text
-    assert worker.contains('prefix_rule(pattern = ["git", "push"], decision = "allow")\n')
-    assert !worker.contains('unlisted')
+    assert new File(kitchen, '.agents/runs').list() as List == ['README.md']
   }
 
   @Test void removesTheCodexKeysAVersion2CookOwned() {
@@ -356,7 +295,7 @@ go claude "$@"
     assert connect(kitchen, ['codex']).changes == []
   }
 
-  @Test void codexLaunchLinesFollowTheRunsChoices() {
+  @Test void codexCommandsFollowTheRunsChoices() {
     def kitchen = kitchen(fixture('policy.yaml') + '''\
   auto:
     approvals: auto
@@ -366,44 +305,80 @@ go claude "$@"
   plain: {}
 ''')
 
-    cook(kitchen, LAUNCH, [:]).commit()
+    connect(kitchen, ['codex']).commit()
 
-    def run = 'run_codex open --dangerously-bypass-hook-trust'
-    def owned = 'run_codex contained --dangerously-bypass-hook-trust'
-    assert new File(kitchen, 'CODEX-LAUNCH.txt').text == """\
-attended:
-go codex "\$@"
-worker:
-floor codex 0.171.0
-codex_home
-${owned} -c approval_policy=never -c sandbox_mode=danger-full-access "\$@"
-auto:
-floor codex 0.171.0
-codex_home
-${run} -c approval_policy=on-request -c approvals_reviewer=auto_review "\$@"
-contained:
-floor codex 0.171.0
-codex_home
-${owned} -c sandbox_mode=workspace-write -c sandbox_workspace_write.network_access=true "\$@"
-plain:
-floor codex 0.171.0
-codex_home
-${run} "\$@"
-"""
+    assert commands(kitchen, 'Codex') == [
+      attended: 'codex',
+      worker: 'codex -c approval_policy=never -c sandbox_mode=danger-full-access',
+      auto: 'codex -c approval_policy=on-request -c approvals_reviewer=auto_review',
+      contained: 'codex -c sandbox_mode=workspace-write -c sandbox_workspace_write.network_access=true',
+      plain: 'codex',
+    ]
+    assert !new File(kitchen, SUMMARY).text.contains('--dangerously')
+  }
+
+  @Test void namesTheDecisionsOfARunThatCodexDoesNotEnforce() {
+    def kitchen = kitchen('''\
+version: 3
+base: attended
+sets:
+  build:  [[./gradlew]]
+  github: [[gh]]
+  push:   [[git, push]]
+  merge:  [[git, merge]]
+  reset:  [[git, reset]]
+runs:
+  attended:
+    allow: [build, github]
+    ask:   [merge]
+    deny:  [reset]
+  reviewer:
+    allow: [push]
+    ask:   [build]
+    deny:  [reset]
+  pusher:
+    allow: [build, github, push]
+    ask:   [merge]
+  same:
+    allow: [build, github]
+    ask:   [merge]
+''')
+    def warnings = {
+      def lines = new File(kitchen, SUMMARY).readLines()
+      lines.findAll { it.contains('own decisions') }*.trim()
+    }
+
+    connect(kitchen, ['codex']).commit()
+
+    assert warnings() == [
+      "- Warning: Codex does not enforce this run's own decisions: deny `gh`, `git merge`; ask `./gradlew`; " +
+      "allow `git push`. ${BASE_RULES}",
+      "- Warning: Codex does not enforce this run's own decisions: allow `git push`. ${BASE_RULES}",
+    ]
+
+    def policy = new File(kitchen, '.agents/permission/policy.yaml')
+    policy.text = policy.text.replace('base: attended\n', '')
+    connect(kitchen, ['codex']).commit()
+
+    assert warnings().size() == 4
+    assert warnings()[0] == "- Warning: Codex does not enforce this run's own decisions: deny `git reset`; " +
+    'ask `git merge`; allow `./gradlew`, `gh`. No rule of this policy applies.'
+
+    connect(kitchen, ['claude']).commit()
+    assert warnings() == []
   }
 
   @Test void removesOnlyTheOverlaysOfARunOrHarnessLeftOut() {
     def kitchen = kitchen(fixture('policy.yaml'))
     def claude = new File(kitchen, WORKER)
-    def codex = new File(kitchen, '.agents/runs/worker/codex')
+    def antigravity = new File(kitchen, '.agents/runs/worker/antigravity')
 
-    connect(kitchen, ['claude', 'codex']).commit()
+    connect(kitchen, ['claude', 'antigravity']).commit()
     assert claude.text == fixture('claude-run-worker.json')
-    assert new File(codex, 'rules/run.rules').text ==
-    fixture('codex-run-worker.rules').replace('--harness=codex', '--harness=claude --harness=codex')
+    assert antigravity.exists()
 
     connect(kitchen, ['claude']).commit()
-    assert !codex.exists()
+    assert !antigravity.exists()
     assert claude.text == fixture('claude-run-worker.json')
 
     new File(kitchen, '.agents/permission/policy.yaml').text = '''\
@@ -421,19 +396,27 @@ runs:
     ["        - \"${SUMMARY}\"".toString()]
   }
 
-  @Test void rendersTheLauncherForTheWorkedExample() {
+  @Test void removesTheLauncherAndTheCodexRunRulesAnEarlierReleaseOwned() {
     def kitchen = kitchen(fixture('policy.yaml'))
-
     connect(kitchen, ['claude', 'codex']).commit()
+    def lock = new File(kitchen, 'cook.lock')
+    def cooked = lock.text
+    def paths = ['.agents/bin/launch', '.agents/runs/worker/codex/rules/run.rules']
+    paths.each {
+      def file = new File(kitchen, it)
+      file.parentFile.mkdirs()
+      file.text = '# written by an earlier release\n'
+    }
+    lock.text = cooked.replace('      files:\n', '      files:\n' + paths.collect { "        - \"${it}\"\n" }.join(''))
+    assert owned(kitchen).containsAll(paths.collect { new FileTarget(it) })
 
-    def launcher = new File(kitchen, LAUNCHER)
-    assert launcher.text == fixture('launch')
-    assert Files.getPosixFilePermissions(launcher.toPath()) == PosixFilePermissions.fromString('rwxr-xr-x')
-    assert new FileTarget(LAUNCHER) in owned(kitchen)
+    def upgrade = connect(kitchen, ['claude', 'codex'])
+    assert upgrade.changes == paths + ['cook.lock']
+    upgrade.commit()
 
-    new File(kitchen, '.agents/permission/policy.yaml').text = 'version: 3\n'
-    connect(kitchen, ['claude', 'codex']).commit()
-    assert !launcher.exists()
+    assert !new File(kitchen, '.agents/bin').exists()
+    assert !new File(kitchen, '.agents/runs/worker/codex').exists()
+    assert lock.text == cooked
   }
 
   @Test void summarisesWhatEachRunLeavesToThePersonOrTheMachine() {
@@ -447,9 +430,9 @@ runs:
 
     connect(kitchen, ['claude']).commit()
     def withoutCodex = fixture('runs-README.md')
-        .readLines()
-        .findAll { !it.contains('Codex') }
-    assert summary.text == withoutCodex.collect { "${it}\n" }.join('')
+        .replaceFirst(/(?m)^Codex .*\n\n/, '')
+        .replaceAll(/(?m)^  - .*Codex.*\n/, '')
+    assert summary.text == withoutCodex
 
     new File(kitchen, '.agents/permission/policy.yaml').text = 'version: 3\n'
     connect(kitchen, ['claude']).commit()
@@ -478,625 +461,205 @@ runs:
 
     connect(kitchen, ['claude', 'codex']).commit()
 
-    assert new File(kitchen, SUMMARY).text == '''\
-# Runs
-
-Written by io.github.lmarqs.cookbook:agents#connect from .agents/permission/policy.yaml; cook it again to update it.
-Start a run with `.agents/bin/launch <run> <claude|codex|antigravity> [arguments...]`; `--print` shows the command.
-
-No base: plain sessions follow each person's settings; the policy applies only to launched runs.
-
-- attended: approvals and contain are left to the machine.
-  Codex does not enforce: mcp__github__*.
-  Codex limits MCP tools with mcp_servers.<id>.disabled_tools in .agents/adapters/codex/config.toml.
-- online: every choice is set.
-  Warning: Codex's sandbox with network on reaches a local Docker socket.
-- sandboxed: approvals and network are left to the machine.
-- open: approvals and contain are left to the machine.
-'''
+    assert new File(kitchen, SUMMARY).text == fixture('runs-README-without-base.md')
 
     new File(kitchen, '.agents/permission/policy.yaml').text =
         'version: 3\nbase: attended\nruns:\n  attended:\n    contain: external\n'
     connect(kitchen, ['claude', 'codex']).commit()
-    assert new File(kitchen, SUMMARY).readLines().drop(5) == [
+    assert new File(kitchen, SUMMARY).readLines().drop(9) == [
       '- attended (base): approvals is left to each person.',
-      '  Warning: every plain session runs without the harness sandbox.',
+      '  - Claude: `claude`',
+      "  - Warning: every plain Claude session runs without Claude's sandbox.",
+      '  - Codex: `codex`',
+      "  - Warning: every plain Codex session in a trusted project runs without Codex's sandbox.",
     ]
   }
 
-  @Test void printsEachRunsCommand() {
-    def kitchen = launchable(fixture('policy.yaml'))
-    def top = kitchen.canonicalPath
+  @Test void warnsOfNoCodexGapWhereTheBaseRunsRulesGiveTheSameDecision() {
+    assert codexNotes('''\
+version: 3
+base: attended
+sets:
+  read:   [[git, [status, diff]]]
+  status: [[git, status]]
+  reset:  [[git, reset]]
+  hard:   [[git, reset, --hard], [git, reset, --merge]]
+  soft:   [[git, reset, --soft]]
+runs:
+  attended:
+    allow: [read]
+    deny:  [reset]
+  worker:
+    allow: [read, status, soft]
+    deny:  [hard]
+''') == []
+  }
 
-    assert launch(kitchen, ['--print', 'worker', 'claude', '-p', 'x']) == [
-      0,
-      lines('claude', '--permission-mode',
-      'dontAsk', '--settings', "${top}/.agents/runs/worker/claude/settings.json", '-p', 'x'),
-      ''
+  @Test void namesOnlyTheCommandsWhoseDecisionDiffersInCodex() {
+    assert codexNotes('''\
+version: 3
+base: attended
+sets:
+  github: [[gh]]
+  merge:  [[gh, pr, merge]]
+  docker: [[docker, ps]]
+  images: [[docker]]
+  drop:   [[git, reset], [git, clean]]
+  reset:  [[git, reset]]
+runs:
+  attended:
+    allow: [github, docker]
+    deny:  [reset]
+  worker:
+    allow: [github, docker]
+    deny:  [merge, images, drop]
+''') == [
+      "Warning: Codex does not enforce this run's own decisions: deny `gh pr merge`, `docker`, `git clean`. " +
+      BASE_RULES,
     ]
-    assert launch(kitchen, ['--print', 'attended', 'codex']) == [0, 'codex\n', '']
   }
 
-  @Test void aContainedCodexRunDropsASandboxFlagThePolicyOwns() {
-    def kitchen = launchable(fixture('policy.yaml') + '  plain: {}\n')
-    def passed = ['exec', '--json', '--sandbox', 'workspace-write', '-']
-    def tail = [
-      '--dangerously-bypass-hook-trust',
-      '-c',
-      'approval_policy=never',
-      '-c',
-      'sandbox_mode=danger-full-access'
+  @Test void reportsASetOfClaudeRulesApartFromTheDecisionsOfCommands() {
+    assert codexNotes('''\
+version: 3
+base: attended
+sets:
+  build: [[./gradlew]]
+  mcp:   [{claude: "mcp__github__*"}]
+  edit:  [{claude: "Edit"}, {claude: "Write"}]
+  fetch: [{claude: "WebFetch"}]
+  write: [{claude: "Write"}]
+runs:
+  attended:
+    allow: [build, mcp]
+  worker:
+    allow: [build, edit]
+    ask:   [write]
+    deny:  [fetch]
+''') == [
+      'Codex does not enforce these Claude rules: deny `mcp__github__*`, `WebFetch`; ask `Write`; allow `Edit`.',
+      'Codex limits MCP tools with mcp_servers.<id>.disabled_tools in .agents/adapters/codex/config.toml.',
     ]
-
-    assert launch(kitchen, ['--print', 'worker', 'codex'] + passed) ==
-    [0, lines(*(['codex'] + tail + ['exec', '--json', '-'])), '']
-    assert launch(kitchen, ['--print', 'worker', 'codex', '--sandbox=read-only', '-s', 'x', 'a b', '-s'])[1] ==
-    lines(*(['codex'] + tail + ['a b']))
-    assert launch(kitchen, ['--print', 'plain', 'codex'] + passed) ==
-    [0, lines(*(['codex', '--dangerously-bypass-hook-trust'] + passed)), '']
   }
 
-  @Test void refusesUsageAnUnknownRunAndAnOldHarness() {
-    def kitchen = launchable(fixture('policy.yaml'))
+  @Test void leavesNoSetToEachPersonsModeThatTheBaseRunDecidesThroughAnother() {
+    def kitchen = kitchen('''\
+version: 3
+base: attended
+sets:
+  reset: [[git, reset]]
+  hard:  [[git, reset, --hard]]
+  push:  [[git, push]]
+runs:
+  attended:
+    deny:  [reset]
+  worker:
+    deny:  [hard]
+    allow: [push]
+''')
 
-    def (status, output, error) = launch(kitchen, [])
-    assert [status, output] == [2, '']
-    assert error.startsWith('usage: .agents/bin/launch')
-    assert launch(kitchen, ['worker', 'cursor'])[0..1] == [2, '']
-    assert launch(kitchen, ['nope', 'claude']) ==
-    [2, '', 'launch: no run named nope in .agents/permission/policy.yaml\n']
-    assert launch(kitchen, ['worker', 'claude'], [STUB_VERSION: '2.1.9']) ==
-    [3, '', 'launch: claude 2.1.9 is older than 2.1.302\n']
-    assert launch(kitchen, ['worker', 'codex'], [STUB_VERSION: '0.99.0']) ==
-    [3, '', 'launch: codex 0.99.0 is older than 0.171.0\n']
-    ['2.1.302', '2.10.0'].each {
-      assert launch(kitchen, ['--print', 'worker', 'claude'], [STUB_VERSION: it])[0] == 0
-    }
-    assert launch(kitchen, ['worker', 'claude'], [PATH: '/usr/bin:/bin']) ==
-    [3, '', 'launch: claude is not on PATH\n']
+    connect(kitchen).commit()
+
+    assert new File(kitchen, SUMMARY).readLines().contains("  - Sets left to each person's mode: push.")
   }
 
-  @Test void refusesAHarnessWithoutFloorThatIsNotOnPath() {
-    def kitchen = launchable(fixture('policy.yaml') + '  plain: {}\n')
+  @Test void summarisesTheChoicesInEffectAndNotOnlyTheRunsOwn() {
+    def kitchen = kitchen('''\
+version: 3
+base: attended
+runs:
+  attended:
+    approvals: none
+    contain: harness
+    network: on
+  plain: {}
+  offline:
+    contain: harness
+    network: off
+  contained:
+    contain: harness
+  external:
+    approvals: auto
+    contain: external
+''')
+    def docker = "  - Warning: Codex's sandbox with network on reaches a local Docker socket."
+    def domains = "  - Note: Antigravity's sandbox has no blanket network switch; " +
+        'allow domains with read_url(<domain>) rules.'
+    def off = '  - Note: `network: off` writes no Antigravity setting: its sandbox blocks the network by default.'
 
-    ['attended', 'plain'].each { run ->
-      ['claude', 'codex'].each { harness ->
-        assert [run, launch(kitchen, [run, harness], [PATH: '/usr/bin:/bin'])] ==
-        [run, [3, '', "launch: ${harness} is not on PATH\n".toString()]]
-        assert [run, launch(kitchen, ['--print', run, harness], [PATH: '/usr/bin:/bin'])[0]] == [run, 3]
+    connect(kitchen, ['antigravity', 'claude', 'codex']).commit()
+
+    assert entry(kitchen, 'plain').take(2) == [
+      '- plain: every choice is set.',
+      '  - From the base run: approvals none, contain harness, network on.',
+    ]
+    assert entry(kitchen, 'plain').containsAll([docker, domains])
+    assert entry(kitchen, 'offline').take(2) ==
+    ['- offline: every choice is set.', '  - From the base run: approvals none.']
+    assert entry(kitchen, 'contained').containsAll([docker, domains])
+    assert off in entry(kitchen, 'offline')
+    assert !(off in entry(kitchen, 'external')) && !(off in entry(kitchen, 'plain'))
+    assert entry(kitchen, 'external')[1].startsWith('  - Claude: ')
+    ['offline', 'external'].each {
+      assert !entry(kitchen, it).any {
+        it in [docker, domains]
       }
     }
   }
 
-  @Test void tellsARunWithoutTheHarnessFromAnUnknownRun() {
-    def kitchen = kitchen(fixture('policy.yaml'))
-    assert run(kitchen, ['git', 'init', '-q'])[0] == 0
-    connect(kitchen, ['claude']).commit()
+  @Test void saysWhichChoicesDoNotReachClaude() {
+    def kitchen = kitchen('''\
+version: 3
+base: attended
+runs:
+  attended:
+    approvals: auto
+    contain: harness
+    network: off
+  plain: {}
+  auto:
+    approvals: auto
+    contain: external
+''')
+    def approvals = '  - Warning: `approvals: auto` does not reach Claude here, since a project cannot set auto ' +
+        "mode: the person's own mode decides."
+    def network = "  - Warning: `network` does not reach Claude: the team's `sandbox.network` keys decide what its " +
+        'sandbox reaches.'
 
-    assert launch(kitchen, ['worker', 'codex']) ==
-    [2, '', 'launch: run worker is not connected to codex; it starts with claude\n']
-    assert launch(kitchen, ['attended', 'codex']) ==
-    [2, '', 'launch: run attended is not connected to codex; it starts with claude\n']
-    assert launch(kitchen, ['nope', 'codex']) ==
-    [2, '', 'launch: no run named nope in .agents/permission/policy.yaml\n']
-    assert launch(kitchen, ['--print', 'worker', 'claude'])[0] == 0
+    connect(kitchen).commit()
+
+    ['attended', 'plain'].each { assert entry(kitchen, it).containsAll([approvals, network]) }
+    assert !entry(kitchen, 'auto').any { it.contains('Warning') }
   }
 
-  @Test void buildsAndRemovesACodexHomePerLaunch() {
-    def kitchen = launchable(fixture('policy.yaml'))
-    def person = new File(home(), '.codex')
-    person.mkdirs()
-    new File(person, 'auth.json').text = '{}\n'
-    new File(person, 'config.toml').text = 'model = "o3"\n'
-
-    assert launch(kitchen, ['worker', 'codex', 'exec', 'hi'], [STUB_EXIT: '7', STUB_KEEP: kept().path])[0, 2] ==
-    [7, '']
-
-    def logged = log().readLines()
-    assert logged.drop(1) == WORKER_CODEX + ['exec', 'hi']
-    def used = new File(logged[0])
-    assert used.parentFile == new File(state(), 'cook/codex') && used.name.startsWith('worker.')
-    assert !used.exists()
-    assert link(kept(), 'auth.json') == new File(person, 'auth.json').path
-    assert link(kept(), 'sessions') == new File(person, 'sessions').path
-    assert new File(person, 'sessions').directory
-    def trust = "[projects.\"${kitchen.canonicalPath}\"]\ntrust_level = \"trusted\"\n"
-    assert new File(kept(), 'config.toml').text == "model = \"o3\"\n\n${trust}"
-    assert new File(kept(), 'rules/cook-run.rules').text == new File(kitchen, WORKER_RULES).text
-
-    new File(person, 'config.toml').text = "model = \"o3\"\n\n${trust}"
-    kept().deleteDir()
-    assert launch(kitchen, ['worker', 'codex'], [STUB_KEEP: kept().path])[0] == 0
-    assert new File(kept(), 'config.toml').text == "model = \"o3\"\n\n${trust}"
-    assert new File(state(), 'cook/codex').list() == [] as String[]
+  /** The Codex notes under the run `worker` of `policy`. */
+  private List<String> codexNotes(String policy) {
+    def kitchen = kitchen(policy)
+    connect(kitchen, ['codex']).commit()
+    def notes = entry(kitchen, 'worker').drop(2)
+    notes*.replaceFirst('  - ', '')
   }
 
-  @Test void startsCodexWithoutAnAuthFileAndWarnsAKeyringLoginIsUntested() {
-    def kitchen = launchable(fixture('policy.yaml'))
-
-    assert launch(kitchen, ['worker', 'codex'], [STUB_KEEP: kept().path]) == [0, '', warning()]
-
-    assert !Files.exists(new File(kept(), 'auth.json').toPath(), LinkOption.NOFOLLOW_LINKS)
-    assert link(kept(), 'sessions') == new File(home(), '.codex/sessions').path
-  }
-
-  @Test void trustsTheProjectInTheCodexHomeWhenThePersonDeclinedIt() {
-    def kitchen = launchable(fixture('policy.yaml'), new File(folder.newFolder('a.b+(1)'), 'kitchen'))
-    def person = new File(home(), '.codex')
-    person.mkdirs()
-    def table = "[projects.\"${kitchen.canonicalPath}\"]"
-    def other = '[projects."/elsewhere"]\ntrust_level = "untrusted"\n'
-    new File(person, 'config.toml').text = "model = \"o3\"\n\n${table}\ntrust_level = \"untrusted\"\n\n${other}"
-
-    assert launch(kitchen, ['worker', 'codex'], [STUB_KEEP: kept().path])[0] == 0
-
-    def config = new File(kept(), 'config.toml').text
-    assert config == "model = \"o3\"\n\n${other}\n${table}\ntrust_level = \"trusted\"\n"
-    assert new TomlSlurper().parseText(config).projects ==
-    [(kitchen.canonicalPath): [trust_level: 'trusted'], '/elsewhere': [trust_level: 'untrusted']]
-  }
-
-  @Test void nestsALaunchOnThePersonsHome() {
-    def kitchen = launchable(fixture('policy.yaml'))
-    def person = new File(folder.root, 'person-codex')
-    def outer = new File(folder.root, 'outer-codex')
-    [person, outer].each { it.mkdirs(); new File(it, 'auth.json').text = '{}\n' }
-
-    def more = [COOK_CODEX_BASE: person.path, CODEX_HOME: outer.path, STUB_KEEP: kept().path]
-    assert launch(kitchen, ['worker', 'codex'], more)[0] == 0
-
-    assert link(kept(), 'auth.json') == new File(person, 'auth.json').path
-    assert link(kept(), 'sessions') == new File(person, 'sessions').path
-  }
-
-  @Test void forwardsTerminationToCodexAndRemovesItsHome() {
-    def kitchen = launchable(fixture('policy.yaml'))
-
-    ['TERM', 'INT', 'HUP'].each { signal ->
-      log().delete()
-      def process = start(kitchen, ['worker', 'codex', 'exec', 'hi'], [STUB_SLEEP: '30'])
-
-      try {
-        await(process) { log().exists() }
-        kill(signal, process.pid())
-
-        assertCodexEnded(process, signal)
-      } finally {
-        process.destroyForcibly()
-      }
-    }
-  }
-
-  @Test void forwardsASignalThatArrivesAsSoonAsCodexStarts() {
-    def kitchen = launchable(fixture('policy.yaml'))
-
-    ['TERM', 'INT', 'HUP'].each { signal ->
-      log().delete()
-      // The shell expands PS4 before each command it traces, so the launcher stops at the first one after it has
-      // Codex's process ID.
-      def process = start(kitchen, ['worker', 'codex', 'exec', 'hi'],
-      [PATH: held('hold', 'true'), PS4: '$([ -z "${pid:-}" ] || hold)+ ', STUB_SLEEP: '30'], ['sh', '-x'])
-
-      try {
-        await(process) { reached().exists() && log().exists() }
-        kill(signal, process.pid())
-        release().text = ''
-
-        assertCodexEnded(process, signal)
-      } finally {
-        process.destroyForcibly()
-      }
-    }
-  }
-
-  @Test void exitsWithCodexsCodeWhenCodexEndsAfterASignalInterruptsTheWait() {
-    def kitchen = launchable(fixture('policy.yaml'))
-    def finish = new File(folder.root, 'finish')
-
-    [['TERM', 'INT', 'HUP'], [143, 127]].combinations().each { signal, code ->
-      [log(), finish].each { it.delete() }
-      def process = start(kitchen, ['worker', 'codex', 'exec', 'hi'], [PATH: held('hold', 'true'),
-        STUB_SLEEP: '30', STUB_FINISH: finish.path, STUB_TERM: "${code}".toString()], ['sh', '-c', HOLD_AFTER_WAIT])
-
-      try {
-        await(process) { log().exists() }
-        // Codex has not ended, so the wait returned because a signal interrupted it. A signal that arrives before the
-        // wait does not.
-        await(process) {
-          kill(signal, process.pid())
-          reached().exists()
-        }
-        finish.text = ''
-        def codex = new File("${log().path}.pid").text.trim() as long
-        await(process) { !ProcessHandle.of(codex).present }
-        release().text = ''
-
-        assertCodexEnded(process, signal, code)
-      } finally {
-        process.destroyForcibly()
-      }
-    }
-  }
-
-  @Test void startsNoCodexAndRemovesItsHomeWhenASignalArrivesWhileTheHomeIsBuilt() {
-    def kitchen = launchable(fixture('policy.yaml'))
-    // A launcher that starts Codex after all goes on only once Codex has logged that it ran. POSIX replaces `!` in PS4
-    // with a history number, so the condition has none.
-    def trace = '$([ -z "${pid:-}" ] || while [ -d "$HOME" ]; do [ -e "$STUB_LOG" ] && break; sleep 0.02; done)+ '
-
-    [['mktemp', 'cp'], [false, true]].combinations().each { utility, group ->
-      def process = start(kitchen, ['worker', 'codex'], [PATH: held(utility), PS4: trace], ['sh', '-x'])
-
-      try {
-        await(process) { reached().exists() }
-        kill('TERM', process.pid(), *(group ? [heldPid()] : []))
-        release().text = ''
-
-        assert process.waitFor(5, TimeUnit.SECONDS)
-        assert [utility, group, process.exitValue()] == [utility, group, 143]
-        assert !log().exists()
-        assert homes() == []
-      } finally {
-        process.destroyForcibly()
-      }
-    }
-  }
-
-  @Test void removesTheCodexHomeWhenItCannotBeBuilt() {
-    def kitchen = launchable(fixture('policy.yaml'))
-
-    assert launch(kitchen, ['worker', 'codex'], [PATH: shim('cp', 'exit 9')])[0] == 9
-
-    assert !log().exists()
-    assert homes() == []
-  }
-
-  @Test void startsNoCodexWhenItsShellMissesTheForwardedSignal() {
-    def kitchen = launchable(fixture('policy.yaml'))
-    // Held at the second step after the marker file exists: the forwarding trap is set and Codex's shell not started.
-    def hold = '$(if [ -e "${home:-}.stop" ]; then if [ -e "$HOME/trap" ]; then hold; fi; : >"$HOME/trap"; fi)+ '
-    def process = start(kitchen, ['worker', 'codex'], [PATH: held('hold', 'true'), PS4: hold],
-    ['sh', '-x', '-c', IGNORE_KILL])
-
-    try {
-      await(process) { reached().exists() }
-      kill('TERM', process.pid())
-      release().text = ''
-
-      assert process.waitFor(5, TimeUnit.SECONDS)
-      assert process.errorStream.text.contains('echo stop')
-      assert process.exitValue() == 143
-      assert !log().exists()
-      assert homes() == []
-    } finally {
-      process.destroyForcibly()
-    }
-  }
-
-  @Test void followsNoLinkCodexPutsInPlaceOfTheStopMarker() {
-    def kitchen = launchable(fixture('policy.yaml'))
-    def person = new File(home(), '.codex')
-    def auth = new File(person, 'auth.json')
-    person.mkdirs()
-    auth.text = '{}\n'
-
-    [['TERM', 'INT', 'HUP'], [auth, person]].combinations().each { signal, target ->
-      log().delete()
-      def process = start(kitchen, ['worker', 'codex'], [STUB_SLEEP: '30'])
-
-      try {
-        await(process) { log().exists() }
-        def marker = new File("${log().readLines()[0]}.stop").toPath()
-        Files.deleteIfExists(marker)
-        Files.createSymbolicLink(marker, target.toPath())
-        kill(signal, process.pid())
-
-        assertCodexEnded(process, signal)
-        assert auth.text == '{}\n'
-        assert person.list().sort() == ['auth.json', 'sessions']
-      } finally {
-        process.destroyForcibly()
-      }
-    }
-  }
-
-  @Test void keepsCodexsExitCodeAndRemovesItsHomeWhenASignalArrivesAfterCodexExits() {
-    def kitchen = launchable(fixture('policy.yaml'))
-
-    [false, true].each { group ->
-      def process = start(kitchen, ['worker', 'codex'], [PATH: held('rm'), STUB_EXIT: '5'], ['sh', '-x'])
-
-      try {
-        await(process) { reached().exists() }
-        kill('TERM', process.pid(), *(group ? [heldPid()] : []))
-        release().text = ''
-
-        assert process.waitFor(5, TimeUnit.SECONDS)
-        assert [group, process.exitValue()] == [group, 5]
-        assert homes() == []
-        assert !process.errorStream.text.contains('kill -TERM')
-      } finally {
-        process.destroyForcibly()
-      }
-    }
-  }
-
-  @Test void keepsCodexsExitCodeWhenItsHomeCannotBeRemoved() {
-    def kitchen = launchable(fixture('policy.yaml'))
-    // Stands in for a Codex whose child still writes into the home as it exits: leaves a file rm -rf cannot remove.
-    def bin = new File(folder.root, 'stuck')
-    bin.mkdirs()
-    def codex = new File(bin, 'codex')
-    codex.text = '''#!/bin/sh
-if [ "${1:-}" = --version ]; then echo "stub ${STUB_VERSION}"; exit 0; fi
-mkdir "$CODEX_HOME/stuck" && : >"$CODEX_HOME/stuck/file" && chmod 500 "$CODEX_HOME/stuck"
-exit 7
-'''
-    assert codex.setExecutable(true)
-    def path = "${bin.canonicalPath}:${stubs()}:${System.getenv('PATH')}".toString()
-
-    try {
-      def launched = launch(kitchen, ['worker', 'codex'], [PATH: path])
-
-      assert launched[0] == 7
-      assert !launched[2].contains('rm')
-    } finally {
-      new File(state(), 'cook/codex').eachDirRecurse { it.setWritable(true) }
-    }
-  }
-
-  @Test void printsTheSameCommandFromALinkedWorktreeAndAPathWithASpace() {
-    def kitchen = launchable(fixture('policy.yaml'), new File(folder.newFolder('a b'), 'kitchen'))
-    def git = { List<String> command -> assert run(kitchen, ['git'] + command)[0] == 0 }
-    git(['add', '-A'])
-    git(['commit', '-q', '-m', 'layout'])
-    git(['worktree', 'add', '-q', '-b', 'wt', 'wt one'])
-    def worktree = new File(kitchen, 'wt one')
-    def settings = { File top -> "${top.canonicalPath}/.agents/runs/worker/claude/settings.json".toString() }
-
-    def printed = { File top -> launch(top, ['--print', 'worker', 'claude']) }
-    def claude = ['claude', '--permission-mode', 'dontAsk', '--settings']
-    assert printed(kitchen) == [0, lines(*claude, settings(kitchen)), '']
-    assert printed(worktree) == [0, lines(*claude, settings(worktree)), '']
-
-    assert launch(worktree, ['worker', 'codex'], [STUB_KEEP: kept().path])[0] == 0
-    assert new File(kept(), 'config.toml').text ==
-    "\n[projects.\"${kitchen.canonicalPath}\"]\ntrust_level = \"trusted\"\n"
-    assert new File(kept(), 'rules/cook-run.rules').text == new File(worktree, WORKER_RULES).text
-  }
-
-  @Test void sweepsCodexHomesOlderThanSevenDays() {
-    def kitchen = launchable(fixture('policy.yaml'))
-    def homes = new File(state(), 'cook/codex')
-    def day = TimeUnit.DAYS.toMillis(1)
-    def old = new File(homes, 'worker.old8')
-    def recent = new File(homes, 'worker.new6')
-    [(old): 8, (recent): 6].each { directory, days ->
-      directory.mkdirs()
-      assert directory.setLastModified(System.currentTimeMillis() - days * day)
-    }
-
-    assert launch(kitchen, ['worker', 'codex'])[0] == 0
-
-    assert !old.exists()
-    assert recent.exists()
-  }
-
-  @Test void sweepsNoOldCodexHomeWhoseLauncherStillRuns() {
-    def kitchen = launchable(fixture('policy.yaml'))
-    def busy = new File(state(), 'cook/codex/worker.busy')
-    busy.mkdirs()
-    def live = start(kitchen, ['worker', 'codex'], [STUB_SLEEP: '30'])
-
-    try {
-      new File(busy, 'launcher.pid').text = "${live.pid()}\n"
-      assert busy.setLastModified(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(8))
-
-      assert launch(kitchen, ['worker', 'codex'])[0] == 0
-
-      assert busy.exists()
-    } finally {
-      live.destroy()
-      live.waitFor()
-    }
-  }
-
-  @Test void printsTheCommandWithoutBuildingACodexHome() {
-    def kitchen = launchable(fixture('policy.yaml'))
-    def old = new File(state(), 'cook/codex/worker.old8')
-    old.mkdirs()
-    assert old.setLastModified(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(8))
-
-    assert launch(kitchen, ['--print', 'worker', 'codex'])[0, 2] == [0, '']
-
-    assert new File(state(), 'cook/codex').list() as List == ['worker.old8']
-  }
-
-  @Test void refusesACodexRunWhoseOverlayRulesAreMissing() {
-    def kitchen = launchable(fixture('policy.yaml'))
-    def rules = new File(kitchen, WORKER_RULES)
-    assert rules.delete()
-
-    assert launch(kitchen, ['worker', 'codex']) ==
-    [2, '', "launch: ${rules.canonicalPath} is missing; cook io.github.lmarqs.cookbook:agents#connect again\n"]
-    assert !log().exists()
-  }
-
-  @Test void keepsThePersonsCodexRulesAndInstructionsInTheRunsHome() {
-    def kitchen = launchable(fixture('policy.yaml'))
-    def person = new File(home(), '.codex')
-    new File(person, 'rules').mkdirs()
-    new File(person, 'skills').mkdirs()
-    new File(person, 'rules/default.rules').text = 'prefix_rule(pattern = ["rm", "-rf"], decision = "forbidden")\n'
-    new File(person, 'AGENTS.md').text = '# Mine\n'
-
-    assert launch(kitchen, ['worker', 'codex'], [STUB_KEEP: kept().path])[0] == 0
-
-    assert link(kept(), 'rules/default.rules') == new File(person, 'rules/default.rules').path
-    assert link(kept(), 'AGENTS.md') == new File(person, 'AGENTS.md').path
-    assert link(kept(), 'skills') == new File(person, 'skills').path
-    assert !new File(kept(), 'prompts').exists()
-    assert new File(kept(), 'rules').list() as Set == ['cook-run.rules', 'default.rules'] as Set
-  }
-
-  @Test void answersAVersionCheckWithEachConnectedHarnesssVersion() {
-    def kitchen = launchable(fixture('policy.yaml'))
-
-    assert launch(kitchen, ['--version']) == [0, 'stub 9.9.9\nstub 9.9.9\n', '']
-    assert launch(kitchen, ['--version'], [PATH: '/usr/bin:/bin'])[0] != 0
-  }
-
-  private File launchable(String policy, File directory = folder.newFolder()) {
-    def kitchen = kitchen(policy, directory)
-    assert run(kitchen, ['git', 'init', '-q'])[0] == 0
-    connect(kitchen, ['claude', 'codex']).commit()
-    kitchen
-  }
-
-  /** What the launcher writes when the person's Codex home holds no `auth.json`. */
-  private String warning() {
-    def base = new File(home(), '.codex').path
-    "launch: ${base} has no auth.json; a keyring login is untested for launched Codex runs, so set " +
-        "cli_auth_credentials_store = \"file\" in ${base}/config.toml and log in again\n"
-  }
-
-  private File home() {
-    new File(folder.root, 'home').canonicalFile
-  }
-
-  private File state() {
-    new File(folder.root, 'state').canonicalFile
-  }
-
-  private File log() {
-    new File(folder.root, 'stub.log').canonicalFile
-  }
-
-  private File kept() {
-    new File(folder.root, 'kept').canonicalFile
+  /** The lines of `run` in `.agents/runs/README.md`. */
+  private static List<String> entry(File kitchen, String run) {
+    def lines = new File(kitchen, SUMMARY).readLines()
+    def start = lines.findIndexOf { it ==~ /- ${run}( \(base\))?: .*/ }
+    [lines[start]] + lines.drop(start + 1).takeWhile { it.startsWith('  - ') }
   }
 
   private static String link(File directory, String name) {
     Files.readSymbolicLink(new File(directory, name).toPath()).toString()
   }
 
-  private static String lines(Object... values) {
-    values.collect { "${it}\n" }.join('')
-  }
-
-  /** Runs `.agents/bin/launch` in `directory`; returns its exit code, standard output and standard error. */
-  private List launch(File directory, List<String> arguments, Map<String, String> more = [:]) {
-    def process = start(directory, arguments, more)
-    def output = new StringBuilder()
-    def error = new StringBuilder()
-    process.waitForProcessOutput(output, error)
-    [process.exitValue(), output.toString(), error.toString()]
-  }
-
-  /** Asserts that the launcher ends with `code` once Codex got the signal, and that the Codex home is removed. */
-  private void assertCodexEnded(Process process, String signal, int code = 143) {
-    assert process.waitFor(5, TimeUnit.SECONDS) : "${signal}: the launcher is still running"
-    assert [signal, process.exitValue()] == [signal, code]
-    def logged = log().readLines()
-    assert [signal, logged[-1]] == [signal, 'term']
-    assert !new File(logged[0]).exists()
-    assert homes() == []
-  }
-
-  private static void await(Process process, Closure<Boolean> condition) {
-    def deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
-
-    while (!condition() && System.nanoTime() < deadline && process.alive) {
-      Thread.sleep(20)
+  /** The command `.agents/runs/README.md` gives for each run on `harness`, by run name. */
+  private static Map<String, String> commands(File kitchen, String harness) {
+    def run = null
+    new File(kitchen, SUMMARY).readLines().inject([:]) { found, line ->
+      def entry = line =~ /^- ([a-z0-9-]+)/
+      def command = line =~ /^  - ${harness}: `(.+)`$/
+      run = entry ? entry.group(1) : run
+      command ? found + [(run): command.group(1)] : found
     }
-
-    assert condition()
-  }
-
-  private static void kill(String signal, long... pids) {
-    assert (['kill', "-${signal}"] + pids.collect { "${it}" }).execute().waitFor() == 0
-  }
-
-  /**
-   * A `PATH` on which `utility` first writes its process ID to `reached()` and waits for `release()`, then runs
-   * `command`. The wait also ends once the test's folder is deleted, so a failed test leaves no process.
-   */
-  private String held(String utility, String command = utility) {
-    [reached(), release()].each { it.delete() }
-    shim(utility, """\
-echo "\$\$" >'${reached().path}.tmp'
-mv '${reached().path}.tmp' '${reached().path}'
-while [ ! -e '${release().path}' ] && [ -e '${reached().path}' ]; do sleep 0.02; done
-PATH=\${PATH#*:}
-exec ${command} "\$@"
-""")
-  }
-
-  private String shim(String utility, String script) {
-    def bin = new File(folder.root, "shim-${utility}")
-    bin.mkdirs()
-    def file = new File(bin, utility)
-    file.text = "#!/bin/sh\n${script}\n"
-    assert file.setExecutable(true)
-    "${bin.canonicalPath}:${stubs()}:${System.getenv('PATH')}".toString()
-  }
-
-  private File reached() {
-    new File(folder.root.canonicalFile, 'held.reached')
-  }
-
-  private File release() {
-    new File(folder.root.canonicalFile, 'held.release')
-  }
-
-  private long heldPid() {
-    reached().text.trim() as long
-  }
-
-  private List<String> homes() {
-    new File(state(), 'cook/codex').list() as List
-  }
-
-  /**
-   * Starts the launcher with the stubs first on `PATH`, `HOME` and `XDG_STATE_HOME` in the temporary folder, and no
-   * global or system Git configuration. `shell` runs it, or its own `#!` line without one.
-   */
-  private Process start(File directory, List<String> arguments, Map<String, String> more,
-      List<String> shell = []) {
-    def builder = new ProcessBuilder(shell + ['.agents/bin/launch'] + arguments).directory(directory)
-    builder.environment().with {
-      remove('CODEX_HOME')
-      remove('COOK_CODEX_BASE')
-      putAll([PATH: "${stubs()}:${System.getenv('PATH')}".toString(), HOME: home().path, XDG_STATE_HOME: state().path,
-        GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', STUB_LOG: log().path, STUB_VERSION: '9.9.9'])
-      putAll(more)
-    }
-    home().mkdirs()
-    builder.start()
-  }
-
-  private String stubs() {
-    def bin = new File(folder.root, 'stubs')
-    ['claude', 'codex'].each {
-      def stub = new File(bin, it)
-
-      if (!stub.exists()) {
-        bin.mkdirs()
-        stub.text = STUB
-        assert stub.setExecutable(true)
-      }
-    }
-    bin.canonicalPath
-  }
-
-  /** Runs a command in `directory` with no global or system Git configuration; returns its exit code and output. */
-  private static List run(File directory, List<String> command) {
-    def environment = (System.getenv() + [GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1',
-      GIT_AUTHOR_NAME: 'Cook', GIT_AUTHOR_EMAIL: 'cook@example.com', GIT_COMMITTER_NAME: 'Cook',
-      GIT_COMMITTER_EMAIL: 'cook@example.com']).collect { name, value -> "${name}=${value}" }
-    def process = command.execute(environment, directory)
-    def output = process.text
-    [process.waitFor(), output]
   }
 
   private static Proposal connect(File kitchen, List<String> harnesses = ['claude']) {
@@ -1109,43 +672,7 @@ exec ${command} "\$@"
 
   private File kitchen(String policy, File kitchen = folder.newFolder()) {
     kitchen.mkdirs()
-    publishDirectory(kitchen, 'agents', [
-      'LaunchCheck.groovy': '''package io.github.lmarqs.cookbook.agents
-
-@Ingredient
-class LaunchCheck {
-  Policy policy
-  Claude claude
-  Codex codex
-  @File(path = 'LAUNCH.txt')
-  String lines() {
-    render(claude)
-  }
-  @File(path = 'CODEX-LAUNCH.txt')
-  String codexLines() {
-    render(codex)
-  }
-  private String render(Harness harness) {
-    if (!policy) return null
-    policy.runs.values().collect { run -> "${run.name}:\\n" + harness.launch(run, policy).join('\\n') }.join('\\n') +
-        '\\n'
-  }
-}
-''',
-      'launch-check.groovy': '''@help('Prints the Claude and Codex launch lines of each run.')
-import io.github.lmarqs.cookbook.agents.Agents
-import io.github.lmarqs.cookbook.agents.Claude
-import io.github.lmarqs.cookbook.agents.Codex
-import io.github.lmarqs.cookbook.agents.LaunchCheck
-@ingredient(Agents) def agents
-@ingredient(Claude) def claude
-@ingredient(Codex) def codex
-@ingredient(LaunchCheck) def check
-check.policy = agents.policy()
-check.claude = claude
-check.codex = codex
-''',
-    ])
+    publishDirectory(kitchen, 'agents')
     def file = new File(kitchen, '.agents/permission/policy.yaml')
     file.parentFile.mkdirs()
     file.text = policy

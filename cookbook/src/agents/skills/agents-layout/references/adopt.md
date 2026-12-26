@@ -80,7 +80,6 @@ before                     after
                              .agents/permission/policy.yaml
                              .agents/adapters/claude/settings.json
                              .agents/adapters/codex/hooks.json
-                             .agents/bin/launch
                              .agents/runs/README.md
                              .agents/skills/agents-layout/
                              .agents/hooks/  memory/
@@ -305,10 +304,10 @@ holds the same ideas, so the move is mostly mechanical. This belongs to step 6.
    | A list of MCP or other tool patterns appended to Claude's allows | `claude:` entries in a set the run allows |
    | Allows for one kind of run only | A set that run allows and the base run leaves out |
 
-2. Each run now reaches both harnesses: Codex gets a run's rules through `.agents/bin/launch <run> codex`, which
-   builds a Codex home for the launch ([codex.md](codex.md#runs-and-the-launchers-codex-home)). A renderer that wrote
-   worker denies into the shared Codex rules because Codex ran only as a worker moves them into the worker's run, and
-   the loop runner starts its workers through the launcher.
+2. A run's own rules reach Claude and Antigravity, and not Codex, which enforces the base run's rules alone
+   ([policy.md](policy.md#codex-and-a-runs-own-rules)). A renderer that wrote worker denies into the shared Codex rules
+   because Codex ran only as a worker keeps them in the base run while they must hold in Codex, or the team contains the
+   worker instead. The loop runner starts its workers with the run's command from `.agents/runs/README.md`.
 3. Find the code, tests, docs and CI steps that run the renderer or name its outputs:
 
    ```sh
