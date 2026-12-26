@@ -190,17 +190,18 @@ the run, the choice or the rules, until the recipe is cooked again.
   where no socket is reachable.
 - A `--sandbox` or `-s` added to a Codex command replaces the sandbox the run's `contain` sets, and a loop runner may
   add one by default: configure the runner without it.
-- Plain `agy` does not load `.agents/adapters/antigravity/settings.json`: start it as `agy --settings
-  .agents/adapters/antigravity/settings.json` so the policy applies. Antigravity also skips `{claude: "..."}` rules
-  and has no blanket sandbox network toggle for `network: on`.
+- Plain `agy` does not load `.agents/adapters/antigravity/settings.json`: start it as
+  `agy --settings .agents/adapters/antigravity/settings.json` so the policy applies. Antigravity also skips
+  `{claude: "..."}` rules and has no blanket sandbox network toggle for `network: on`.
 - With `core.symlinks` off, as is common on Windows, Git checks the links out as text files.
 
 The `agents-layout` skill's `references/investigate.md` lists more symptoms, with their checks and fixes.
 ''')
-@yield(''' Read `.agents/runs/README.md` for the command that starts each run, what the run leaves to each person or
-the machine, and what a harness does not enforce, and review the rendered permissions against each harness's
-permission model. Edit `.agents/permission/policy.yaml` and cook again to update them; after deleting `.claude/` or
-`.codex/`, cook again to recreate the links.
+@yield('''
+Read `.agents/runs/README.md` for the command that starts each run, what the run leaves to each person or the machine,
+and what a harness does not enforce, and review the rendered permissions against each harness's permission model. Edit
+`.agents/permission/policy.yaml` and cook again to update them; after deleting `.claude/` or `.codex/`, cook again to
+recreate the links.
 ''')
 import io.github.lmarqs.cookbook.agents.Agents
 import io.github.lmarqs.cookbook.agents.Antigravity
