@@ -5,7 +5,9 @@ import thecook.filesystem.Repository
 import thecook.formats.Document
 
 import java.nio.file.Files
+import java.nio.file.InvalidPathException
 import java.nio.file.LinkOption
+import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
 
@@ -27,13 +29,13 @@ final class Draft {
 
   /** The file's text, or a link's target, as the invocation left it so far; `null` when absent. */
   String read(String path) {
-    state(path).content
+    state(path).content?.toString()
   }
 
   /** The target of the symbolic link at `path` as the invocation left it so far; `null` when `path` is not a link. */
   String linkTarget(String path) {
     def current = state(path)
-    current.kind == 'symlink' ? current.content : null
+    current.kind == 'symlink' ? current.content.toString() : null
   }
 
   /** `file`, `symlink` or `directory` as the invocation left `path` so far; `null` when absent. */
@@ -98,7 +100,7 @@ final class Draft {
   /** Makes `path` a symbolic link to `target`. */
   void link(String path, String target) {
     state(path)
-    after[path] = [exists: true, content: target, kind: 'symlink', mode: null]
+    after[path] = [exists: true, content: Path.of(target), kind: 'symlink', mode: null]
   }
 
   /** Deletes `path` when it exists. */
@@ -178,7 +180,22 @@ final class Draft {
   }
 
   private static String shown(Map state) {
-    state.kind == 'symlink' ? "symbolic link to ${state.content}" : state.content
+    if (state.kind != 'symlink') {
+      return state.content
+    }
+
+    Path target = state.content
+    def text = target.toString()
+    def suffix = text.contains('\uFFFD') && losesTargetBytes(target, text) ? ' (target bytes could not be displayed)' : ''
+    "symbolic link to ${text}${suffix}"
+  }
+
+  private static boolean losesTargetBytes(Path target, String text) {
+    try {
+      target != Path.of(text)
+    } catch (InvalidPathException ignored) {
+      true
+    }
   }
 
   private boolean changed(String path) {
