@@ -14,7 +14,7 @@ with its version.
 | Field | Type | Required | Holds |
 | --- | --- | --- | --- |
 | `version` | `3` | Yes | The schema version this page describes; every other version is refused |
-| `base` | A run name | No | The [base run](#the-base-run): the run the shared configuration every session loads is generated from. Absent: the shared configuration gets no permission keys, plain sessions follow each person's settings, and the policy applies only to launched runs |
+| `base` | A run name | No | The [base run](#the-base-run), used to generate shared configuration. Absent: the shared configuration gets no permission keys, plain sessions follow each person's settings, and the policy applies only to launched runs |
 | `sets` | Map from a set name to a list of [entries](#entries) | No | Which commands or tools; never what may happen to them |
 | `runs` | Map from a run name to a [run](#runs) | No | Each kind of agent session, and what it decides for each set |
 
@@ -93,7 +93,7 @@ inside its sandbox. A team that wants Claude's classifier to decide unlisted com
 
 ## What each field renders
 
-For the base run, Cook writes keys into the shared files every session loads. For any other run, it writes an overlay
+For the base run, Cook writes keys into the shared files under `.agents/adapters/`. For any other run, it writes an overlay
 under `.agents/runs/<run>/` and the run's case in `.agents/bin/launch`.
 
 | Field | Claude, base | Claude, other run | Codex, base | Codex, other run | Antigravity, base / other run |
@@ -113,9 +113,9 @@ base. [The launcher](#the-launcher) adds the flags.
 
 ## The base run
 
-`base` only says which run the shared configuration is generated from. Both harnesses load that configuration in
-every session, launched runs included, so a launched run always runs on the base plus its overlay. Both take the
-strictest decision across the layers, deny over ask over allow, so Cook renders each overlay against the base:
+Claude and trusted Codex sessions load the base run from project settings. Launched runs add their overlays, and
+Claude and Codex take the strictest decision across layers, deny over ask over allow. The table shows what Cook
+renders into those overlays.
 
 | The base run says | The run says | The overlay gets | In the run |
 | --- | --- | --- | --- |
@@ -133,10 +133,12 @@ set the base run leaves out gets the run's own decision, `allow` included: the e
 and `packages`, which the base leaves out. Review each run's `allow` list on its own, not only the base's. A set a run
 must allow while plain sessions ask about it stays out of the base run: each person's mode decides it there.
 
-A choice the run sets overrides the base through its flags or overlay settings; a choice it leaves out keeps the base
-run's value, or each person's when the base run sets none.
+Antigravity's launcher passes one `--settings` file when there are settings to apply. For the base run it passes the
+adapter file. For other runs Cook writes the full effective settings, including decisions the run shares with the
+base and denies for sets it leaves out that the base lists.
 
-Without a base, every overlay holds the run's own decisions as written, since nothing loads beneath it.
+A choice the run sets overrides the base. An omitted choice keeps the base value or follows personal settings if
+the base leaves it out. Without a base, each run renders its own decisions as written.
 
 ## The launcher
 
@@ -220,7 +222,7 @@ Cook stops before writing anything and names the field. Each message below start
 
 | Written | Cook prints | Instead |
 | --- | --- | --- |
-| `version: 2` | `version must be 3; rewrite a version 2 policy as the agents-layout skill's references/policy.md says` | [Rewrite it by hand](#rewriting-a-version-2-policy-by-hand) |
+| `version: 2` | `version must be 3. To rewrite a version 2 policy, see https://github.com/lmarqs/the-cook/blob/main/cookbook/src/agents/skills/agents-layout/references/policy.md` | [Rewrite it by hand](#rewriting-a-version-2-policy-by-hand) |
 | `roles: {}` | `unknown field [roles]` | A run |
 | `base: desk`, with no run `desk` | `base: no run named desk` | A run name, or no `base` |
 | `sets: {Git: [[git]]}` | `sets: Git is not a set name; use lower-case letters, digits and hyphens, starting with a letter` | `git` |

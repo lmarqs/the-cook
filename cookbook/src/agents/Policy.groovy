@@ -39,7 +39,8 @@ class Policy {
     }
 
     if (data.version != 3) {
-      fail("version must be 3; rewrite a version 2 policy as the agents-layout skill's references/policy.md says")
+      fail('version must be 3. To rewrite a version 2 policy, see ' +
+          'https://github.com/lmarqs/the-cook/blob/main/cookbook/src/agents/skills/agents-layout/references/policy.md')
     }
 
     def unknown = data.keySet() - ['version', 'base', 'sets', 'runs']
