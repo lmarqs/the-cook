@@ -69,6 +69,17 @@ wait() {
 . "$0"
 '''
 
+  // Runs the launcher, `$0`, with a `kill` that does nothing, as when Codex's shell discards the signal. The signal
+  // handler's `echo` resets PS4: in bash 3.2, a PS4 that runs commands makes an assignment after a false test fail.
+  private static final String IGNORE_KILL = '''\
+kill() { :; }
+echo() {
+  if [ "$1" = stop ]; then PS4='+ '; fi
+  command echo "$@"
+}
+. "$0"
+'''
+
   @Rule public TemporaryFolder folder = new TemporaryFolder()
 
   @Test void rendersTheBaseRunAndAnOverlayForClaude() {
@@ -709,8 +720,9 @@ No base: plain sessions follow each person's settings; the policy applies only t
 
   @Test void startsNoCodexAndRemovesItsHomeWhenASignalArrivesWhileTheHomeIsBuilt() {
     def kitchen = launchable(fixture('policy.yaml'))
-    // A launcher that starts Codex after all goes on only once Codex has logged that it ran.
-    def trace = '$([ -z "${pid:-}" ] || while [ ! -e "$STUB_LOG" ] && [ -d "$HOME" ]; do sleep 0.02; done)+ '
+    // A launcher that starts Codex after all goes on only once Codex has logged that it ran. POSIX replaces `!` in PS4
+    // with a history number, so the condition has none.
+    def trace = '$([ -z "${pid:-}" ] || while [ -d "$HOME" ]; do [ -e "$STUB_LOG" ] && break; sleep 0.02; done)+ '
 
     [['mktemp', 'cp'], [false, true]].combinations().each { utility, group ->
       def process = start(kitchen, ['worker', 'codex'], [PATH: held(utility), PS4: trace], ['sh', '-x'])
@@ -739,22 +751,52 @@ No base: plain sessions follow each person's settings; the policy applies only t
     assert homes() == []
   }
 
-  @Test void writesThroughNoLinkCodexLeavesInItsHomeWhenASignalArrives() {
+  @Test void startsNoCodexWhenItsShellMissesTheForwardedSignal() {
     def kitchen = launchable(fixture('policy.yaml'))
-    def auth = new File(home(), '.codex/auth.json')
-    auth.parentFile.mkdirs()
-    auth.text = '{}\n'
-    def process = start(kitchen, ['worker', 'codex'], [STUB_SLEEP: '30'])
+    // Held at the second step after the marker file exists: the forwarding trap is set and Codex's shell not started.
+    def hold = '$(if [ -e "${home:-}.stop" ]; then if [ -e "$HOME/trap" ]; then hold; fi; : >"$HOME/trap"; fi)+ '
+    def process = start(kitchen, ['worker', 'codex'], [PATH: held('hold', 'true'), PS4: hold],
+    ['sh', '-x', '-c', IGNORE_KILL])
 
     try {
-      await(process) { log().exists() }
-      Files.createSymbolicLink(new File(log().readLines()[0], 'stopping').toPath(), auth.toPath())
+      await(process) { reached().exists() }
       kill('TERM', process.pid())
+      release().text = ''
 
-      assertCodexEnded(process, 'TERM')
-      assert auth.text == '{}\n'
+      assert process.waitFor(5, TimeUnit.SECONDS)
+      assert process.errorStream.text.contains('echo stop')
+      assert process.exitValue() == 143
+      assert !log().exists()
+      assert homes() == []
     } finally {
       process.destroyForcibly()
+    }
+  }
+
+  @Test void followsNoLinkCodexPutsInPlaceOfTheStopMarker() {
+    def kitchen = launchable(fixture('policy.yaml'))
+    def person = new File(home(), '.codex')
+    def auth = new File(person, 'auth.json')
+    person.mkdirs()
+    auth.text = '{}\n'
+
+    [['TERM', 'INT', 'HUP'], [auth, person]].combinations().each { signal, target ->
+      log().delete()
+      def process = start(kitchen, ['worker', 'codex'], [STUB_SLEEP: '30'])
+
+      try {
+        await(process) { log().exists() }
+        def marker = new File("${log().readLines()[0]}.stop").toPath()
+        Files.deleteIfExists(marker)
+        Files.createSymbolicLink(marker, target.toPath())
+        kill(signal, process.pid())
+
+        assertCodexEnded(process, signal)
+        assert auth.text == '{}\n'
+        assert person.list().sort() == ['auth.json', 'sessions']
+      } finally {
+        process.destroyForcibly()
+      }
     }
   }
 

@@ -36,12 +36,13 @@ remove_home() {
   [ -z "$home" ] || rm -rf "$home" "$home.stop" 2>/dev/null || :
 }
 
-# Ends Codex on any signal with TERM, as a background job ignores INT. The file stops a Codex whose shell has not
-# started it yet: that shell discards a signal it gets before it resets the launcher's traps. It is outside the home,
-# so that no link Codex leaves there redirects the write.
+# Ends Codex on any signal with TERM, as a background job ignores INT. The marker stops a Codex whose shell has not
+# started it yet: that shell discards a signal it gets before it resets the launcher's traps. The marker is written
+# through a descriptor opened before Codex runs, because Codex could put a link at its path. Only builtins run here:
+# dash forgets a status wait has returned once another process starts.
 stop_codex() {
   stopping=1
-  true 2>/dev/null >"$home.stop" || :
+  echo stop 2>/dev/null >&4 || :
   [ -z "$pid" ] || kill -TERM "$pid" 2>/dev/null || :
 }
 
@@ -112,9 +113,10 @@ run_codex() {
   # bash started as sh forgets a status once wait has returned it; the loop below may ask again.
   if (set +o posix) 2>/dev/null; then set +o posix; fi
   pid='' stopping=''
+  exec 4>"$home.stop"
   trap stop_codex TERM INT HUP
   exec 3<&0                          # a background job's stdin is /dev/null otherwise
-  ( [ ! -e "$home.stop" ] || exit 143; exec codex "$@" ) <&3 3<&- &
+  ( [ ! -s "$home.stop" ] || exit 143; exec codex "$@" ) <&3 3<&- 4>&- &
   pid=$!
   [ -z "$stopping" ] || stop_codex
   while :; do
