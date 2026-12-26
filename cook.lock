@@ -37,7 +37,7 @@ recipes:
     owns: {}
   - name: "io.github.lmarqs.cookbook:beads#tracker"
     source: "io.github.lmarqs.cookbook:beads:0.0.0#tracker"
-    sha256: "1c7487d33dcc702e07de0e230592bfb521661b1db3bd8b1aa1c39fa8b125a262"
+    sha256: "5f86f2f4181e083ff2fa633c48942b4cbbc6597d66fbcca0a981bc82ceca09c2"
     arguments:
       "instructions": [".agents/skills/beads/SKILL.md"]
     owns:
@@ -59,7 +59,7 @@ recipes:
           path: ["no-git-ops"]
   - name: "io.github.lmarqs.cookbook:beads#viewer"
     source: "io.github.lmarqs.cookbook:beads:0.0.0#viewer"
-    sha256: "1c7487d33dcc702e07de0e230592bfb521661b1db3bd8b1aa1c39fa8b125a262"
+    sha256: "5f86f2f4181e083ff2fa633c48942b4cbbc6597d66fbcca0a981bc82ceca09c2"
     arguments:
       "instructions": [".agents/skills/beads/SKILL.md"]
     owns:

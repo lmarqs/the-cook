@@ -81,11 +81,6 @@ defaults:
     values:
       description: Describes the hello cookbook artifact, the first recipes to cook, one for people and one that teaches coding agents Cook.
   - scope:
-      path: cookbook/src/ralph/README.md
-    values:
-      search_title: Run coding agents unattended with ralph-tui
-      description: Describes the ralph cookbook artifact, which sets up ralph-tui to run coding agents unattended in a worktree of their own.
-  - scope:
       path: core/README.md
     values:
       description: Describes how the core, thecook.cookbook, cooks recipes named by coordinates or by a Groovy path in the kitchen.

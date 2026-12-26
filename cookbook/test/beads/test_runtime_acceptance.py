@@ -11,7 +11,6 @@ class PinnedVersionTest(unittest.TestCase):
             ("bd", "bd version 1.3.1 (Homebrew)\n", "1.3.1"),
             ("bd", "bd version 1.3.1\n", "1.3.1"),
             ("bv", "bv v0.25.2\n", "0.25.2"),
-            ("ralph-tui", "ralph-tui 0.12.0\n", "0.12.0"),
         ]
         for tool, output, expected in cases:
             with self.subTest(tool=tool, output=output):
@@ -21,13 +20,10 @@ class PinnedVersionTest(unittest.TestCase):
         cases = [
             ("bd", "bd version 1.3.10 (Homebrew)", "1.3.1"),
             ("bv", "bv v0.25.20", "0.25.2"),
-            ("ralph-tui", "ralph-tui 0.12.00", "0.12.0"),
             ("bd", "bd version 1.3.1-rc.1 (Homebrew)", "1.3.1"),
             ("bv", "bv v0.25.2-beta.1", "0.25.2"),
-            ("ralph-tui", "ralph-tui 0.12.0+unverified", "0.12.0"),
             ("bd", "bd version 9.0.0 (built with 1.3.1)", "1.3.1"),
             ("bv", "other-tool v0.25.2", "0.25.2"),
-            ("ralph-tui", "dependency 0.12.0\nralph-tui 9.0.0", "0.12.0"),
         ]
         for tool, output, expected in cases:
             with self.subTest(tool=tool, output=output):

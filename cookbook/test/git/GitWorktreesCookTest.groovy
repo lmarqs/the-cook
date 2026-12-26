@@ -81,7 +81,7 @@ recipes:
     assert ['git', 'init', '-q', kitchen.path].execute().waitFor() == 0
     cook(kitchen, WORKTREES).commit()
 
-    ['.worktrees/x/a', '.worktrees/ralph/run/AGENTS.md'].each { assert ignored(kitchen, it) }
+    ['.worktrees/x/a', '.worktrees/fix/login/AGENTS.md'].each { assert ignored(kitchen, it) }
     ['.worktrees/README.md', '.worktrees/setup', '.worktrees/teardown'].each { assert !ignored(kitchen, it) }
   }
 
