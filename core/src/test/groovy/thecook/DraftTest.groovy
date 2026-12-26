@@ -1,6 +1,7 @@
 package thecook
 
 import static org.junit.Assert.assertThrows
+import static org.junit.Assume.assumeTrue
 
 import org.junit.Rule
 import org.junit.Test
@@ -9,6 +10,7 @@ import thecook.cookbook.Draft
 
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.nio.file.Path
 import java.nio.file.Paths
 import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
@@ -147,6 +149,50 @@ class DraftTest {
     assert current.text == 'missing'
   }
 
+  @Test void refusesALinkRetargetedToDifferentNonUtf8BytesSinceThePreview() {
+    def kitchen = folder.newFolder()
+    def current = kitchen.toPath().resolve('current')
+    rawLink(current, '\\377')
+    def draft = new Draft(kitchen)
+    assert draft.entries('.') == [current: 'symlink']
+    draft.link('current', 'replacement')
+    def preview = draft.before('current')
+
+    Files.delete(current)
+    rawLink(current, '\\376')
+    def changed = Files.readSymbolicLink(current)
+
+    def failure = assertThrows(IllegalStateException) { draft.commit() }
+
+    assert preview.endsWith(' (target bytes could not be displayed)')
+    assert failure.message == 'Changed since preview: current'
+    assert Files.readSymbolicLink(current) == changed
+  }
+
+  @Test void leavesALinkThatAlreadyPointsToAnAccentedTarget() {
+    def kitchen = folder.newFolder()
+    rawLink(kitchen.toPath().resolve('current'), 'caf\\303\\251')
+    def draft = new Draft(kitchen)
+
+    draft.link('current', 'caf\u00e9')
+
+    assert draft.changes == []
+  }
+
+  @Test void restoresALinksNonUtf8TargetWhenALaterWriteFails() {
+    def kitchen = folder.newFolder()
+    def current = kitchen.toPath().resolve('current')
+    rawLink(current, '\\377')
+    def original = Files.readSymbolicLink(current)
+    def draft = new Draft(kitchen)
+    draft.link('current', 'replacement')
+    draft.link('z', 'a' * 8192)
+
+    assertThrows(IOException) { draft.commit() }
+
+    assert Files.readSymbolicLink(current) == original
+  }
+
   @Test void createsAnAbsentFileAndAnAbsentLink() {
     def kitchen = folder.newFolder()
     def draft = new Draft(kitchen)
@@ -191,5 +237,13 @@ class DraftTest {
 
   private static void permit(File file, String mode) {
     Files.setPosixFilePermissions(file.toPath(), PosixFilePermissions.fromString(mode))
+  }
+
+  private static void rawLink(Path link, String octal) {
+    def process = new ProcessBuilder('sh', '-c',
+        'target=$(printf "$1"); ln -s "$target" "$2" && [ "$(readlink "$2")" = "$target" ]',
+        'sh', octal, link.toString()).redirectErrorStream(true).start()
+    def output = process.inputStream.getText('UTF-8').trim()
+    assumeTrue("File system cannot preserve symlink target bytes ${octal}: ${output}", process.waitFor() == 0)
   }
 }

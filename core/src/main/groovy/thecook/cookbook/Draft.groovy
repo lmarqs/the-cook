@@ -5,7 +5,9 @@ import thecook.filesystem.Repository
 import thecook.formats.Document
 
 import java.nio.file.Files
+import java.nio.file.InvalidPathException
 import java.nio.file.LinkOption
+import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
 
@@ -27,13 +29,13 @@ final class Draft {
 
   /** The file's text, or a link's target, as the invocation left it so far; `null` when absent. */
   String read(String path) {
-    state(path).content
+    state(path).content?.toString()
   }
 
   /** The target of the symbolic link at `path` as the invocation left it so far; `null` when `path` is not a link. */
   String linkTarget(String path) {
     def current = state(path)
-    current.kind == 'symlink' ? current.content : null
+    current.kind == 'symlink' ? current.content.toString() : null
   }
 
   /** `file`, `symlink` or `directory` as the invocation left `path` so far; `null` when absent. */
@@ -98,7 +100,7 @@ final class Draft {
   /** Makes `path` a symbolic link to `target`. */
   void link(String path, String target) {
     state(path)
-    after[path] = [exists: true, content: target, kind: 'symlink', mode: null]
+    after[path] = [exists: true, content: Path.of(target), kind: 'symlink', mode: null]
   }
 
   /** Deletes `path` when it exists. */
@@ -178,7 +180,22 @@ final class Draft {
   }
 
   private static String shown(Map state) {
-    state.kind == 'symlink' ? "symbolic link to ${state.content}" : state.content
+    if (state.kind != 'symlink') {
+      return state.content
+    }
+
+    Path target = state.content
+    def text = target.toString()
+    def lossy = text.contains('\uFFFD') && losesTargetBytes(target, text)
+    "symbolic link to ${text}${lossy ? ' (target bytes could not be displayed)' : ''}"
+  }
+
+  private static boolean losesTargetBytes(Path target, String text) {
+    try {
+      target != Path.of(text)
+    } catch (InvalidPathException ignored) {
+      true
+    }
   }
 
   private boolean changed(String path) {
@@ -186,8 +203,14 @@ final class Draft {
   }
 
   private static boolean differ(Map was, Map now) {
-    was.exists != now.exists || was.content != now.content || was.kind != now.kind ||
+    was.exists != now.exists || was.kind != now.kind || !sameContent(was.content, now.content) ||
         executableChanged(was.mode, now.mode)
+  }
+
+  // Java on macOS decomposes the accents of a path made from text but not of a link's target read from the disk, so
+  // equal text settles it, unless the text holds U+FFFD, which may stand for bytes that were lost.
+  private static boolean sameContent(Object was, Object now) {
+    was == now || was instanceof Path && was.toString() == now.toString() && !was.toString().contains('\uFFFD')
   }
 
   // Git records only the owner's executable bit; the umask of each clone decides the others. A mode is null for a

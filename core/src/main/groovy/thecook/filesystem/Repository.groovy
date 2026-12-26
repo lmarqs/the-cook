@@ -40,7 +40,7 @@ class Repository {
   }
   Map snapshot(File file) {
     if (Files.isSymbolicLink(file.toPath())) {
-      String target = Files.readSymbolicLink(file.toPath()).toString()
+      def target = Files.readSymbolicLink(file.toPath())
       return [exists: true, content: target, mode: null, kind: 'symlink']
     }
 

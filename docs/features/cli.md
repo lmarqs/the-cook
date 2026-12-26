@@ -209,6 +209,9 @@ cook: io.github.lmarqs.cookbook:agents:0.0.0#connect: .codex/config.toml link
     move its contents into .agents/adapters/codex/config.toml, delete it, and cook again
 ```
 
+The diff marks a symbolic link target whose bytes cannot be displayed as text. Cook compares the original target before
+writing and restores it if a later write fails.
+
 ## Batch options and approval
 
 | Option | Used with | Position | Effect |
