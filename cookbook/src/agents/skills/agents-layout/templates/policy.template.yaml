@@ -2,7 +2,8 @@
 # io.github.lmarqs.cookbook:agents#connect renders this file into each harness's settings under .agents/adapters/,
 # into an overlay per run under .agents/runs/, and into .agents/bin/launch, which starts a run:
 # `.agents/bin/launch <run> <claude|codex|antigravity>`. Edit this file, then cook again; .agents/runs/README.md then says what
-# each run leaves to each person or the machine. The agents-layout skill in .agents/skills/ documents every field.
+# each run leaves to each person or the machine. This page documents every field:
+# https://github.com/lmarqs/the-cook/blob/main/cookbook/src/agents/skills/agents-layout/references/policy.md
 
 # The policy format; only version 3 is read.
 version: 3

@@ -34,12 +34,16 @@ class AgentsRunsCookTest {
   private static final List<String> WORKER_CODEX =
   '--dangerously-bypass-hook-trust -c approval_policy=never -c sandbox_mode=danger-full-access'.split(' ')
   // Stands in for claude and codex: prints STUB_VERSION, or logs CODEX_HOME and its arguments, copies the home to
-  // STUB_KEEP before the launcher removes it, waits STUB_SLEEP seconds and exits STUB_EXIT.
+  // STUB_KEEP before the launcher removes it, waits STUB_SLEEP seconds and exits STUB_EXIT. On TERM it logs `term`,
+  // waits for the file STUB_FINISH and exits STUB_TERM.
   private static final String STUB = '''\
 #!/bin/sh
 if [ "${1:-}" = --version ]; then echo "stub ${STUB_VERSION}"; exit 0; fi
 sleeper=
-trap 'if [ -n "$sleeper" ]; then kill "$sleeper"; fi; echo term >>"$STUB_LOG"; exit 143' TERM
+trap 'if [ -n "$sleeper" ]; then kill "$sleeper"; fi; echo term >>"$STUB_LOG"
+  while [ -n "${STUB_FINISH:-}" ] && [ ! -e "$STUB_FINISH" ] && [ -e "$STUB_LOG" ]; do sleep 0.02; done
+  exit "${STUB_TERM:-143}"' TERM
+echo "$$" >"$STUB_LOG.pid"
 if [ -n "${STUB_KEEP:-}" ]; then cp -RP "$CODEX_HOME" "$STUB_KEEP"; fi
 { printf '%s\\n' "${CODEX_HOME:-}"; printf '%s\\n' "$@"; } >"$STUB_LOG.tmp"
 mv "$STUB_LOG.tmp" "$STUB_LOG"
@@ -49,6 +53,31 @@ if [ -n "${STUB_SLEEP:-}" ]; then
   wait "$sleeper"
 fi
 exit "${STUB_EXIT:-0}"
+'''
+
+  // Runs the launcher, `$0`, with a `wait` that runs `hold` before it returns. In bash 3.2, `set -e`
+  // ends the script when `command` fails, even before `||`.
+  private static final String HOLD_AFTER_WAIT = '''\
+wait() {
+  set +e
+  command wait "$@"
+  code=$?
+  set -e
+  hold
+  return "$code"
+}
+. "$0"
+'''
+
+  // Runs the launcher, `$0`, with a `kill` that does nothing, as when Codex's shell discards the signal. The signal
+  // handler's `echo` resets PS4: in bash 3.2, a PS4 that runs commands makes an assignment after a false test fail.
+  private static final String IGNORE_KILL = '''\
+kill() { :; }
+echo() {
+  if [ "$1" = stop ]; then PS4='+ '; fi
+  command echo "$@"
+}
+. "$0"
 '''
 
   @Rule public TemporaryFolder folder = new TemporaryFolder()
@@ -628,62 +657,167 @@ No base: plain sessions follow each person's settings; the policy applies only t
       def process = start(kitchen, ['worker', 'codex', 'exec', 'hi'], [STUB_SLEEP: '30'])
 
       try {
-        def deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        await(process) { log().exists() }
+        kill(signal, process.pid())
 
-        while (!log().exists() && System.nanoTime() < deadline && process.alive) {
-          Thread.sleep(20)
-        }
-
-        assert log().exists()
-        def used = new File(log().readLines()[0])
-
-        assert ['kill', "-${signal}", "${process.pid()}"].execute().waitFor() == 0
-
-        assert process.waitFor(5, TimeUnit.SECONDS) : "${signal}: the launcher is still running"
-        assert [signal, process.exitValue()] == [signal, 143]
-        def logged = log().readLines()
-        assert [signal, logged[-1]] == [signal, 'term']
-        assert !used.exists()
+        assertCodexEnded(process, signal)
       } finally {
         process.destroyForcibly()
       }
     }
   }
 
-  @Test void keepsCodexsExitCodeWhenASignalArrivesAfterCodexExits() {
+  @Test void forwardsASignalThatArrivesAsSoonAsCodexStarts() {
     def kitchen = launchable(fixture('policy.yaml'))
-    // An rm first on PATH holds the launcher in its cleanup, after it has reaped Codex, until the test releases it.
-    def bin = new File(folder.root, 'held')
-    def held = new File(folder.root, 'rm.held')
-    def release = new File(folder.root, 'rm.release')
-    bin.mkdirs()
-    def rm = new File(bin, 'rm')
-    rm.text = """#!/bin/sh
-: >'${held.canonicalPath}'
-while [ ! -e '${release.canonicalPath}' ]; do sleep 0.02; done
-exec /bin/rm "\$@"
-"""
-    assert rm.setExecutable(true)
-    def path = "${bin.canonicalPath}:${stubs()}:${System.getenv('PATH')}".toString()
-    def process = start(kitchen, ['worker', 'codex'], [PATH: path, STUB_EXIT: '5'])
+
+    ['TERM', 'INT', 'HUP'].each { signal ->
+      log().delete()
+      // The shell expands PS4 before each command it traces, so the launcher stops at the first one after it has
+      // Codex's process ID.
+      def process = start(kitchen, ['worker', 'codex', 'exec', 'hi'],
+      [PATH: held('hold', 'true'), PS4: '$([ -z "${pid:-}" ] || hold)+ ', STUB_SLEEP: '30'], ['sh', '-x'])
+
+      try {
+        await(process) { reached().exists() && log().exists() }
+        kill(signal, process.pid())
+        release().text = ''
+
+        assertCodexEnded(process, signal)
+      } finally {
+        process.destroyForcibly()
+      }
+    }
+  }
+
+  @Test void exitsWithCodexsCodeWhenCodexEndsAfterASignalInterruptsTheWait() {
+    def kitchen = launchable(fixture('policy.yaml'))
+    def finish = new File(folder.root, 'finish')
+
+    [['TERM', 'INT', 'HUP'], [143, 127]].combinations().each { signal, code ->
+      [log(), finish].each { it.delete() }
+      def process = start(kitchen, ['worker', 'codex', 'exec', 'hi'], [PATH: held('hold', 'true'),
+        STUB_SLEEP: '30', STUB_FINISH: finish.path, STUB_TERM: "${code}".toString()], ['sh', '-c', HOLD_AFTER_WAIT])
+
+      try {
+        await(process) { log().exists() }
+        // Codex has not ended, so the wait returned because a signal interrupted it. A signal that arrives before the
+        // wait does not.
+        await(process) {
+          kill(signal, process.pid())
+          reached().exists()
+        }
+        finish.text = ''
+        def codex = new File("${log().path}.pid").text.trim() as long
+        await(process) { !ProcessHandle.of(codex).present }
+        release().text = ''
+
+        assertCodexEnded(process, signal, code)
+      } finally {
+        process.destroyForcibly()
+      }
+    }
+  }
+
+  @Test void startsNoCodexAndRemovesItsHomeWhenASignalArrivesWhileTheHomeIsBuilt() {
+    def kitchen = launchable(fixture('policy.yaml'))
+    // A launcher that starts Codex after all goes on only once Codex has logged that it ran. POSIX replaces `!` in PS4
+    // with a history number, so the condition has none.
+    def trace = '$([ -z "${pid:-}" ] || while [ -d "$HOME" ]; do [ -e "$STUB_LOG" ] && break; sleep 0.02; done)+ '
+
+    [['mktemp', 'cp'], [false, true]].combinations().each { utility, group ->
+      def process = start(kitchen, ['worker', 'codex'], [PATH: held(utility), PS4: trace], ['sh', '-x'])
+
+      try {
+        await(process) { reached().exists() }
+        kill('TERM', process.pid(), *(group ? [heldPid()] : []))
+        release().text = ''
+
+        assert process.waitFor(5, TimeUnit.SECONDS)
+        assert [utility, group, process.exitValue()] == [utility, group, 143]
+        assert !log().exists()
+        assert homes() == []
+      } finally {
+        process.destroyForcibly()
+      }
+    }
+  }
+
+  @Test void removesTheCodexHomeWhenItCannotBeBuilt() {
+    def kitchen = launchable(fixture('policy.yaml'))
+
+    assert launch(kitchen, ['worker', 'codex'], [PATH: shim('cp', 'exit 9')])[0] == 9
+
+    assert !log().exists()
+    assert homes() == []
+  }
+
+  @Test void startsNoCodexWhenItsShellMissesTheForwardedSignal() {
+    def kitchen = launchable(fixture('policy.yaml'))
+    // Held at the second step after the marker file exists: the forwarding trap is set and Codex's shell not started.
+    def hold = '$(if [ -e "${home:-}.stop" ]; then if [ -e "$HOME/trap" ]; then hold; fi; : >"$HOME/trap"; fi)+ '
+    def process = start(kitchen, ['worker', 'codex'], [PATH: held('hold', 'true'), PS4: hold],
+    ['sh', '-x', '-c', IGNORE_KILL])
 
     try {
-      def deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
-
-      while (!held.exists() && System.nanoTime() < deadline && process.alive) {
-        Thread.sleep(20)
-      }
-
-      assert held.exists()
-      def used = new File(log().readLines()[0])
-      assert ['kill', '-TERM', "${process.pid()}"].execute().waitFor() == 0
-      release.text = ''
+      await(process) { reached().exists() }
+      kill('TERM', process.pid())
+      release().text = ''
 
       assert process.waitFor(5, TimeUnit.SECONDS)
-      assert process.exitValue() == 5
-      assert !used.exists()
+      assert process.errorStream.text.contains('echo stop')
+      assert process.exitValue() == 143
+      assert !log().exists()
+      assert homes() == []
     } finally {
       process.destroyForcibly()
+    }
+  }
+
+  @Test void followsNoLinkCodexPutsInPlaceOfTheStopMarker() {
+    def kitchen = launchable(fixture('policy.yaml'))
+    def person = new File(home(), '.codex')
+    def auth = new File(person, 'auth.json')
+    person.mkdirs()
+    auth.text = '{}\n'
+
+    [['TERM', 'INT', 'HUP'], [auth, person]].combinations().each { signal, target ->
+      log().delete()
+      def process = start(kitchen, ['worker', 'codex'], [STUB_SLEEP: '30'])
+
+      try {
+        await(process) { log().exists() }
+        def marker = new File("${log().readLines()[0]}.stop").toPath()
+        Files.deleteIfExists(marker)
+        Files.createSymbolicLink(marker, target.toPath())
+        kill(signal, process.pid())
+
+        assertCodexEnded(process, signal)
+        assert auth.text == '{}\n'
+        assert person.list().sort() == ['auth.json', 'sessions']
+      } finally {
+        process.destroyForcibly()
+      }
+    }
+  }
+
+  @Test void keepsCodexsExitCodeAndRemovesItsHomeWhenASignalArrivesAfterCodexExits() {
+    def kitchen = launchable(fixture('policy.yaml'))
+
+    [false, true].each { group ->
+      def process = start(kitchen, ['worker', 'codex'], [PATH: held('rm'), STUB_EXIT: '5'], ['sh', '-x'])
+
+      try {
+        await(process) { reached().exists() }
+        kill('TERM', process.pid(), *(group ? [heldPid()] : []))
+        release().text = ''
+
+        assert process.waitFor(5, TimeUnit.SECONDS)
+        assert [group, process.exitValue()] == [group, 5]
+        assert homes() == []
+        assert !process.errorStream.text.contains('kill -TERM')
+      } finally {
+        process.destroyForcibly()
+      }
     }
   }
 
@@ -859,12 +993,77 @@ exit 7
     [process.exitValue(), output.toString(), error.toString()]
   }
 
+  /** Asserts that the launcher ends with `code` once Codex got the signal, and that the Codex home is removed. */
+  private void assertCodexEnded(Process process, String signal, int code = 143) {
+    assert process.waitFor(5, TimeUnit.SECONDS) : "${signal}: the launcher is still running"
+    assert [signal, process.exitValue()] == [signal, code]
+    def logged = log().readLines()
+    assert [signal, logged[-1]] == [signal, 'term']
+    assert !new File(logged[0]).exists()
+    assert homes() == []
+  }
+
+  private static void await(Process process, Closure<Boolean> condition) {
+    def deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+
+    while (!condition() && System.nanoTime() < deadline && process.alive) {
+      Thread.sleep(20)
+    }
+
+    assert condition()
+  }
+
+  private static void kill(String signal, long... pids) {
+    assert (['kill', "-${signal}"] + pids.collect { "${it}" }).execute().waitFor() == 0
+  }
+
+  /**
+   * A `PATH` on which `utility` first writes its process ID to `reached()` and waits for `release()`, then runs
+   * `command`. The wait also ends once the test's folder is deleted, so a failed test leaves no process.
+   */
+  private String held(String utility, String command = utility) {
+    [reached(), release()].each { it.delete() }
+    shim(utility, """\
+echo "\$\$" >'${reached().path}.tmp'
+mv '${reached().path}.tmp' '${reached().path}'
+while [ ! -e '${release().path}' ] && [ -e '${reached().path}' ]; do sleep 0.02; done
+PATH=\${PATH#*:}
+exec ${command} "\$@"
+""")
+  }
+
+  private String shim(String utility, String script) {
+    def bin = new File(folder.root, "shim-${utility}")
+    bin.mkdirs()
+    def file = new File(bin, utility)
+    file.text = "#!/bin/sh\n${script}\n"
+    assert file.setExecutable(true)
+    "${bin.canonicalPath}:${stubs()}:${System.getenv('PATH')}".toString()
+  }
+
+  private File reached() {
+    new File(folder.root.canonicalFile, 'held.reached')
+  }
+
+  private File release() {
+    new File(folder.root.canonicalFile, 'held.release')
+  }
+
+  private long heldPid() {
+    reached().text.trim() as long
+  }
+
+  private List<String> homes() {
+    new File(state(), 'cook/codex').list() as List
+  }
+
   /**
    * Starts the launcher with the stubs first on `PATH`, `HOME` and `XDG_STATE_HOME` in the temporary folder, and no
-   * global or system Git configuration.
+   * global or system Git configuration. `shell` runs it, or its own `#!` line without one.
    */
-  private Process start(File directory, List<String> arguments, Map<String, String> more) {
-    def builder = new ProcessBuilder(['.agents/bin/launch'] + arguments).directory(directory)
+  private Process start(File directory, List<String> arguments, Map<String, String> more,
+      List<String> shell = []) {
+    def builder = new ProcessBuilder(shell + ['.agents/bin/launch'] + arguments).directory(directory)
     builder.environment().with {
       remove('CODEX_HOME')
       remove('COOK_CODEX_BASE')
