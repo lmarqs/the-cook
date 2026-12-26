@@ -122,7 +122,8 @@ command](#the-command-of-a-run).
 | `network` | Never | From the base run, same as a prefix in the base run; from another, by its command | Never: its sandbox blocks the network by default |
 | Any other choice | Same as a prefix in that run | From the base run, same as a prefix in the base run; from another, by its command | Same as a prefix in that run |
 
-A flag or a setting of the person can still [step outside it](design.md#a-guardrail-not-enforcement).
+A choice another run sets replaces the base run's in that run, on every harness the choice reaches. A flag or a setting
+of the person can still [step outside it](design.md#a-guardrail-not-enforcement).
 
 ## The base run
 
@@ -172,7 +173,8 @@ the project's settings.
 
 Codex loads no rule file for one session ([codex.md](codex.md#runs)), so a run's `allow`, `ask` and `deny` reach Codex
 only when the run is the base. In any other run, Codex applies the run's choices, the base run's rules in a trusted
-project, and any rules the team or the person adds in Codex itself:
+project, and any rules the team or the person adds in Codex itself. In a trusted project where no such added rule
+matches the command:
 
 | The base run says | The run says | In Codex |
 | --- | --- | --- |
