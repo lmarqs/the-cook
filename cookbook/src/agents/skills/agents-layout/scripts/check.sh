@@ -126,13 +126,15 @@ check_links() {
       ok "$link is a tracked link that resolves"
     fi
   done
-  if [ "$links" -eq 0 ] && [ ! -f .agents/bin/launch ]; then
-    fail 'no links in .claude/ or .codex/ and no .agents/bin/launch' \
+  # Antigravity needs no link, so a repository connected to it alone shows only in the summary of the runs.
+  if [ "$links" -eq 0 ] && [ ! -f .agents/runs/README.md ]; then
+    fail 'no links in .claude/ or .codex/ and no .agents/runs/README.md' \
       'cook #connect with every harness the team uses, in the commit that seeds'
   fi
 
-  # The launcher names every harness #connect was cooked for; Antigravity needs no link.
-  for harness in $(sed -n "s/^harnesses='\(.*\)'\$/\1/p" .agents/bin/launch 2>/dev/null); do
+  # The line that opens Cook's section of .gitignore names every harness #connect was cooked for.
+  for harness in $(sed -n 's/^# io\.github\.lmarqs\.cookbook:agents#connect //p' .gitignore 2>/dev/null |
+    tr ' ' '\n' | sed -n 's/^--harness=//p'); do
     case $harness in claude | codex) ;; *) continue ;; esac
     if [ -z "$(find ".$harness" -type l 2>/dev/null)" ]; then
       fail "$harness is connected and .$harness/ has no link" \

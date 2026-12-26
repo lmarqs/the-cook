@@ -10,10 +10,8 @@ package io.github.lmarqs.cookbook.agents
  * `.agents/permission/policy.yaml`; skill file trees under `.agents/skills/`, each with `SKILL.md` and its supporting
  * resources; the shared directories `.agents/skills/`, `.agents/hooks/`, `.agents/memory/` and `.agents/agents/`,
  * described in `.agents/README.md`; one Markdown file per shared subagent under `.agents/agents/`, front matter with
- * `name`, `description` and a `claude` and a `codex` map, then the prompt; the POSIX `sh` launcher
- * `.agents/bin/launch`, which starts each run of the policy on Claude Code 2.1.302, codex-cli 0.171.0 or Antigravity
- * CLI 1.5.22 or later with the flags the run sets and its overlay, which each harness writes under
- * `.agents/runs/<run>/<harness>/`; and the Markdown summary `.agents/runs/README.md`, which says what each run leaves
+ * `name`, `description` and a `claude` and a `codex` map, then the prompt; and the Markdown summary
+ * `.agents/runs/README.md`, which gives the command that starts each run on each harness and says what the run leaves
  * to each person or the machine.
  *
  * ## Instances
@@ -47,9 +45,6 @@ package io.github.lmarqs.cookbook.agents
 class Agents {
   /** The shared directories under `.agents/` that `seed` creates and `connect` links each harness to. */
   static final List<String> DIRECTORIES = ['skills', 'hooks', 'memory', 'agents']
-
-  /** The harnesses this artifact supports, by name. */
-  static final List<String> HARNESSES = ['claude', 'codex', 'antigravity']
 
   /** The seeded files' templates, inside the `agents-layout` skill so a review can compare the seeds with them. */
   static final String TEMPLATES = 'skills/agents-layout/templates'
@@ -249,43 +244,12 @@ class Agents {
   }
 
   /**
-   * `.agents/bin/launch`, executable, once `permit` is given a harness and the policy has a run: run as
-   * `launch [--print] <run> <claude|codex|antigravity> [args...]` from anywhere in the repository or its worktrees, it
-   * starts the harness with the flags and overlay the run sets, after checking its version floor; Codex gets a fresh
-   * home per launch, removed when it exits. `--print` writes the command, one argument per line, instead. It needs
-   * `sh`, `git`, `mktemp` and POSIX utilities. `--version` alone prints each connected harness's version, for a loop
-   * runner that checks its agent command so. Each case's lines come from `Harness.launch`, in run order, then harness
-   * order; a harness left unconnected gets one case for every run, which exits 2 naming the harnesses connected.
-   */
-  @File(path = '.agents/bin/launch', mode = '0755')
-  String launcher() {
-    if (!permitted || !permittedPolicy?.runs) {
-      return null
-    }
-
-    def connected = permitted*.name
-    def runs = permittedPolicy.runs.keySet()
-    def cases = permittedPolicy.runs.values().collectMany { run ->
-      permitted.collectMany { harness ->
-        ["  ${run.name}:${harness.name})"] + harness.launch(run, permittedPolicy).collect { "    ${it}" } + '    ;;'
-      }
-    } + (HARNESSES - connected).collectMany { harness ->
-      def labels = runs.collect { "${it}:${harness}" }.join('|')
-      def message = "launch: run \$run is not connected to ${harness}; it starts with ${connected.join(' and ')}"
-      ["  ${labels})", "    echo \"${message}\" >&2; exit 2", '    ;;']
-    }
-    resource('bin/launch')
-        .replace("\nharnesses=''\n", "\nharnesses='${permitted*.binary.join(' ')}'\n")
-        .replace('  #cases\n', cases.collect { "${it}\n" }.join(''))
-  }
-
-  /**
-   * `.agents/runs/README.md`, once `permit` is given a harness and the policy has a run: how to start a run, then one
-   * entry per run in policy order. An entry names the choices the run leaves out, to each person for the base run and
-   * to the machine for any other, `network` only under `contain: harness`; for the base run, the sets it leaves to
-   * each person's mode; once Codex or Antigravity is given, the Claude rules it cannot enforce, and for Codex the key
-   * that limits a denied or asked MCP tool; and a warning for `network: on` (with a note for Antigravity) and for a
-   * base run with `contain: external`. Without a base, a line saying so opens the list.
+   * `.agents/runs/README.md`, once `permit` is given a harness and the policy has a run: where to start the commands
+   * from and each harness's notes, then one entry per run in policy order. An entry names the choices the run leaves
+   * out, to each person for the base run and to the machine for any other, `network` only under `contain: harness`; for
+   * the base run, the sets it leaves to each person's mode; then, per harness, `Harness.command` and
+   * `Harness.runNotes`; and a warning for a base run with `contain: external`. Without a base, a line saying so opens
+   * the list.
    */
   @File(path = '.agents/runs/README.md')
   String runsSummary() {
@@ -299,13 +263,13 @@ class Agents {
       '',
       'Written by io.github.lmarqs.cookbook:agents#connect from .agents/permission/policy.yaml; cook it again to ' +
       'update it.',
-      'Start a run with `.agents/bin/launch <run> <claude|codex|antigravity> [arguments...]`; `--print` shows the ' +
-      'command.',
+      'Start a run with its command below, from the repository root: the paths in it are relative to that root. ' +
+      'Further arguments, such as `--model <model>`, go at its end.',
       '',
     ] + permitted.collectMany { harness ->
       harness.runsNotes.collectMany { [it, ''] }
     } + (policy.base ? [] : [
-      "No base: plain sessions follow each person's settings; the policy applies only to launched runs.",
+      "No base: plain sessions follow each person's settings; the policy applies only to the commands below.",
       '',
     ])
     def entries = policy.runs.values().collectMany { run -> summary(run, policy, permitted) }
@@ -320,7 +284,7 @@ class Agents {
     } ?: null
   }
 
-  /** The summary lines of `run`: its entry, then each further line indented under it. */
+  /** The summary lines of `run`: its entry, then a nested list item per further line. */
   private static List<String> summary(Run run, Policy policy, List<Harness> harnesses) {
     def base = policy.isBase(run)
     def applying = ['approvals', 'contain'] + (run.contain == 'harness' ? ['network'] : [])
@@ -337,13 +301,15 @@ class Agents {
       }
     }
 
-    more.addAll(harnesses.collectMany { it.runNotes(run, policy) })
+    more.addAll(harnesses.collectMany { harness ->
+      ["${harness.name.capitalize()}: `${harness.command(run, policy)}`".toString()] + harness.runNotes(run, policy)
+    })
 
     if (base && run.contain == 'external') {
       more << 'Warning: every plain session runs without the harness sandbox.'
     }
 
-    ["- ${run.name}${base ? ' (base)' : ''}: ${first}".toString()] + more.collect { "  ${it}".toString() }
+    ["- ${run.name}${base ? ' (base)' : ''}: ${first}".toString()] + more.collect { "  - ${it}".toString() }
   }
 
   private static String joined(List<String> words) {
@@ -389,9 +355,6 @@ interface Harness {
   /** The harness name used to select the agent program, such as `claude`, `codex` or `antigravity`. */
   String getName()
 
-  /** The CLI executable name for this harness, such as `claude`, `codex` or `agy`. */
-  String getBinary()
-
   /** The harness instance's directory relative to the kitchen, with `.` at its root. */
   String getDirectory()
 
@@ -409,10 +372,11 @@ interface Harness {
   void permit(Policy policy, String cookedWith)
 
   /**
-   * The body lines of the launcher's `<run>:<harness>)` case for `run`, without `;;`. They call the launcher's `floor`,
-   * `go`, `codex_home` and `run_codex`, read the run's overlay directory from `$overlay`, and end by passing `"$@"`.
+   * The command that starts `run` from the repository root: the harness's program, its own flags for the choices the
+   * run sets, and the run's settings file by its path from that root. The base run needs no flag where every
+   * session already loads it.
    */
-  List<String> launch(Run run, Policy policy)
+  String command(Run run, Policy policy)
 
   /** The names of the links Cook can make in the local directory, such as `settings.json`, which stay in Git. */
   List<String> getLinkNames()

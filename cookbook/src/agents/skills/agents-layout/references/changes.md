@@ -13,7 +13,7 @@ Which file a change to the layout is made in, and what follows it.
 | Run a shared hook script on a harness event, such as giving agents context as a session starts | The `hooks` key of `.agents/adapters/claude/settings.json` and `.agents/adapters/codex/hooks.json`, and a top-level key in `.agents/hooks.json`, one for each harness the team uses | Commit; Codex runs it once each person trusts it in the main checkout, its worktrees included, [codex.md](codex.md#trust) |
 | Change another shared harness setting, such as `env` or an MCP server | That key in `.agents/adapters/claude/settings.json`, `.agents/adapters/codex/config.toml` or `.agents/adapters/antigravity/settings.json` | Commit |
 | Change something for yourself | `.claude/settings.local.json` | Nothing to commit |
-| Choose the run, harness or model of one session | The launch command, from Launching in `.agents/README.md` | Nothing to commit |
+| Choose the run, harness or model of one session | The run's command, from `.agents/runs/README.md`, with `--model` at its end | Nothing to commit |
 
 For example, to let every agent run the test suite:
 

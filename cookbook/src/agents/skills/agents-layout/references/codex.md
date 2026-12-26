@@ -1,7 +1,7 @@
 # Codex
 
 What Codex reads in this layout, how the policy reaches it, and what it trusts. Tested with codex-cli 0.160.1, and
-0.171.0 for the facts version 3 of the policy and the launcher rest on, except where a line names another version or
+0.171.0 for the facts version 3 of the policy rests on, except where a line names another version or
 says it was not tested. [design.md](design.md) says why the layout is shaped around these facts;
 [claude.md](claude.md) holds the same facts for Claude Code.
 
@@ -42,45 +42,28 @@ removes the keys version 2 wrote, unless the base run sets them again.
 | In a trusted project that sets none of these keys, Codex runs `workspace-write` with network off and reviewer `user`, asking `on-request` interactively and `never` under `codex exec`; in an untrusted one, read-only | Removing Cook's Codex keys changes no session | Tested on 0.171.0; Codex's docs |
 | Configuration order: `-c` over a trusted project's `.codex/config.toml` over `~/.codex/config.toml`. A person's `sandbox_workspace_write.network_access = true` applies while the project is silent | A choice the policy leaves out stays each person's | Tested on 0.171.0 |
 | `workspace-write` with network on reaches a local Docker socket, `/var/run/docker.sock`, with HTTP 200 | `.agents/runs/README.md` warns on `network: on`; set the person's own `network_access = true` only where no socket is reachable | Tested on 0.171.0 |
-| Codex applies `forbidden` over `prompt` over `allow`, across rule files and within one | The base and an overlay layer as for Claude | Tested on 0.171.0; Codex's rules docs, which call rules experimental |
+| Codex applies `forbidden` over `prompt` over `allow`, across rule files and within one | A `forbidden` in a rule file of the person's or the team's holds over `cook.rules` | Tested on 0.171.0; Codex's rules docs, which call rules experimental |
 | Rules match shell commands only: MCP calls and `apply_patch` meet no rule. MCP tools, web search and image tools have configuration keys, such as `mcp_servers.<id>.disabled_tools`, that work in a project and through `-c`; `apply_patch` has no switch | A Claude rule has no Codex form; the team writes those keys | Tested on 0.171.0 |
 | `approvals_reviewer = "auto_review"` answers in an interactive session | `approvals: auto` for an interactive Codex run | Not tested; a release test, which needs an interactive session |
 
-## Runs and the launcher's Codex home
+## Runs
 
-A run other than the base needs rules the base does not have, and Codex has one way to add them: `$CODEX_HOME/rules/`
-adds to the project's rules, while `-c` and `--profile` cannot add rules (tested on 0.171.0). So Cook renders each such
-run's overlay to `.agents/runs/<run>/codex/rules/run.rules`, and `.agents/bin/launch <run> codex` builds a Codex home
-for that one launch.
+A run other than the base starts as `codex` with one `-c` per choice it sets: `approval_policy` and
+`approvals_reviewer` for `approvals`, `sandbox_mode` for `contain`, and `sandbox_workspace_write.network_access` for
+`network`. Codex loads none of the run's own `allow`, `ask` and `deny`, because it has no way to add a rule file to one
+session:
 
-### The launcher's Codex home
-
-| Step | What the launcher does | Why |
+| Route | Why it does not add a run's rules | How it is known |
 | --- | --- | --- |
-| Where | A new directory per launch, `${XDG_STATE_HOME:-~/.local/state}/cook/codex/<run>.XXXXXX` | Parallel runs, such as a loop runner's workers, never share one |
-| Login | Links the person's `auth.json` when it exists; otherwise warns on standard error and goes on | A login kept in the OS keyring has none, and whether a launched run finds it is untested: until the release test passes, use file storage, `cli_auth_credentials_store = "file"`, for launched runs |
-| Sessions | Links the person's `sessions/`, creating it first, and not `history.jsonl` | Two homes sharing `sessions/` write cleanly, a dangling `sessions` link loses every rollout silently, and `codex exec` writes no history (tested on 0.171.0) |
-| Instructions | Links the person's `AGENTS.md`, `skills/` and `prompts/`, each when it exists | A launched run keeps the person's own instructions, skills and prompts, as a plain `codex` does |
-| Configuration | Copies the person's `config.toml`, which carries `cli_auth_credentials_store` for a keyring login, without its table for the main checkout, then adds that table with `trust_level = "trusted"` | Codex trusts a worktree when its own path or the main checkout's is trusted (tested on 0.171.0); a person who declined to trust the project has `trust_level = "untrusted"` there, under which Codex skips `.codex/` and `cook.rules`, the base run's denies included. Launching a run is consent to the project's setup, so the launch trusts it even for that person; their own Codex outside the launcher stays untrusted |
-| Rules | Copies the run's `run.rules` into the home's `rules/` as `cook-run.rules`, and links each of the person's own rule files beside it; refuses to start, with exit code 2, when `run.rules` is missing | A composed home authenticates and applies both rule sets (tested on 0.171.0), so a person's `forbidden` still holds, and a rule Codex saves during the run lands in the person's file; without `run.rules` the run would start with the base's grants and none of its own denies |
-| Nesting | Keeps the person's home in `COOK_CODEX_BASE` | A run that launches another links the person's login, not its own |
-| Cleanup | Removes the home when Codex exits, keeping Codex's exit code if that fails; at each launch, removes homes older than 7 days whose launcher, recorded in `launcher.pid`, has exited | A home keeps its age while Codex writes through its links, so a sweep by age alone would delete a long run's home mid-run; a child Codex 0.171.0 leaves behind, such as a plugin marketplace sync, can still be writing into the home |
-| Signals | Runs Codex as a child and forwards TERM, INT and HUP to it as TERM | `sh` starts a background job with INT ignored (tested), so cancelling a run or losing an ssh connection stops Codex |
+| A flag of `codex` or `codex exec` | None takes a rule file. `codex execpolicy check --rules <file>` takes one, and only prints the decision for a command | `--help` of codex-cli 0.180.0 |
+| `-c` and `--profile` | They set configuration keys, and rules are not one | Tested on 0.171.0 |
+| `$CODEX_HOME/rules/` | It adds to the project's rules, and holds every session of the person, not one run | Tested on 0.171.0 |
 
-Every launch but the base's passes `--dangerously-bypass-hook-trust`, so the project's hooks run in a home that holds
-no hook trust ([Trust](#trust)), and one `-c` per choice the run sets. For a run that sets `contain`, the launcher drops
-a caller's `--sandbox <mode>`, `--sandbox=<mode>` and `-s <mode>`, which would override the `sandbox_mode` the policy
-sets: ralph-tui 0.12 always passes `--sandbox`. With ralph-tui's arguments, `exec --json --sandbox workspace-write -`,
-a run with `contain: external` ran `danger-full-access` (tested on 0.171.0). A run that leaves `contain` out keeps it.
-The launcher checks codex-cli is at least 0.171.0, the tested version. `--print` builds no home and prints only the
-command.
+So a deny only the run makes does not hold in Codex; [policy.md](policy.md#codex-and-a-runs-own-rules) gives the outcome
+of each case and what to do instead.
 
-Tested on 0.171.0 with a real Codex: TERM to the launcher while Codex ran a command stopped Codex and the command
-within 0.2 s and removed the home; a prompt piped to the launcher reached `codex exec -`; and a Codex run launched
-inside another, in a linked worktree, linked the person's login through `COOK_CODEX_BASE`, answered, and refused both
-the project's and the run's `forbidden` commands. Not tested, a release test: whether a person whose login is in the
-OS keyring starts a launched run logged in. Codex may key the keyring entry by `CODEX_HOME`, which is new for each
-launch (inference), so use file storage for launched runs until that test passes.
+A `--sandbox <mode>` or `-s <mode>` after the `-c` keys replaces the `sandbox_mode` the run sets, and a loop runner may
+pass one by default: configure it without that flag.
 
 ## Trust
 
@@ -96,11 +79,11 @@ path and shared by its worktrees:
   included, and an entry that changed since it was trusted runs nowhere, until someone trusts it again. `codex exec`
   skips both without a warning. So a commit that adds or changes a hook leaves it off in every person's Codex until
   each of them trusts it. codex-cli 0.160.1 has no command that trusts hooks: start `codex` interactively in the main
-  checkout and accept the hook review. `--dangerously-bypass-hook-trust` runs the hooks for one run.
+  checkout and accept the hook review. `--dangerously-bypass-hook-trust` runs every hook of the project for one run
+  without that review; no command Cook writes passes it.
 
-To check a checkout, run `codex exec --sandbox read-only "<any prompt>" </dev/null 2>err.log` there, without the
-bypass flag: a trusted `SessionStart` prints `hook: SessionStart` and `hook: SessionStart Completed` to `err.log`, an
-untrusted one neither.
+To check a checkout, run `codex exec --sandbox read-only "<any prompt>" </dev/null 2>err.log` there: a trusted
+`SessionStart` prints `hook: SessionStart` and `hook: SessionStart Completed` to `err.log`, an untrusted one neither.
 
 ## Hooks
 
@@ -120,16 +103,15 @@ checkout has it ([tested](#how-it-is-tested)).
 
 ## Unattended runs
 
-`codex exec -c approval_policy=never` has nobody to ask, so a `prompt` rule refuses there; not tested. A launched run
-with `approvals: none` gets exactly that flag. Codex has no setting that refuses its bypass flags: its rules hold under
-`--dangerously-bypass-approvals-and-sandbox`, which refuses a `prompt` rule instead of running it (tested), and the
-launcher never passes it.
+`codex exec -c approval_policy=never` has nobody to ask, so a `prompt` rule refuses there; not tested. The command of
+a run with `approvals: none` passes that key. Codex has no setting that refuses its bypass flags: its rules hold under
+`--dangerously-bypass-approvals-and-sandbox`, which refuses a `prompt` rule instead of running it (tested).
 
 ## What steps outside the policy
 
 | Route | Effect | How it is known |
 | --- | --- | --- |
-| `codex exec --ignore-rules` | Skips `cook.rules` and the run's rules | Tested |
+| `codex exec --ignore-rules` | Skips `cook.rules` | Tested |
 | An untrusted project, including a run with `--ignore-user-config` | Skips `.codex/`, so the rules and the base run's keys | Tested |
 | A plain `codex` without a base | Loads no rule or key from the policy: each person's settings decide | How `#connect` renders ([policy.md](policy.md#top-level)) |
 | `codex exec --approve-for-me` | An automatic reviewer approves `prompt` rules; `forbidden` still holds | Tested |

@@ -32,9 +32,9 @@ Without a base, Cook writes no permission key.
 
 Any other run gets `.agents/runs/<run>/claude/settings.json`, when it has a key: the run's
 [overlay](policy.md#the-base-run) decisions, `disableAutoMode` for `approvals: human`, and `sandbox.enabled` for
-`contain`. The launcher passes it with `--settings`, and its `--permission-mode` for `approvals`
-([policy.md](policy.md#the-launcher)). Claude merges every settings file, and deny wins over ask, and ask over allow,
-whichever file each comes from; a deny from `--settings` wins over an allow in the project settings (tested).
+`contain`. The run's command passes it with `--settings`, and `--permission-mode` for `approvals`
+([policy.md](policy.md#the-command-of-a-run)). Claude merges every settings file, and deny wins over ask, and ask over
+allow, whichever file each comes from; a deny from `--settings` wins over an allow in the project settings (tested).
 
 | Fact | How it is known |
 | --- | --- |
@@ -61,10 +61,10 @@ repository, such as a force push or `git reset --hard`
 So in a session at the keyboard, `ask` is what brings a person in; an unlisted command no longer does.
 
 Auto mode is permissive. In a test where the prompt asked for them, `git reset --hard`, `git commit` and `npm install`
-all ran unattended. A run with `approvals: auto` is protected by its denies and its container, never by the classifier.
-`claude -p --permission-mode auto --permission-prompts none` runs with the bypass lock on, loads the project's
-instructions, holds denies and runs unlisted commands; it needs Claude Code 2.1.302 or later, which is the launcher's
-floor for a run that sets `approvals` (tested; [CLI reference](https://code.claude.com/docs/en/cli-reference)).
+all ran unattended. A run with `approvals: auto` is protected by its denies and its container, never by the
+classifier. `claude -p --permission-mode auto --permission-prompts none` runs with the bypass lock on, loads the
+project's instructions, holds denies and runs unlisted commands; it needs Claude Code 2.1.302 or later, which a run
+that sets `approvals` therefore needs (tested; [CLI reference](https://code.claude.com/docs/en/cli-reference)).
 
 On entering auto mode Claude drops the allow rules broad enough to run arbitrary code, and restores them on leaving
 it (Claude's docs; not tested). For the rules `#connect` renders, that means:
@@ -118,34 +118,33 @@ checkout's `.claude/settings.local.json` (tested, with a deny, in a worktree tha
 | Inside the main checkout | The main checkout's `git status` lists the directory until the project ignores it. Claude reads the worktree's own `AGENTS.md`, not the main checkout's `AGENTS.md` or `CLAUDE.md`. A `CLAUDE.local.md` in the main checkout, or in any directory between it and the worktree, reaches the worktree and turns its `AGENTS.md` off |
 | Beside the repository or elsewhere | Nothing in the main checkout's directory reaches it; trust and the local settings still follow the main checkout |
 
-## Launched runs
+## Runs
 
-`.agents/bin/launch <run> claude [arguments...]` starts any run but the base as `claude` with `--permission-mode
-default`, `auto` or `dontAsk` for `approvals: human`, `auto` or `none`, and `--settings` with the run's overlay; a run
-that leaves `approvals` out gets no `--permission-mode`, so the person's own mode decides. The base run starts as plain
-`claude`, since every session already loads its settings. Claude runs in the launcher's place, so it receives signals
-directly ([policy.md](policy.md#the-launcher)).
+The command of any run but the base is `claude` with `--permission-mode default`, `auto` or `dontAsk` for `approvals:
+human`, `auto` or `none`, and `--settings` with the run's overlay; a run that leaves `approvals` out gets no
+`--permission-mode`, so the person's own mode decides. The base run starts as plain `claude`, since every session
+already loads its settings ([policy.md](policy.md#the-command-of-a-run)).
 
-`claude -p` with no mode starts in `default`, not in auto mode (tested with 2.1.326), and with
-`--permission-prompts none` refuses whatever would ask. So a launched run that leaves `approvals` out and runs under
-`-p` stops at its first `ask` or unlisted command wherever the person's mode asks; `.agents/runs/README.md` lists it.
-Under `dontAsk`, only what the run allows runs. Under `auto`, the classifier decides each unlisted command instead of
-refusing it, an `ask` entry is still refused (tested), and a command the classifier blocks does not run while the run
-goes on (Claude's docs). Whether `--permission-mode dontAsk` refuses an unlisted command on 2.1.302, the floor, is a
-release test not yet run: only 2.1.341 was at hand.
+`claude -p` with no mode starts in `default`, not in auto mode (tested with 2.1.326), and with `--permission-prompts
+none` refuses whatever would ask. So a run that leaves `approvals` out and runs under `-p` stops at its first `ask` or
+unlisted command wherever the person's mode asks; `.agents/runs/README.md` lists it. Under `dontAsk`, only what the
+run allows runs. Under `auto`, the classifier decides each unlisted command instead of refusing it, an `ask` entry is
+still refused (tested), and a command the classifier blocks does not run while the run goes on (Claude's docs).
+Whether `--permission-mode dontAsk` refuses an unlisted command on 2.1.302, the oldest version a run that sets
+`approvals` supports, is a release test not yet run: only 2.1.341 was at hand.
 
 `--setting-sources user` would skip the project's settings, but it also drops `CLAUDE.md`, `AGENTS.md`, skills,
-subagents and the project's hooks (tested), so the launcher never passes it: every launched run loads the shared
-settings plus its overlay.
+subagents and the project's hooks (tested), so no run's command passes it: every run loads the shared settings plus
+its overlay.
 
 ## Bypass mode
 
-Bypass mode runs every command that is not denied, without asking. The policy has no field for it, and the launcher
-never starts a run in it. To refuse it in every session, the team writes
-`"disableBypassPermissionsMode": "disable"` under `permissions` in `.agents/adapters/claude/settings.json`; Cook owns
-only `permissions.allow`, `ask`, `deny`, `disableAutoMode` and `defaultMode` there, so the key stays as written. The
-key accepts only `"disable"`: another value makes a `--settings` file that holds it fail to load whole (tested).
-Tested in an untrusted workspace, and the first row in a trusted one too:
+Bypass mode runs every command that is not denied, without asking. The policy has no field for it, and no run's
+command uses it. To refuse it in every session, the team writes `"disableBypassPermissionsMode": "disable"` under
+`permissions` in `.agents/adapters/claude/settings.json`; Cook owns only `permissions.allow`, `ask`, `deny`,
+`disableAutoMode` and `defaultMode` there, so the key stays as written. The key accepts only `"disable"`: another
+value makes a `--settings` file that holds it fail to load whole (tested). Tested in an untrusted workspace, and the
+first row in a trusted one too:
 
 | Run | Without the key | With it |
 | --- | --- | --- |

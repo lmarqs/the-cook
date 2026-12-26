@@ -97,10 +97,10 @@ class Policy {
   }
 
   /**
-   * Each Claude-only rule in `run`'s layered decisions as a `[decision, rule]` pair, in decision and set order.
+   * Each Claude-only rule `run` is under, the base's included, as a `[decision, rule]` pair, in decision and set order.
    */
   List<List<String>> claudeRules(Run run) {
-    def decisions = layered(run)
+    def decisions = effective(run)
     DECISIONS.collectMany { decision ->
       entries(decisions[decision])
           .findAll { it.claude }

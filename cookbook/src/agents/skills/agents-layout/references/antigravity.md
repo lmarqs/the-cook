@@ -13,8 +13,8 @@ from its official documentation and schema (`https://antigravity.google/schemas/
 | `.agents/skills/` | Skills, natively |
 | `.agents/hooks.json` | Lifecycle hooks, natively; the team's |
 | `.agents/agents/<name>.md` | Shared subagents, natively (`name`, `description` and the prompt; unknown keys such as `claude` and `codex` are ignored) |
-| `.agents/adapters/antigravity/settings.json` | Base-run settings, loaded only when started through `.agents/bin/launch <base> antigravity` (`--settings`) |
-| `.agents/runs/<run>/antigravity/settings.json` | Full effective settings for `<run>`, passed via `--settings` by `.agents/bin/launch <run> antigravity` |
+| `.agents/adapters/antigravity/settings.json` | Base-run settings, loaded only when started as `agy --settings .agents/adapters/antigravity/settings.json` |
+| `.agents/runs/<run>/antigravity/settings.json` | Full effective settings for `<run>`, loaded only when started as `agy --settings .agents/runs/<run>/antigravity/settings.json` |
 
 Antigravity reads `.agents/` natively and has no hidden local directory of its own in the repository, so `#connect`
 makes no symlinks and adds no `.gitignore` lines for it.
@@ -29,7 +29,8 @@ settings for that session only, without saving it.
   `deny`, matching word-by-word literally on POSIX shells, with `Deny > Ask > Allow`. Claude-only rules
   (`{claude: "..."}`) are skipped and listed in `.agents/runs/README.md`.
 - **Base run and non-base runs**: Because plain `agy` does not auto-load `.agents/adapters/antigravity/settings.json`,
-  start Antigravity through `.agents/bin/launch <run> antigravity` whenever the policy should apply. Each non-base run's
+  start Antigravity with the run's command in `.agents/runs/README.md`, the base run included, whenever the policy
+  should apply. Each non-base run's
   `.agents/runs/<run>/antigravity/settings.json` carries the run's full effective decisions and choices (merging the
   base run), so a single `--settings` file enforces the complete run.
 - **`approvals`**: `human` sets `agentMode: ""` and `toolPermission: "request-review"`; `auto` sets `agentMode: "auto"`

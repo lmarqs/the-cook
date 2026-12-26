@@ -77,7 +77,6 @@ recipes:
         - file: ".gitignore"
           id: "io.github.lmarqs.cookbook:agents#connect/harnesses"
       files:
-        - ".agents/bin/launch"
         - ".agents/runs/README.md"
       links:
         - ".claude/settings.json"
@@ -164,8 +163,11 @@ recipes:
     ['version: 3', 'base: attended', 'sets: {}', 'runs:', '  attended: {}']
     assert starter.contains('permissions.disableBypassPermissionsMode')
     connect().commit()
-    assert new File(kitchen, '.agents/runs/README.md').readLines().drop(5) ==
-    ['- attended (base): approvals and contain are left to each person.']
+    assert new File(kitchen, '.agents/runs/README.md').readLines().drop(9) == [
+      '- attended (base): approvals and contain are left to each person.',
+      '  - Claude: `claude`',
+      '  - Codex: `codex`',
+    ]
 
     // The commented example is the worked example's sets and runs, line for line.
     def example = starter.readLines()
@@ -374,7 +376,7 @@ recipes:
       codex.text = groovy.json.JsonOutput.toJson([hooks: team + [SessionStart: cooks]])
       antigravity.text = groovy.json.JsonOutput.toJson(['cook-session-start': [SessionStart: cooks]])
       scripts*.text = '#!/bin/sh\n'
-      lock.text = cooked.replace('      files:\n        - ".agents/bin/launch"\n', '''\
+      lock.text = cooked.replace('      files:\n', '''\
       keys:
         - file: ".agents/adapters/claude/settings.json"
           path: ["hooks","SessionStart"]
@@ -387,7 +389,6 @@ recipes:
         - file: ".agents/hooks.json"
           path: ["cook-session-start"]
       files:
-        - ".agents/bin/launch"
         - ".agents/hooks/session-start"
         - ".agents/hooks/worktree"
 ''')
@@ -466,7 +467,6 @@ recipes:
       '.agents/adapters/codex/hooks.json',
       '.agents/adapters/codex/rules/.gitkeep',
       '.agents/agents/.gitkeep',
-      '.agents/bin/launch',
       '.agents/hooks/.gitkeep',
       '.agents/memory/.gitkeep',
       '.agents/permission/policy.yaml',
@@ -517,8 +517,8 @@ recipes:
     assert same.changes == []
 
     def withoutCodex = cook(kitchen, 'io.github.lmarqs.cookbook:agents:0.1.0#connect', [harness: ['claude']])
-    // The launcher drops the attended:codex case.
-    def codexFiles = ['.agents/bin/launch', '.codex/config.toml', '.codex/hooks.json', '.codex/rules']
+    // The summary of the runs drops the attended run's Codex command.
+    def codexFiles = ['.agents/runs/README.md', '.codex/config.toml', '.codex/hooks.json', '.codex/rules']
     assert withoutCodex.changes == codexFiles + ['.gitignore', 'cook.lock']
     withoutCodex.commit()
     assert !new File(kitchen, '.codex').exists()
@@ -814,7 +814,6 @@ CLAUDE.local.md
       '.agents/adapters/codex/config.toml',
       '.agents/adapters/codex/hooks.json',
       '.agents/adapters/codex/rules/.gitkeep',
-      '.agents/bin/launch',
       '.agents/runs/README.md',
       '.claude/settings.json',
       '.claude/skills',

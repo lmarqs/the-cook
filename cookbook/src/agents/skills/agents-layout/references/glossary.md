@@ -9,9 +9,8 @@ the same thing, the term lists it under Avoid.
 | Run | A kind of agent session, declared under `runs` in `policy.yaml`: the sets it allows, asks about or denies, and the choices it makes; in prose, also one session of that kind | Role, profile |
 | Set | A named list of entries under `sets` in `policy.yaml`: which commands or tools, never what may happen to them | Group |
 | Base run | The run `base` names, from which the shared configuration every session loads is generated | Default run |
-| Overlay | What a launched run adds over the base: its files in `.agents/runs/<run>/<harness>/` and its flags in the launcher | Role file |
+| Overlay | What a run other than the base adds to it for one session: its settings file in `.agents/runs/<run>/<harness>/` and the flags in its command. Codex loads no such file, so there it is the flags alone | Role file |
 | Choice | A run's `approvals`, `contain` or `network`; optional, and decided by each person or machine when left out | |
-| Launcher | `.agents/bin/launch`, the rendered script that starts a run on a harness | Wrapper |
 | Transport | Whatever gets a launch into a container or jail and its result back, such as ssh, a jail or egress rules; the kitchen's, never the layout's | |
 | Agent | Whatever acts within a run; a word for prose, never a setting | |
 | Mode | Whether someone answers a session's questions: attended or unattended; a run's `approvals` names who does | |
