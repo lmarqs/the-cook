@@ -186,8 +186,8 @@ final class Draft {
 
     Path target = state.content
     def text = target.toString()
-    def suffix = text.contains('\uFFFD') && losesTargetBytes(target, text) ? ' (target bytes could not be displayed)' : ''
-    "symbolic link to ${text}${suffix}"
+    def lossy = text.contains('\uFFFD') && losesTargetBytes(target, text)
+    "symbolic link to ${text}${lossy ? ' (target bytes could not be displayed)' : ''}"
   }
 
   private static boolean losesTargetBytes(Path target, String text) {
