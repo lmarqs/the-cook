@@ -59,7 +59,8 @@ class Antigravity implements Harness {
 
   /**
    * Antigravity-specific notes for `run` in `.agents/runs/README.md`: any Claude-only rules Antigravity does not
-   * enforce, and the sandbox network note when `network: on`.
+   * enforce, the sandbox network note when `network: on` is in effect, and a warning for a base run with
+   * `contain: external`, which only its command loads.
    */
   @Override
   List<String> runNotes(Run run, Policy policy) {
@@ -67,12 +68,17 @@ class Antigravity implements Harness {
     def unenforced = policy.claudeRules(run)
 
     if (unenforced) {
-      notes << "Antigravity does not enforce: ${unenforced.collect { it[1] }.join(', ')}.".toString()
+      def rules = unenforced.collect { it[1] }.unique()
+      notes << "Antigravity does not enforce these Claude rules: ${rules.join(', ')}.".toString()
     }
 
-    if (run.network == 'on') {
+    if (policy.choices(run).network == 'on') {
       notes << "Note: Antigravity's sandbox has no blanket network switch; " +
           'allow domains with read_url(<domain>) rules.'
+    }
+
+    if (policy.isBase(run) && run.contain == 'external') {
+      notes << "Warning: this command runs without Antigravity's sandbox; plain `agy` keeps each person's own setting."
     }
 
     notes
@@ -181,22 +187,19 @@ class Antigravity implements Harness {
    * auto-load `.agents/adapters/antigravity/settings.json`.
    */
   private static Map<Object, Object> keys(Run run, Policy policy) {
-    Run shared = policy.isBase(run) ? null : policy.baseRun
     Map<String, List<String>> decisions = policy.effective(run)
     Map<Object, Object> keys = Policy.DECISIONS.collectEntries { decision ->
       [(['permissions', decision]): policy.entries(decisions[decision]).collectMany { rules(it) }]
     }.findAll { key, rules -> rules }
 
-    String approvals = run.approvals ?: shared?.approvals
+    def choices = policy.choices(run)
 
-    if (approvals) {
-      keys += APPROVALS[approvals]
+    if (choices.approvals) {
+      keys += APPROVALS[choices.approvals]
     }
 
-    String contain = run.contain ?: shared?.contain
-
-    if (contain) {
-      keys.enableTerminalSandbox = contain == 'harness'
+    if (choices.contain) {
+      keys.enableTerminalSandbox = choices.contain == 'harness'
     }
 
     keys

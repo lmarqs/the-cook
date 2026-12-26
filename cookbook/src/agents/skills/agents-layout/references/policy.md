@@ -168,17 +168,18 @@ only when the run is the base. In any other run, Codex applies the base run's ru
 | Nothing | `allow`, `ask` or `deny` | No rule matches: the sandbox and the approval choice decide |
 | Any decision | The same | As both say |
 
-`.agents/runs/README.md` warns under each such run and names the decisions Codex does not enforce. To stop a command in
+`.agents/runs/README.md` warns under each such run and names the commands Codex decides otherwise, compared by prefix:
+a command another set of the base run already decides the same way is not among them. To stop a command in
 every Codex run, deny its set in the base run, which denies it in every session of every harness. To limit one Codex
 run, contain it, with `contain: harness` or with a container that holds neither the credentials nor the network the
 command needs.
 
 ## What Cook leaves to each person
 
-Every cook writes `.agents/runs/README.md`: for each run, the choices it leaves to each person (the base run) or to
-the machine (any other run), the sets the base run leaves to each person's mode, the Claude rules Codex and
-Antigravity do not enforce, the decisions of a run Codex does not enforce, and warnings for `network: on` and for a
-base run with `contain: external`. An unattended run that leaves `approvals` to the machine stalls on its first prompt
+Every cook writes `.agents/runs/README.md`: for each run, the choices left to each person (the base run) or to the
+machine (any other run), those it takes from the base run, and the sets the base run leaves to each person's mode. Per
+harness it names the Claude rules Codex and Antigravity do not enforce, the commands Codex decides otherwise than the
+run, and the choices that do not reach Claude, and warns about `network: on` and a base run with `contain: external`. An unattended run that leaves `approvals` to the machine stalls on its first prompt
 wherever the person's mode asks; this file is where the review sees it.
 
 ## Example

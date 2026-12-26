@@ -97,6 +97,47 @@ class Policy {
   }
 
   /**
+   * The `approvals`, `contain` and `network` in effect for `run`, by name: its own choice, or else the base run's; null
+   * when neither makes it, and for `network` whenever the harness's sandbox does not contain the run.
+   */
+  Map<String, String> choices(Run run) {
+    def contain = run.contain ?: baseRun?.contain
+    [
+      approvals: run.approvals ?: baseRun?.approvals,
+      contain: contain,
+      network: contain == 'harness' ? run.network ?: baseRun?.network : null,
+    ]
+  }
+
+  /**
+   * The decision `decisions`, set names under `allow`, `ask` and `deny`, gives a command that starts with `words`: the
+   * strictest among the prefixes that match it, or null when none does.
+   */
+  String decisionOn(List<String> words, Map<String, List<String>> decisions) {
+    DECISIONS.reverse().find { decision ->
+      entries(decisions[decision]).any { entry ->
+        entry.prefixes().any {
+          it == words.take(it.size())
+        }
+      }
+    }
+  }
+
+  /**
+   * The sets the base run leaves undecided, in the order of `sets`: those it does not list, unless its decisions on
+   * other sets cover every entry of theirs.
+   */
+  List<String> undecided() {
+    def decisions = baseRun.decisions
+    def claude = entries(decisions.values().flatten())*.claude
+    sets.findAll { name, entries ->
+      !baseRun.decision(name) && entries.any { entry ->
+        entry.claude ? !(entry.claude in claude) : entry.prefixes().any { !decisionOn(it, decisions) }
+      }
+    }.keySet() as List
+  }
+
+  /**
    * Each Claude-only rule `run` is under, the base's included, as a `[decision, rule]` pair, in decision and set order.
    */
   List<List<String>> claudeRules(Run run) {

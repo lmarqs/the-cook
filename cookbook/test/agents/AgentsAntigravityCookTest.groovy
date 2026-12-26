@@ -75,7 +75,7 @@ class AgentsAntigravityCookTest {
       enableTerminalSandbox: false,
     ]
 
-    def unenforced = '  - Antigravity does not enforce: '
+    def unenforced = '  - Antigravity does not enforce these Claude rules: '
     assert new File(kitchen, SUMMARY).readLines().drop(5) == [
       'Plain `agy` does not load `.agents/adapters/antigravity/settings.json`: start Antigravity with a command ' +
       'below, the base run included, so the policy applies. `--settings` needs Antigravity CLI 1.5.22 or later.',
@@ -140,6 +140,16 @@ class AgentsAntigravityCookTest {
     connect(kitchen).commit()
 
     assert new File(kitchen, SUMMARY).readLines().count('  - Antigravity: `agy`') == 2
+  }
+
+  @Test void warnsOfNoSandboxOnlyForTheCommandThatLoadsTheBaseRun() {
+    def kitchen = kitchen('version: 3\nbase: attended\nruns:\n  attended:\n    contain: external\n')
+
+    connect(kitchen).commit()
+
+    assert new File(kitchen, SUMMARY).readLines().findAll { it.contains('sandbox') } == [
+      "  - Warning: this command runs without Antigravity's sandbox; plain `agy` keeps each person's own setting.",
+    ]
   }
 
   @Test void removesAntigravitysFilesWhenItIsDropped() {

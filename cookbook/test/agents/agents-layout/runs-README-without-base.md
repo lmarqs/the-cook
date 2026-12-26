@@ -12,13 +12,14 @@ No base: plain sessions follow each person's settings; the policy applies only t
 - attended: approvals and contain are left to the machine.
   - Claude: `claude --settings .agents/runs/attended/claude/settings.json`
   - Codex: `codex`
-  - Warning: Codex does not enforce this run's own decisions: ask github; allow build. No rule of this policy applies.
-  - Codex does not enforce: mcp__github__*.
+  - Warning: Codex does not enforce this run's own decisions: ask `gh`; allow `./gradlew`. No rule of this policy applies.
+  - Codex does not enforce these Claude rules: mcp__github__*.
   - Codex limits MCP tools with mcp_servers.<id>.disabled_tools in .agents/adapters/codex/config.toml.
 - online: every choice is set.
   - Claude: `claude --permission-mode auto --settings .agents/runs/online/claude/settings.json`
+  - Warning: `network` does not reach Claude: the team's `sandbox.network` keys decide what its sandbox reaches.
   - Codex: `codex -c approval_policy=on-request -c approvals_reviewer=auto_review -c sandbox_mode=workspace-write -c sandbox_workspace_write.network_access=true`
-  - Warning: Codex does not enforce this run's own decisions: allow build. No rule of this policy applies.
+  - Warning: Codex does not enforce this run's own decisions: allow `./gradlew`. No rule of this policy applies.
   - Warning: Codex's sandbox with network on reaches a local Docker socket.
 - sandboxed: approvals and network are left to the machine.
   - Claude: `claude --settings .agents/runs/sandboxed/claude/settings.json`

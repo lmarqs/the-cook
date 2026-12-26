@@ -11,10 +11,10 @@ Codex reads `.codex/`, the base run's rules and settings included, only in a pro
   - Sets left to each person's mode: git-publish, packages, edit.
   - Claude: `claude`
   - Codex: `codex`
-  - Codex does not enforce: mcp__github__*, Bash(git push * --force*).
+  - Codex does not enforce these Claude rules: mcp__github__*, Bash(git push * --force*).
 - worker: every choice is set.
   - Claude: `claude --permission-mode dontAsk --settings .agents/runs/worker/claude/settings.json`
   - Codex: `codex -c approval_policy=never -c sandbox_mode=danger-full-access`
-  - Warning: Codex does not enforce this run's own decisions: deny github; allow git-publish, packages, edit. Of this policy, only the base run's rules apply, and they allow github.
-  - Codex does not enforce: Edit, Write, Bash(git push * --force*), mcp__github__*.
+  - Warning: Codex does not enforce this run's own decisions: deny `gh`; allow `git push`, `npm install`. Of this policy, only the base run's rules apply, and they allow `gh`.
+  - Codex does not enforce these Claude rules: Edit, Write, Bash(git push * --force*), mcp__github__*.
   - Codex limits MCP tools with mcp_servers.<id>.disabled_tools in .agents/adapters/codex/config.toml.

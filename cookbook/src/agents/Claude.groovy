@@ -74,10 +74,31 @@ class Claude implements Harness {
   /** The Claude Code version `--permission-mode` needs. */
   final List<String> runsNotes = ['A command with `--permission-mode` needs Claude Code 2.1.302 or later.']
 
-  /** None: Claude Code enforces every policy rule and choice natively. */
+  /**
+   * Claude-specific notes for `run` in `.agents/runs/README.md`: the choices in effect that its command and settings do
+   * not carry, `approvals: auto` from the base run and `network`; and a warning for a base run with
+   * `contain: external`, which every plain session loads.
+   */
   @Override
   List<String> runNotes(Run run, Policy policy) {
-    []
+    List<String> notes = []
+    def choices = policy.choices(run)
+
+    if (choices.approvals == 'auto' && (policy.isBase(run) || !run.approvals)) {
+      notes << 'Warning: `approvals: auto` does not reach Claude here, since a project cannot set auto mode: the ' +
+          "person's own mode decides."
+    }
+
+    if (choices.network) {
+      notes << "Warning: `network` does not reach Claude: the team's `sandbox.network` keys decide what its sandbox " +
+          'reaches.'
+    }
+
+    if (policy.isBase(run) && run.contain == 'external') {
+      notes << "Warning: every plain Claude session runs without Claude's sandbox."
+    }
+
+    notes
   }
 
   /** Kitchen-root ignore patterns for the local settings file Claude Code writes. */

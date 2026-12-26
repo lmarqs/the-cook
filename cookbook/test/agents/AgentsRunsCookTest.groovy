@@ -348,9 +348,10 @@ runs:
     connect(kitchen, ['codex']).commit()
 
     assert warnings() == [
-      "- Warning: Codex does not enforce this run's own decisions: deny github, merge; ask build; allow push. " +
-      "Of this policy, only the base run's rules apply, and they allow github, build.",
-      "- Warning: Codex does not enforce this run's own decisions: allow push. " +
+      "- Warning: Codex does not enforce this run's own decisions: deny `gh`, `git merge`; ask `./gradlew`; " +
+      "allow `git push`. Of this policy, only the base run's rules apply, and they allow `./gradlew`, `gh` " +
+      'and ask about `git merge`.',
+      "- Warning: Codex does not enforce this run's own decisions: allow `git push`. " +
       "Of this policy, only the base run's rules apply.",
     ]
 
@@ -359,8 +360,8 @@ runs:
     connect(kitchen, ['codex']).commit()
 
     assert warnings().size() == 4
-    assert warnings()[0] == "- Warning: Codex does not enforce this run's own decisions: deny reset; ask merge; " +
-    'allow build, github. No rule of this policy applies.'
+    assert warnings()[0] == "- Warning: Codex does not enforce this run's own decisions: deny `git reset`; " +
+    'ask `git merge`; allow `./gradlew`, `gh`. No rule of this policy applies.'
 
     connect(kitchen, ['claude']).commit()
     assert warnings() == []
@@ -467,9 +468,174 @@ runs:
     assert new File(kitchen, SUMMARY).readLines().drop(9) == [
       '- attended (base): approvals is left to each person.',
       '  - Claude: `claude`',
+      "  - Warning: every plain Claude session runs without Claude's sandbox.",
       '  - Codex: `codex`',
-      '  - Warning: every plain session runs without the harness sandbox.',
+      "  - Warning: every plain Codex session in a trusted project runs without Codex's sandbox.",
     ]
+  }
+
+  @Test void warnsOfNoCodexGapWhereTheBaseRunsRulesGiveTheSameDecision() {
+    assert codexNotes('''\
+version: 3
+base: attended
+sets:
+  read:   [[git, [status, diff]]]
+  status: [[git, status]]
+  reset:  [[git, reset]]
+  hard:   [[git, reset, --hard], [git, reset, --merge]]
+  soft:   [[git, reset, --soft]]
+runs:
+  attended:
+    allow: [read]
+    deny:  [reset]
+  worker:
+    allow: [read, status, soft]
+    deny:  [hard]
+''') == []
+  }
+
+  @Test void namesOnlyTheCommandsWhoseDecisionDiffersInCodex() {
+    assert codexNotes('''\
+version: 3
+base: attended
+sets:
+  github: [[gh]]
+  merge:  [[gh, pr, merge]]
+  docker: [[docker, ps]]
+  images: [[docker]]
+  drop:   [[git, reset], [git, clean]]
+  reset:  [[git, reset]]
+runs:
+  attended:
+    allow: [github, docker]
+    deny:  [reset]
+  worker:
+    allow: [github, docker]
+    deny:  [merge, images, drop]
+''') == [
+      "Warning: Codex does not enforce this run's own decisions: deny `gh pr merge`, `docker`, `git clean`. " +
+      "Of this policy, only the base run's rules apply, and they allow `gh pr merge`, `docker ps`.",
+    ]
+  }
+
+  @Test void reportsASetOfClaudeRulesApartFromTheDecisionsOfCommands() {
+    assert codexNotes('''\
+version: 3
+base: attended
+sets:
+  build: [[./gradlew]]
+  mcp:   [{claude: "mcp__github__*"}]
+runs:
+  attended:
+    allow: [build, mcp]
+  worker:
+    allow: [build]
+''') == [
+      'Codex does not enforce these Claude rules: mcp__github__*.',
+      'Codex limits MCP tools with mcp_servers.<id>.disabled_tools in .agents/adapters/codex/config.toml.',
+    ]
+  }
+
+  @Test void leavesNoSetToEachPersonsModeThatTheBaseRunDecidesThroughAnother() {
+    def kitchen = kitchen('''\
+version: 3
+base: attended
+sets:
+  reset: [[git, reset]]
+  hard:  [[git, reset, --hard]]
+  push:  [[git, push]]
+runs:
+  attended:
+    deny:  [reset]
+  worker:
+    deny:  [hard]
+    allow: [push]
+''')
+
+    connect(kitchen).commit()
+
+    assert new File(kitchen, SUMMARY).readLines().contains("  - Sets left to each person's mode: push.")
+  }
+
+  @Test void summarisesTheChoicesInEffectAndNotOnlyTheRunsOwn() {
+    def kitchen = kitchen('''\
+version: 3
+base: attended
+runs:
+  attended:
+    approvals: none
+    contain: harness
+    network: on
+  plain: {}
+  offline:
+    contain: harness
+    network: off
+  contained:
+    contain: harness
+  external:
+    approvals: auto
+    contain: external
+''')
+    def docker = "  - Warning: Codex's sandbox with network on reaches a local Docker socket."
+    def domains = "  - Note: Antigravity's sandbox has no blanket network switch; " +
+        'allow domains with read_url(<domain>) rules.'
+
+    connect(kitchen, ['antigravity', 'claude', 'codex']).commit()
+
+    assert entry(kitchen, 'plain').take(2) == [
+      '- plain: every choice is set.',
+      '  - From the base run: approvals none, contain harness, network on.',
+    ]
+    assert entry(kitchen, 'plain').containsAll([docker, domains])
+    assert entry(kitchen, 'offline').take(2) ==
+    ['- offline: every choice is set.', '  - From the base run: approvals none.']
+    assert entry(kitchen, 'contained').containsAll([docker, domains])
+    assert entry(kitchen, 'external')[1].startsWith('  - Claude: ')
+    ['offline', 'external'].each {
+      assert !entry(kitchen, it).any {
+        it in [docker, domains]
+      }
+    }
+  }
+
+  @Test void saysWhichChoicesDoNotReachClaude() {
+    def kitchen = kitchen('''\
+version: 3
+base: attended
+runs:
+  attended:
+    approvals: auto
+    contain: harness
+    network: off
+  plain: {}
+  auto:
+    approvals: auto
+    contain: external
+''')
+    def approvals = '  - Warning: `approvals: auto` does not reach Claude here, since a project cannot set auto ' +
+        "mode: the person's own mode decides."
+    def network = "  - Warning: `network` does not reach Claude: the team's `sandbox.network` keys decide what its " +
+        'sandbox reaches.'
+
+    connect(kitchen).commit()
+
+    ['attended', 'plain'].each { assert entry(kitchen, it).containsAll([approvals, network]) }
+    assert !entry(kitchen, 'auto').any { it.contains('Warning') }
+  }
+
+  /** The Codex notes under the run `worker` of `policy`. */
+  private List<String> codexNotes(String policy) {
+    def kitchen = kitchen(policy)
+    connect(kitchen, ['codex']).commit()
+    def notes = entry(kitchen, 'worker').drop(2)
+    notes*.replaceFirst('  - ', '')
+  }
+
+  /** The lines of `run` in `.agents/runs/README.md`. */
+  private static List<String> entry(File kitchen, String run) {
+    def lines = new File(kitchen, SUMMARY).readLines()
+    def start = lines.findIndexOf { it ==~ /- ${run}( \(base\))?: .*/ }
+    [lines[start]] + lines.drop(start + 1).takeWhile { it.startsWith('  - ') }
   }
 
   private static String link(File directory, String name) {

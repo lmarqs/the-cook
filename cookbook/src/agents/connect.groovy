@@ -95,11 +95,12 @@ settings | owned |
 | `.agents/runs/<run>/antigravity/settings.json` | Full effective settings for the run (merging the base run): \
 `permissions.allow`, `ask` and `deny`, `agentMode`, `toolPermission` and `enableTerminalSandbox`; passed with \
 `--settings` | `--harness=antigravity` and a run, not the base, that renders settings | owned |
-| `.agents/runs/README.md` | One entry per run: the command that starts it on each harness; the choices it leaves to \
-each person, for the base run, or to the machine; the sets the base run leaves to each person's mode; with \
-`--harness=codex`, the decisions of each other run, which Codex does not enforce; with `--harness=codex` or \
-`--harness=antigravity`, the Claude rules it does not enforce; and warnings for `network: on` and a base run with \
-`contain: external` | A harness and the policy has a run | owned |
+| `.agents/runs/README.md` | One entry per run: the command that starts it on each harness; the choices left to \
+each person, for the base run, or to the machine; the choices taken from the base run; the sets the base run leaves to \
+each person's mode; with `--harness=codex`, the commands each other run decides otherwise than the rules Codex loads; \
+with `--harness=codex` or `--harness=antigravity`, the Claude rules it does not enforce; and warnings for a choice \
+that does not reach a harness, `network: on` and a base run with `contain: external` | \
+A harness and the policy has a run | owned |
 | `.gitignore` | The section `harnesses`: the argument line; each selected harness's directory re-included over an \
 earlier rule, then its contents ignored except the links above, all committed; and `CLAUDE.md`, `CLAUDE.local.md` and \
 `**/.claude/CLAUDE.md`, which would make Claude skip `AGENTS.md` | Always | owned |
@@ -154,8 +155,22 @@ the lock records, so cook with the `--harness` arguments alone, and
 `io.github.lmarqs.cookbook:orca:<version>#worktrees` to have Orca run the setup and teardown.
 
 A release up to 16 wrote `.agents/bin/launch` and, per run, `.agents/runs/<run>/codex/rules/run.rules`: cooking a
-newer one removes both. In the same commit, replace each call to the launcher, such as a loop runner's command, with
-the run's command from the new `.agents/runs/README.md`. What the launcher did and nothing does now: load a run's own
+newer one removes both. Upgrade in this order, in one commit:
+
+1. When `cook.lock` lists `io.github.lmarqs.cookbook:ralph#ralph-tui`, run
+   `cook discard io.github.lmarqs.cookbook:ralph#ralph-tui`. No newer release has that recipe, and cooked with
+   `--worker-run` it needs the launcher, so `cook check` fails while the lock keeps it. The discard leaves the seeded
+   `.ralph-tui/config.toml` and prompts to the team.
+2. Cook this recipe.
+3. Replace each call to the launcher, such as in a loop runner's configuration, with the run's command from the new
+   `.agents/runs/README.md`.
+4. Refresh `.agents/README.md`, which was seeded once and still names the launcher: the rows `permission/policy.yaml`,
+   `runs/` and `bin/launch` under What lives where, the row Run under Ways of working, and the sections Launching and
+   Loop runners. `templates/README.template.md` of the `agents-layout` skill at the newer release holds their text.
+   The opening comment of `.agents/permission/policy.yaml` and the generated files line of `AGENTS.md` may name the
+   launcher too.
+
+What the launcher did and nothing does now: load a run's own
 rules into Codex, trust the project and its hooks for a Codex run, drop a caller's `--sandbox`, and check the
 harness's version. Once no launched Codex run is left, delete the homes it built,
 `${XDG_STATE_HOME:-~/.local/state}/cook/codex/`.

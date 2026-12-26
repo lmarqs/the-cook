@@ -245,11 +245,11 @@ class Agents {
 
   /**
    * `.agents/runs/README.md`, once `permit` is given a harness and the policy has a run: where to start the commands
-   * from and each harness's notes, then one entry per run in policy order. An entry names the choices the run leaves
-   * out, to each person for the base run and to the machine for any other, `network` only under `contain: harness`; for
-   * the base run, the sets it leaves to each person's mode; then, per harness, `Harness.command` and
-   * `Harness.runNotes`; and a warning for a base run with `contain: external`. Without a base, a line saying so opens
-   * the list.
+   * from and each harness's notes, then one entry per run in policy order. An entry names the choices neither the
+   * run nor the base makes, left to each person for the base run and to the machine for any other, `network` only under
+   * `contain: harness`; for the base run, the sets it leaves to each person's mode, and for any other the choices it
+   * takes from the base; then, per harness, `Harness.command` and `Harness.runNotes`. Without a base, a line saying
+   * so opens the list.
    */
   @File(path = '.agents/runs/README.md')
   String runsSummary() {
@@ -287,27 +287,30 @@ class Agents {
   /** The summary lines of `run`: its entry, then a nested list item per further line. */
   private static List<String> summary(Run run, Policy policy, List<Harness> harnesses) {
     def base = policy.isBase(run)
-    def applying = ['approvals', 'contain'] + (run.contain == 'harness' ? ['network'] : [])
-    def left = applying.findAll { run[it] == null }
+    def choices = policy.choices(run)
+    def applying = ['approvals', 'contain'] + (choices.contain == 'harness' ? ['network'] : [])
+    def left = applying.findAll { !choices[it] }
     def who = base ? 'each person' : 'the machine'
     def first = left ? "${joined(left)} ${left.size() == 1 ? 'is' : 'are'} left to ${who}." : 'every choice is set.'
     List<String> more = []
 
     if (base) {
-      def unlisted = policy.sets.keySet().findAll { !run.decision(it) }
+      def undecided = policy.undecided()
 
-      if (unlisted) {
-        more << "Sets left to each person's mode: ${unlisted.join(', ')}.".toString()
+      if (undecided) {
+        more << "Sets left to each person's mode: ${undecided.join(', ')}.".toString()
+      }
+    } else {
+      def inherited = applying.findAll { choices[it] && !run[it] }.collect { "${it} ${choices[it]}" }
+
+      if (inherited) {
+        more << "From the base run: ${inherited.join(', ')}.".toString()
       }
     }
 
     more.addAll(harnesses.collectMany { harness ->
       ["${harness.name.capitalize()}: `${harness.command(run, policy)}`".toString()] + harness.runNotes(run, policy)
     })
-
-    if (base && run.contain == 'external') {
-      more << 'Warning: every plain session runs without the harness sandbox.'
-    }
 
     ["- ${run.name}${base ? ' (base)' : ''}: ${first}".toString()] + more.collect { "  - ${it}".toString() }
   }
