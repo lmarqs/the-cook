@@ -15,7 +15,7 @@ Keep shared files in `.agents/` and harness-specific files in `adapters/<harness
 | --- | --- | --- |
 | `/AGENTS.md` | Instructions for every agent, whatever its harness or run. Each harness reads it natively | The team |
 | `skills/` | One directory per skill with its `SKILL.md`. Codex and Antigravity read it natively; Claude through `/.claude/skills` | The team |
-| `hooks/` | Shared hook scripts and their supporting files. Use `$CLAUDE_PROJECT_DIR` with Claude, paths relative to the session directory with Codex, and paths relative to `.agents/` with Antigravity | The team |
+| `hooks/` | Shared hook scripts and their supporting files. Hook settings reach them from `$CLAUDE_PROJECT_DIR` with Claude, from the Git root with Codex, as `sh -c 'exec "$(git rev-parse --show-toplevel)/.agents/hooks/<script>"'`, and by paths relative to `.agents/` with Antigravity | The team |
 | `memory/` | The traps sessions met in one area, a file each, read when `AGENTS.md` points to them; no secrets | The team |
 | `agents/` | One Markdown file per subagent. Antigravity reads it natively. For connected Claude and Codex, Cook renders subagents into `adapters/<harness>/agents/` and links them from the harness directory | The team |
 | `permission/policy.yaml` | Sets of commands and tools and the runs that allow, ask about or deny them. Claude loads the optional `base` from project settings, as does Codex in trusted projects. Antigravity gets it through the launcher | The team |
