@@ -115,7 +115,7 @@ command](#the-command-of-a-run).
 
 | The policy says | Claude | Codex | Antigravity |
 | --- | --- | --- | --- |
-| A prefix in the base run | Every session | Every session in a trusted project | A session started with the run's command |
+| A prefix in the base run | Every session | Every session in a trusted project | A session started with any run's command: another run's settings build on the base's |
 | A prefix in another run | A session started with the run's command | Never | A session started with the run's command |
 | A Claude rule, in any run | Same as a prefix in that run | Never | Never |
 | `approvals: auto` in the base run | Never | Same as a prefix in the base run | Same as a prefix in the base run |
@@ -171,7 +171,8 @@ the project's settings.
 ## Codex and a run's own rules
 
 Codex loads no rule file for one session ([codex.md](codex.md#runs)), so a run's `allow`, `ask` and `deny` reach Codex
-only when the run is the base. In any other run, Codex applies the base run's rules and the run's choices:
+only when the run is the base. In any other run, Codex applies the run's choices, the base run's rules in a trusted
+project, and any rules the team or the person adds in Codex itself:
 
 | The base run says | The run says | In Codex |
 | --- | --- | --- |

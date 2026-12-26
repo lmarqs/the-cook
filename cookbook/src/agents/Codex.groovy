@@ -334,8 +334,8 @@ class Codex implements Harness {
 
     def intended = unenforced.groupBy { policy.decisionOn(it, together) }
     def named = Policy.listed(intended.collectEntries { decision, words -> [decision, words*.join(' ')] })
-    def applied = policy.base ? "Codex applies only the base run's rules, and they still decide every command they " +
-        'name, narrower ones included: what they allow is allowed, whatever this run says.' :
+    def applied = policy.base ? "Of this policy, Codex applies only the base run's rules, in a trusted project, and " +
+        'they decide every command they name, narrower ones included, whatever this run says.' :
         'No rule of this policy applies.'
     ["Warning: Codex does not enforce this run's own decisions: ${named}. ${applied}".toString()]
   }

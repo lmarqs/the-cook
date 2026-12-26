@@ -25,8 +25,8 @@ class AgentsRunsCookTest {
   ['approval_policy', 'approvals_reviewer', 'sandbox_mode', 'sandbox_workspace_write']
   private static final String BASE_RUN = "  attended:                # no choices: each person's settings decide\n"
   private static final String SUMMARY = '.agents/runs/README.md'
-  private static final String BASE_RULES = "Codex applies only the base run's rules, and they still decide every " +
-  'command they name, narrower ones included: what they allow is allowed, whatever this run says.'
+  private static final String BASE_RULES = "Of this policy, Codex applies only the base run's rules, in a trusted " +
+  'project, and they decide every command they name, narrower ones included, whatever this run says.'
 
   @Rule public TemporaryFolder folder = new TemporaryFolder()
 
