@@ -79,19 +79,46 @@ defaults:
   - scope:
       path: cookbook/src/hello/README.md
     values:
+      search_title: First Cook recipes to try, for people and agents
       description: Describes the hello cookbook artifact, the first recipes to cook, one for people and one that teaches coding agents Cook.
   - scope:
       path: core/README.md
     values:
+      search_title: How Cook evaluates and cooks a recipe
       description: Describes how the core, thecook.cookbook, cooks recipes named by coordinates or by a Groovy path in the kitchen.
   - scope:
       path: infra/README.md
     values:
+      search_title: How Cook resolves cookbook releases
       description: Describes how infra connects the core to the places cookbook releases come from, such as Maven repositories and local paths.
   - scope:
       path: docs/get-started.md
     values:
       search_title: Set up Claude Code and Codex with one policy
+  - scope:
+      path: docs/features/README.md
+    values:
+      search_title: Cook features and where to read about each
+  - scope:
+      path: docs/features/cook.md
+    values:
+      search_title: Cook a recipe and review one diff before writing
+  - scope:
+      path: docs/features/glossary.md
+    values:
+      search_title: "Cook glossary: recipe, kitchen, lock and more"
+  - scope:
+      path: docs/philosophy.md
+    values:
+      search_title: Why Cook manages repository configuration
+  - scope:
+      path: docs/architecture.md
+    values:
+      search_title: "Cook architecture: recipes, ownership and the lock"
+  - scope:
+      path: docs/contributing.md
+    values:
+      search_title: Tenets for contributing to Cook
   - scope:
       path: docs/write-a-recipe.md
     values:
@@ -119,15 +146,18 @@ defaults:
   - scope:
       path: cookbook/src/beads/README.md
     values:
+      search_title: Beads task tracking recipes for coding agents
       description: Describes the beads cookbook artifact, which sets how a repository tracks tasks with Beads and documents Beads Viewer.
   - scope:
       path: cookbook/src/orca/README.md
     values:
+      search_title: Orca worktree setup and teardown recipe
       description: Describes the orca cookbook artifact, which has Orca run a team's setup and teardown scripts in the worktrees it creates.
   # A page's own front matter takes only description, audience and keywords, so a moved page's old URL is kept here.
   - scope:
       path: docs/features/traps.md
     values:
+      search_title: Traps in agent and repository configuration
       redirect_from:
         - /docs/features/pitfalls.html
   - scope:
