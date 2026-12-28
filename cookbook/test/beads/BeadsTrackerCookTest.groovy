@@ -40,7 +40,7 @@ class BeadsTrackerCookTest {
     ]*.toString()
     def lock = CookLock.parse(new File(kitchen, 'cook.lock').text)
     assert lock.arguments(NAME) == [:]
-    def policyPaths = [['dolt', 'local-only'], ['dolt', 'auto-push'], ['no-git-ops']]
+    def policyPaths = [['dolt', 'local-only'], ['dolt', 'auto-push']]
     policyPaths.addAll([['export', 'auto'], ['export', 'git-add']])
     def policyTargets = policyPaths.collect { new KeyTarget('.beads/config.yaml', it) }
     def expectedTargets = [new SectionTarget('.gitignore', "${NAME}/tracker")] + policyTargets
@@ -202,6 +202,18 @@ dolt:
     assert !new File(kitchen, 'cook.lock').exists()
   }
 
+  @Test void theTeamDecidesWhetherBeadsGuidesAgentsToRunGit() {
+    [true, false].each { noGitOps ->
+      def kitchen = kitchen("no-git-ops-${noGitOps}")
+      write(kitchen, '.beads/config.yaml', "no-git-ops: ${noGitOps}\n")
+
+      cook(kitchen, TRACKER).commit()
+
+      policy(kitchen, false)
+      assert !new YamlDocument(new File(kitchen, '.beads/config.yaml').text).set(['no-git-ops'], noGitOps)
+    }
+  }
+
   @Test void invalidShareAndMissingOrOutsideInstructionTargetsWriteNothing() {
     def kitchen = kitchen()
     [
@@ -234,7 +246,6 @@ dolt:
     def config = new YamlDocument(new File(kitchen, '.beads/config.yaml').text)
     assert !config.set(['dolt', 'local-only'], localOnly)
     assert !config.set(['dolt', 'auto-push'], false)
-    assert !config.set(['no-git-ops'], true)
     assert !config.set(['export', 'auto'], false)
     assert !config.set(['export', 'git-add'], false)
   }

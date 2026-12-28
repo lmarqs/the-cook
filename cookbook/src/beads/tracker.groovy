@@ -1,5 +1,5 @@
 @help('''
-Sets up Beads tracker policy for a team or one clone: five native configuration keys, required root ignore rules,
+Sets up Beads tracker policy for a team or one clone: four native configuration keys, required root ignore rules,
 and workflow guidance in the instruction files you name. Cooking needs no Beads binary and creates no task store.
 
 ## API
@@ -43,8 +43,8 @@ store without `BEADS_DIR`. No bootstrap, initialization or synchronization comma
 | --- | --- | --- | --- |
 | `.beads/config.yaml` | `dolt.local-only=false` | `--share=team` | owned |
 | `.beads/config.yaml` | `dolt.local-only=true` | `--share=clone` | owned |
-| `.beads/config.yaml` | `dolt.auto-push=false`, `no-git-ops=true`, `export.auto=false`, \
-`export.git-add=false`, as nested YAML keys | Always | owned |
+| `.beads/config.yaml` | `dolt.auto-push=false`, `export.auto=false`, `export.git-add=false`, \
+as nested YAML keys | Always | owned |
 | Root `.gitignore` | `tracker` section with argument line, `/.beads/*`, `!/.beads/config.yaml` | \
 `--share=team` | owned |
 | Root `.gitignore` | `tracker` section with argument line and `/.beads/` | `--share=clone` | owned |
@@ -83,7 +83,7 @@ tracked files tracked despite new ignore rules: review `git ls-files .beads`, an
 from the index with `git rm --cached <path>` when appropriate, retaining their local copies. Changing mode never
 deletes tasks, unpublishes history or changes a native remote's destination.
 
-Discard removes only the five owned keys and tracker sections. Removing clone's local-only key can re-enable a
+Discard removes only the four owned keys and tracker sections. Removing clone's local-only key can re-enable a
 preserved native remote; review effective policy before using `bd` again. Discard restores no earlier values.
 
 ## Traps
