@@ -5,7 +5,7 @@ package io.github.lmarqs.cookbook.beads
  *
  * ## Writes for
  *
- * bd 1.3.1 embedded Dolt: five nested YAML keys in `.beads/config.yaml`, Git ignore patterns in the root
+ * bd 1.3.1 embedded Dolt: four nested YAML keys in `.beads/config.yaml`, Git ignore patterns in the root
  * `.gitignore`, and Markdown tracker sections in explicitly named instruction files. Native bootstrap owns the
  * database, metadata and `sync.remote`; this model neither initializes nor synchronizes them.
  *
@@ -54,13 +54,12 @@ class BeadsTracker {
     this.cookedWith = cookedWith
   }
 
-  /** The five policy keys alone; native remotes and unrelated YAML siblings retain their ownership. */
+  /** The four policy keys alone; native remotes and unrelated YAML siblings retain their ownership. */
   @Keys(path = '.beads/config.yaml')
   Map configKeys() {
     cookedWith ? [
       (['dolt', 'local-only']): share == 'clone',
       (['dolt', 'auto-push']): false,
-      'no-git-ops': true,
       (['export', 'auto']): false,
       (['export', 'git-add']): false,
     ] : null

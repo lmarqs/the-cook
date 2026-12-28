@@ -13,7 +13,7 @@ once. Each recipe's help, read with `cook help <coordinates>`, says what it writ
 | Instructions and permissions written once for the harnesses a team uses | `agents#seed` creates `AGENTS.md` and `.agents/permission/policy.yaml`. `agents#connect` renders the policy's base run into Claude Code's, Codex's and Antigravity's shared settings, an overlay for each other run, and the command that starts each run on each connected harness, in `.agents/runs/README.md`. Codex enforces the base run's command prefixes only | [agents](src/agents/README.md) |
 | A fresh clone, a cloud session or CI that reads the setup without cooking | The `.claude/` and `.codex/` links into `.agents/` are committed, so a fresh checkout already holds each harness's settings, hooks and skills, and each harness reads `AGENTS.md` natively | [agents](src/agents/README.md) |
 | A worktree for each agent | `git#worktrees` ignores `.worktrees/`, states the rule `.worktrees/<branch>` in `AGENTS.md` and seeds the `setup` and `teardown` scripts the team fills in. `orca#worktrees` has Orca run them in the worktrees it creates and removes, for whichever agent it starts there | [git](src/git/worktrees.groovy), [orca](src/orca/worktrees.groovy) |
-| A shared or personal task graph | `beads#tracker` owns five native policy keys and root ignores, with `--share=team` by default or `--share=clone` for local-only tasks. After cooking, native Beads bootstraps and synchronizes task history separately from source commits | [beads](src/beads/README.md), [tracker help](src/beads/tracker.groovy) |
+| A shared or personal task graph | `beads#tracker` owns four native policy keys and root ignores, with `--share=team` by default or `--share=clone` for local-only tasks. After cooking, native Beads bootstraps and synchronizes task history separately from source commits | [beads](src/beads/README.md), [tracker help](src/beads/tracker.groovy) |
 | Optional graph recommendations | Independent `beads#viewer` owns its export ignore and explicitly named instruction sections. Native export creates a compatibility snapshot; Beads remains authoritative, and Viewer selection never claims a task | [viewer help](src/beads/viewer.groovy) |
 | Output kept to one clone | With `--share=clone`, `beads#tracker` keeps `.beads/` out of commits. `replicate` cooks the tracker's configuration again in a fresh clone from the source and arguments `cook.lock` records | [replicate](../docs/features/replicate.md) |
 | A variant for one branch | Cooking a recipe with other arguments, or editing a seeded file, on a branch changes committed files and `cook.lock`, so the variant reaches every worktree of that branch and merges with it | [the lock](../docs/architecture.md#ownership-and-the-lock) |
@@ -336,7 +336,7 @@ Models
 $ cook help io.github.lmarqs.cookbook:beads:0.0.0#tracker
 io.github.lmarqs.cookbook:beads:0.0.0#tracker
 
-Sets up Beads tracker policy for a team or one clone: five native configuration keys, required root ignore rules,
+Sets up Beads tracker policy for a team or one clone: four native configuration keys, required root ignore rules,
 and workflow guidance in the instruction files you name. Cooking needs no Beads binary and creates no task store.
 
 ## API
@@ -380,7 +380,7 @@ store without `BEADS_DIR`. No bootstrap, initialization or synchronization comma
 | --- | --- | --- | --- |
 | `.beads/config.yaml` | `dolt.local-only=false` | `--share=team` | owned |
 | `.beads/config.yaml` | `dolt.local-only=true` | `--share=clone` | owned |
-| `.beads/config.yaml` | `dolt.auto-push=false`, `no-git-ops=true`, `export.auto=false`, `export.git-add=false`, as nested YAML keys | Always | owned |
+| `.beads/config.yaml` | `dolt.auto-push=false`, `export.auto=false`, `export.git-add=false`, as nested YAML keys | Always | owned |
 | Root `.gitignore` | `tracker` section with argument line, `/.beads/*`, `!/.beads/config.yaml` | `--share=team` | owned |
 | Root `.gitignore` | `tracker` section with argument line and `/.beads/` | `--share=clone` | owned |
 | Root `.gitignore` | In that section: `.dolt/`, `*.db`, `.beads-credential-key`, `.beads/proxieddb/`, `*.gate.lock*` | Always | owned |
@@ -416,7 +416,7 @@ tracked files tracked despite new ignore rules: review `git ls-files .beads`, an
 from the index with `git rm --cached <path>` when appropriate, retaining their local copies. Changing mode never
 deletes tasks, unpublishes history or changes a native remote's destination.
 
-Discard removes only the five owned keys and tracker sections. Removing clone's local-only key can re-enable a
+Discard removes only the four owned keys and tracker sections. Removing clone's local-only key can re-enable a
 preserved native remote; review effective policy before using `bd` again. Discard restores no earlier values.
 
 ## Traps

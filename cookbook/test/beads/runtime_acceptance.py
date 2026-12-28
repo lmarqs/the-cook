@@ -330,8 +330,8 @@ bd --db "$beads_dir" export -o "$beads_dir/issues.jsonl" &&
             self.check(f"{repo.name}: unrelated instructions preserved",
                        (repo / "AGENTS.md").read_text() == "# Synthetic instructions\n\nKeep team guidance.\n")
             remaining = (repo / ".beads/config.yaml").read_text() if (repo / ".beads/config.yaml").exists() else ""
-            self.check(f"{repo.name}: five owned keys removed", all(key not in remaining for key in
-                       ("local-only:", "auto-push:", "no-git-ops:", "git-add:", "auto:")))
+            self.check(f"{repo.name}: four owned keys removed", all(key not in remaining for key in
+                       ("local-only:", "auto-push:", "git-add:", "auto:")))
             if repo.name.startswith("existing"):
                 self.check(f"{repo.name}: native remote and unrelated YAML preserved",
                            "remote:" in remaining and "acceptance: preserve" in remaining)
