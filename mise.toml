@@ -1,3 +1,2 @@
 [tools]
-"github:lmarqs/the-cook" = "16.0.0"
 java = "temurin-17"
