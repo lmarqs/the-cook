@@ -18,7 +18,9 @@ one an abstract page loses first. Sources: PEP 1, Motivation; Rust RFC template,
 Each fact reads best on one page; other pages link it, with link text that names the fact. A copy drifts from its
 original, and a restated value is what goes stale: outdated references were found in 28.9% of 991 top projects
 (Tan et al. 2024). The code, contracts and version history own their own facts, so a page holds only what the
-repository shows nowhere else.
+repository shows nowhere else. The entry points on a feature page are the one exception: a flat list of what reaches
+the feature, which ties the page to the code in one place and keeps the code's names out of the prose. The interface
+page and its contract still own parameters, payloads and limits.
 
 ## The kind is the question a reader brings, never the subject
 
@@ -52,8 +54,25 @@ page is edited for its facts, and its structure changes only when it fails a rea
 
 ## A page never holds a placeholder
 
-A blank in a committed page reads as a fact nobody knows, and stays. What the sources do not give is asked of the
-person; what stays unknown is left out and reported.
+A blank in a committed page reads as a fact nobody knows, and stays. A guess is worse: a purpose inferred from the code
+or a pull request reads as one the team stated. What the sources do not give is asked of the person; what stays unknown
+is left out and reported.
+
+## A page is written from intent and facts, not beside the code
+
+An agent that reads the code and then writes repeats the code's names and order, and the page documents the
+implementation. Intent and facts come from different sources and do different jobs: the person knows what the subject
+is for and what went wrong, and the code knows what it does. They are therefore gathered apart, and the page is written
+from them with the code closed. The writer cannot tell what the page leaves out, since they know it already, so a
+reader who did not write the page reviews it.
+
+## An opening answers the kind's question
+
+A reader decides at the opening whether to go on, and may stop there. Each kind answers its own question, so each opens
+its own way. The feature opening, what the unit is, what goes wrong, what the design does about it, follows the
+situation, complication and answer of Minto's Pyramid Principle, and was kept after about fourteen corrected passes on
+one page. The other openings are derived from each kind's question and not yet tried on pages; a team replaces any of
+them on its map.
 
 ## Structure appears with its first content
 
@@ -73,7 +92,7 @@ Each choice, its reason and its source.
 | The map wins over the skill, and a kind's existing pages set its shape | Agents put the recipe above the project and reshaped good pages to match it | An adoption in a private repository; issue #101 |
 | No templates; each kind has one example page marked as one good page, not the page | Templates were copied, their blanks survived into committed pages, and pages were forced into their sections; models learn surface cues from examples and labels in the prompt and apply them where the cue and the meaning part | An adoption in a private repository; issue #101; Geirhos et al. 2020, *Shortcut learning in deep neural networks*; Zhou et al. 2024 on spurious concept-label links in in-context examples; Anthropic, *Prompting best practices* |
 | The map names no section a page must have | A rigid output format lowers the quality of what is written into it, and a page reshaped to a form loses the facts its old shape carried | Tam et al. 2024, *Let Me Speak Freely?*; an adoption in a private repository |
-| A page never holds a placeholder; what stays unknown is reported, not marked | A blank in a committed page reads as a fact nobody knows, and stays | An adoption in a private repository; issue #101 |
+| A page never holds a placeholder or a guess; what stays unknown is reported, not marked | A blank in a committed page reads as a fact nobody knows, and stays; an inferred purpose reads as one the team stated | An adoption in a private repository; issue #101 |
 | An existing page is edited for its facts; its shape changes only when it fails a reader | Pages reshaped to an example lost structure and wording that served their readers | An adoption in a private repository; the repository owner's decision, issue #101 |
 | A kind is described by when a fact belongs there, with the common misfilings and their giveaways | A question placed against a fact teaches; a sorting rule is applied literally | A hand-written map in a private repository; the `domain-modeling` skill's ADR test |
 | Each kind says when a fact belongs there, naming in a clause where a near fact goes instead; a subject that spans kinds is the map's worked example | A boundary stated from one side only leaves the reader guessing at the other; a full routing table reads as orders | The repository owner's decision, issues #98 and #101 |
@@ -102,6 +121,12 @@ Each choice, its reason and its source.
 | A copy of the tracker's state is a misfiling; a team that keeps a plan in `docs/` for its reasons declares a kind for it | State changes faster than pages and a copy drifts, while a program's phase order and reasons can outlive an issue | Issue #98; a roadmaps kind declared in an adoption; issue #101 |
 | Link text names the fact; the value stays on its owner | The sentence reads without the hop, and a restated value is what goes stale | One owner per fact; Tan et al. 2024 |
 | A feature page holds its known limits, each with its workaround | A limit is a fact about the behavior it qualifies, read with it and removed in the change that lifts it | One owner per fact; the repository owner's decision |
+| By default a feature page opens in three sentences: what it is, what goes wrong, what the design does | With no shape given, openings described storage and jobs; with writing techniques but no ceiling, they grew too long | A feature page rewritten in a private repository; Minto, *The Pyramid Principle*, read in secondary sources |
+| Each other kind has a default opening of its own | A kind answers its own question, so one opening does not fit all | Derived from each kind's question; not yet tried on pages |
+| A feature page lists its entry points once, without parameters or payloads | A reader who changes the feature finds its code from one place; the interface page and its contract own the rest | The repository owner's decision |
+| Intent, facts and the map are gathered apart; the page is written without reading the code, by another agent where there are subagents | A writer cannot repeat a name it never saw | A feature page rewritten in a private repository; the split between agents is a proposal |
+| A reader who did not write a new page reviews it, given only the page and the map | The writer judged its own opening wrongly several times | A feature page rewritten in a private repository |
+| A term appears in full at its first mention in a section and where a reader arrives without context, and may be shorter elsewhere | A full term in every sentence makes the text repetitive; the list of places is a judgment | A feature page rewritten in a private repository |
 | An interface page links its contract file | The definition file is the contract, and the reference is built from it | OpenAPI Initiative; Google AIP-192 |
 | One runbook per trigger, steps with expected output | The responder verifies each step under pressure | Google SRE workbook; AWS OPS07-BP03 |
 | A runbook for a symptom names its causes and a remedy for each, and tells the causes apart first | A responder who checks before acting fixes the cause the symptom has, not the first one guessed | OASIS DITA 1.3 troubleshooting topic; Elastic troubleshooting content type |

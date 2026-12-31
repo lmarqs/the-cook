@@ -199,7 +199,12 @@ docs.on = true
       'edited for its facts',
       'no kind fits',
       'changed no fact',
-      'front matter'
+      'front matter',
+      '**Intent**',
+      '**Facts**',
+      'the code closed',
+      'a reader who did not write it',
+      'entry points are listed once'
     ].each {
       assert text.contains(it)
     }
@@ -214,11 +219,14 @@ docs.on = true
       def text = new File(references, "${kind}.md").text
       ['Diátaxis type', 'A fact belongs here when', 'What makes a good', '## Example', 'one good page, not the page']
       .each { assert text.contains(it): "${kind}.md lacks ${it}" }
+      assert text =~ /[Bb]y default (it )?opens/: "${kind}.md gives no default opening"
       assert !text.contains('[[fill')
       assert !(text =~ /(?m)^- (Gives|Names|Lists|Describes|Shows), in `[A-Z]/)
     }
+    assert new File(references, 'features.md').text.contains('## Entry points\n\n- ')
     def map = new File(references, 'map.md').text
-    ['one owner', '## Front matter', '## Misfilings', '## A new kind', 'what happened'].each { assert map.contains(it) }
+    ['**opening**', 'one owner', '## Front matter', '## Misfilings', '## A new kind', 'what happened']
+    .each { assert map.contains(it) }
     def descriptions = (KINDS + ['glossary']).collect { name ->
       def text = new File(references, "${name}.md").text
       def front = text =~ /```markdown\n---\ndescription: (\S.*)\naudience: (\S.*)\n(keywords: \S.*\n)?---\n# /

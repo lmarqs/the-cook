@@ -1,9 +1,12 @@
 # Glossary
 
-The glossary gives each concept one name, so a search finds every page about it. It holds only this project's
-terms.
+Holds this project's terms, one name for each concept.
 
-`docs/glossary.md` in the made-up `acme`:
+A page gives a term in full at its first mention in the opening and in each section, and where a reader arrives without
+context: a heading, a table cell, a list item, link text. Elsewhere, even for a term marked "always in full", a shorter
+form serves, as "the limit" for "the session limit", while only that term fits it. An `_Avoid_` synonym never does.
+
+`docs/glossary.md`, one good page:
 
 ```markdown
 ---

@@ -1,24 +1,28 @@
 # Features
 
-Holds what the system does, one page per unit of behavior. Diátaxis type: reference. A page answers "what does it
-do, and why is it so?"
+Holds what the system does, one page per unit of behavior. Diátaxis type: reference. A page answers "what does it do,
+and why is it so?"
 
-A fact belongs here when it states what a unit owes its users and the code cannot be read for it: a threshold, a
-rule, who may do what. A limit an interface's callers rely on is the interface's; a reason that meets the decision
-bar is a record, and one below it stays here; operating the unit is a runbook. A trap of the product, a behavior
-that looks right to its users and is not, is one of these facts: the unit's page names it.
+A fact belongs here when it states what a unit owes its users and the code cannot be read for it: a threshold, a rule,
+who may do what. A limit an interface's callers rely on is the interface's; a reason that meets the decision bar is a
+record; operating the unit is a runbook. A trap of the product, a behavior that looks right to its users and is not,
+belongs here.
 
 What makes a good feature page:
 
-- It opens with what the unit is and why it is so, as it happened: a reason too small for a record has no other
-  owner.
-- It follows the unit's own structure, its inputs, states and outputs, so a reader finds a fact where the product
-  puts it. A rule that is arithmetic over state carries a worked example.
+- By default it opens in three short sentences, one idea each: what the unit is, to whoever uses it; what goes wrong or
+  is not obvious; what the design does about it, ending on the words the sections pick up. Rules wait for the sections.
+- Its prose says what users see happen and when; tables, classes, functions and jobs stay in the code.
+- It tells as it happened each reason too small for a record.
+- It follows the unit's own structure, its inputs, states and outputs. A rule that is arithmetic over state carries a
+  worked example.
+- It lists its entry points once, flat: each route, command, job or event that reaches the unit, with what the caller
+  gets back and the side effects in a sentence. Parameters and payloads stay with [the interface](api.md), linked.
 - It names what the unit does not handle, each with its workaround, and links the decisions behind it.
 
 ## Example
 
-This shows one good page, not the page. `docs/features/sessions.md` in the made-up `acme`:
+`docs/features/sessions.md`, one good page, not the page:
 
 ```markdown
 ---
@@ -28,9 +32,16 @@ keywords: [session timeout, idle logout]
 ---
 # Sessions
 
-A session keeps a user logged in until logout or 30 minutes without a request. The limit was 10 minutes until 2023, when
-shoppers paying on slow connections lost their carts mid-checkout.
+A session keeps a shopper logged in. A shopper slow to pay looks like one who left: until 2023 a 10-minute limit
+emptied carts mid-checkout. So a session waits 30 minutes for the next request, which renews it, and ends at logout.
 
-Each request renews the session for 30 minutes; logout deletes it at once. Every replica reads the same
-[session store](../adr/0007-keep-sessions-in-a-shared-store.md), so a user stays logged in whichever one answers.
+## Renewal and end
+
+Each request starts the 30 minutes again; logout ends them at once. Every replica reads the same
+[session store](../adr/0007-keep-sessions-in-a-shared-store.md), so any of them can answer.
+
+## Entry points
+
+- `POST /login`: returns the session cookie; starts a session.
+- `POST /logout`: returns nothing; ends the session.
 ```
