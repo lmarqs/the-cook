@@ -10,8 +10,8 @@ belongs here.
 
 What makes a good feature page:
 
-- By default it opens in three short sentences, one idea each: what the unit is, to whoever uses it; what goes wrong or
-  is not obvious; what the design does about it, ending on the words the sections pick up. Rules wait for the sections.
+- By default it opens in three short sentences, one idea each: what the unit is, to its users; *but* what goes wrong
+  or is not obvious; *so* what the design does, ending on the words the sections pick up. Rules wait for the sections.
 - Its prose says what users see happen and when; tables, classes, functions and jobs stay in the code.
 - It tells as it happened each reason too small for a record.
 - It follows the unit's own structure, its inputs, states and outputs. A rule that is arithmetic over state carries a
@@ -32,7 +32,7 @@ keywords: [session timeout, idle logout]
 ---
 # Sessions
 
-A session keeps a shopper logged in. A shopper slow to pay looks like one who left: until 2023 a 10-minute limit
+A session keeps a shopper logged in. But a shopper slow to pay looks like one who left: until 2023 a 10-minute limit
 emptied carts mid-checkout. So a session waits 30 minutes for the next request, which renews it, and ends at logout.
 
 ## Renewal and end
