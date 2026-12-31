@@ -7,12 +7,13 @@ A fact belongs here when it guides many decisions and rules something out.
 
 What makes a good philosophy page:
 
+- By default it opens on the first tenet.
 - Each tenet is one sentence, then what it rules out. "Quality matters" rules out nothing.
-- Each tenet links the records that apply it, so a reader can judge whether it still holds.
+- Each tenet links the records that apply it.
 
 ## Example
 
-This shows one good page, not the page. `docs/philosophy.md` in the made-up `acme`:
+`docs/philosophy.md`, one good page, not the page:
 
 ```markdown
 ---

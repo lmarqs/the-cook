@@ -1,21 +1,20 @@
 # Observability
 
-Holds what the telemetry definitions leave out: what each signal means and cannot tell apart, why each alert sits
-where it does, and where the system is not seen. Diátaxis type: reference.
+Holds what the telemetry definitions leave out: what each signal means and cannot tell apart, why each alert sits where
+it does, and where the system is not seen. Diátaxis type: reference.
 
-A fact belongs here when a reader needs it to judge an alert or a quiet dashboard. The monitors hold the queries; a
-copy in prose drifts.
+A fact belongs here when a reader needs it to judge an alert or a quiet dashboard. The monitors hold the queries.
 
 What makes a good observability page:
 
-- Each signal says what a reader can conclude from it: what it measures, its source, what it splits by, what it
-  cannot tell apart.
+- By default it opens with what is watched and what its signals miss or mix up.
+- Each signal says what it measures, its source, what it splits by and what it cannot tell apart.
 - Each alert carries the reason for its threshold and links the runbook that answers it.
 - It names the blind spots, each with how a reader finds out otherwise.
 
 ## Example
 
-This shows one good page, not the page. `docs/observability/api.md` in the made-up `acme`:
+`docs/observability/api.md`, one good page, not the page:
 
 ```markdown
 ---

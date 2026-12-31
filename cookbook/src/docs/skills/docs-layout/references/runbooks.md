@@ -6,15 +6,16 @@ A fact belongs here when someone acts on it under pressure. Why goes to the page
 
 What makes a good runbook:
 
-- It covers one trigger, is named after it, and its body opens with the outcome and impact.
-- Each step is one action with the output that shows it worked, so the responder verifies as they go.
-- For a symptom, it names the likely causes and a remedy for each, and when the cause isn't obvious, it starts with
-  checks that tell them apart.
+- It covers one trigger, is named after it, and by default opens with the impact, the outcome and the access the steps
+  need.
+- Each step is one action with the output that shows it worked.
+- For a symptom, it names the likely causes and a remedy for each, and when the cause isn't obvious, starts with checks
+  that tell them apart.
 - It gains what the responder learned each time the trigger fires.
 
 ## Example
 
-This shows one good page, not the page. `docs/runbooks/redis-down.md` in the made-up `acme`:
+`docs/runbooks/redis-down.md`, one good page, not the page:
 
 ```markdown
 ---
