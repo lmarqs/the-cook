@@ -55,22 +55,13 @@ defaults:
   - scope:
       path: cookbook/README.md
     values:
-      search_title: "Cookbooks: recipes for AGENTS.md, Git and docs"
+      search_title: "Cookbooks: recipes for AGENTS.md, Git and tasks"
       description: Lists the cookbook artifacts Cook runs today and shows the shape of a recipe and its ingredients.
   - scope:
       path: cookbook/src/agents/README.md
     values:
       search_title: Recipes for AGENTS.md, permissions and skills
       description: Describes the agents cookbook artifact, which gives the coding agents in a repository shared guidance, permissions and skills.
-  - scope:
-      path: cookbook/src/docs/README.md
-    values:
-      search_title: One docs/ tree for people and coding agents
-      description: Describes the docs cookbook artifact, which makes docs/ the one tree that people and coding agents both read.
-  - scope:
-      path: cookbook/src/docs/principles.md
-    values:
-      description: Explains the principles behind the docs recipe and the sources behind each choice.
   - scope:
       path: cookbook/src/git/README.md
     values:

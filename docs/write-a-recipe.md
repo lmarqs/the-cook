@@ -194,5 +194,5 @@ straight away. Commit `cook.toml` and `cook.lock` with the rest. Any repository 
   as jars, for Maven local or a Maven repository your team shares.
 - [The author's API](../cookbook/README.md#the-authors-api) lists every annotation a model and a recipe can use: keys
   in JSON, TOML and YAML, links, seeded files.
-- The [docs cookbook](../cookbook/src/docs/README.md) is a short shipped artifact to read next to your own.
+- The [orca artifact](../cookbook/src/orca/README.md) is a short shipped one to read next to your own.
 - [Cooking](features/cook.md) says what a recipe owns, what the lock records and what cooking refuses.

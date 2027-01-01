@@ -44,31 +44,24 @@
       ]
     },
     {
-      id: "docs#layout",
+      id: "beads#tracker",
       tone: "tone-green",
       versions: [
         {
           version: "1.0.0",
-          files: [
-            { path: ".agents/skills/docs-layout/SKILL.md", lines: ["# docs-layout", "A decision goes in docs/adrs/."] }
-          ]
+          files: [{ path: ".beads/config.yaml", lines: ["dolt:", "  local-only: false"] }]
         },
         {
           version: "1.2.0",
-          news: "gives traps a page, after a repeat one.",
-          files: [
-            {
-              path: ".agents/skills/docs-layout/SKILL.md",
-              lines: ["# docs-layout", "A decision goes in docs/adrs/.", "A trap goes in docs/features/traps.md."]
-            }
-          ]
+          news: "asks before pushing tasks, after a surprise push.",
+          files: [{ path: ".beads/config.yaml", lines: ["dolt:", "  local-only: false", "  auto-push: false"] }]
         }
       ]
     }
   ];
   const OWN_FILES = { "README.md": ["# my-project", "Our own notes."], ".gitignore": ["node_modules/", ".env"] };
   const EXPLORER_ORDER = [
-    ".agents/skills/docs-layout/SKILL.md", ".worktrees/setup", ".gitignore", "AGENTS.md", "README.md", "cook.lock"
+    ".beads/config.yaml", ".worktrees/setup", ".gitignore", "AGENTS.md", "README.md", "cook.lock"
   ];
   const LOCK = "cook.lock";
   const LATEST = 1;
