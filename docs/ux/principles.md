@@ -41,7 +41,7 @@ information rather than asking them to infer a result from configuration.
 - Do not promise identical output across machines or a network-free evaluation: trusted Groovy recipes can read their
   environment and execute arbitrary code. Review source trust separately from the resulting batch.
 - Explain errors precisely enough for the caller to correct the request
-  ([messages](messages-and-docs.md#error-messages)).
+  ([messages](message-standards.md#error-messages)).
 
 ## 3. Configure programs through files
 

@@ -108,7 +108,7 @@ abstract class DocsLinkCheck extends DefaultTask {
 }
 
 // A reader picks a page from its front matter, unopened, so every page describes itself there; the rule is the one
-// docs/ux/messages-and-docs.md gives.
+// docs/ux/documentation-standards.md gives.
 abstract class DocsFrontMatterCheck extends DefaultTask {
   static final Map<String, Integer> LIMITS = [description: 160, audience: 100]
   static final List<String> KEYS = ['description', 'audience', 'keywords']

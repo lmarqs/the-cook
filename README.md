@@ -113,7 +113,7 @@ The **kitchen** is the directory Cook configures: the current directory by defau
   ([the lock](docs/architecture.md#ownership-and-the-lock)).
 - A failed write rolls back the writes already made, so the files are as they were, and prints the error.
 - `cook check [<name>...]`, which cooks the named recipes, or every recipe in `cook.lock`, again from the sources and
-  arguments it records, writes nothing and exits 1 when anything would change ([check](docs/features/cli.md#check)).
+  arguments it records, writes nothing and exits 1 when anything would change ([check](docs/features/check.md)).
 - `cook discard [--dry-run] [--batch-approve] <name>...`, which removes what `cook.lock` lists for each recipe,
   without running it, through the same review: each section with its markers, each key, each whole file and link,
   deleting a file left empty, and the recipe's lock entry ([discard](docs/features/discard.md)).

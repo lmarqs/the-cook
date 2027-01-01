@@ -16,6 +16,8 @@
       path: docs/features/cli.md
     - title: Cooking recipes
       path: docs/features/cook.md
+    - title: Check
+      path: docs/features/check.md
     - title: Discard
       path: docs/features/discard.md
     - title: Replicate
@@ -66,8 +68,10 @@
       path: docs/ux/principles.md
     - title: CLI
       path: docs/ux/cli-standards.md
-    - title: Messages and docs
-      path: docs/ux/messages-and-docs.md
+    - title: Messages
+      path: docs/ux/message-standards.md
+    - title: Documentation pages
+      path: docs/ux/documentation-standards.md
     - title: Configuration
       path: docs/ux/configuration-standards.md
     - title: Generated content

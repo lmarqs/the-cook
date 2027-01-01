@@ -204,7 +204,7 @@ Must be maintained:
 | [0018](0018-conventions.md) | How do conventions remain readable without Cook? | Native instruction text states conventions independently of Cook |
 | [0019](0019-action-kinds.md) | What does a batch contain? | Batches contain declared file operations |
 | [0020](0020-standing-context.md) | How does Cook configure reusable guidance? | Guidance is native program content |
-| [0021](0021-release-trust.md) | What does release verification prove? | Reviewed Cook pins verify package integrity without proving publisher identity |
+| [0021](0021-release-trust.md) | What does release verification prove? | Published checksums verify package integrity without proving publisher identity |
 | [0022](0022-tool-integration.md) | How is program configuration knowledge supplied? | Ingredients model programs' native configuration |
 | [0023](0023-core-and-contracts.md) | How are operation rules separated from external mechanisms? | The core separates operation rules from external mechanisms |
 | [0024](0024-ingredients-and-stations.md) | What separates program knowledge from reusable setup choices? | Program models remain distinct from reusable setup choices |

@@ -43,7 +43,7 @@ cooks and keeps recipes.
 | Help | One or more recipes, without arguments | Show each recipe's help in order; read only, and no recipe runs | Read a recipe |
 
 The [architecture](../architecture.md#cooking-and-discard) defines these operations; [cooking](cook.md),
-[check](#check), [replicate](replicate.md), [update](update.md) and [discard](discard.md) explain them with examples.
+[check](check.md), [replicate](replicate.md), [update](update.md) and [discard](discard.md) explain them with examples.
 
 ```sh
 # Cook a recipe
@@ -247,33 +247,6 @@ Put the option before the first recipe instead:
 ```sh
 cook --batch-approve ./a.groovy
 ```
-
-## Check
-
-`cook check` answers whether the kitchen matches `cook.lock`: it cooks each named recipe, or every recipe the lock
-lists, again from the source and arguments the lock records, as [replicate](replicate.md) does, and writes nothing. A
-CI step or a pre-commit hook runs it to fail when someone changed a recipe's input, such as a policy file, and did not
-cook and commit the result. The step names no version and no argument, so it stays as it is when a recipe is upgraded
-or cooked with other arguments.
-
-```sh
-cook check
-cook check io.github.lmarqs.cookbook:agents#connect
-```
-
-When nothing would change, check prints `Already cooked.` and exits 0. Otherwise it prints each `Changed source`
-notice, the diff and a `Would create`, `Would update`, `Would delete` or `Would replace` line per path, and exits 1 with
-this diagnostic on stderr, naming the `-C` directory and the recipes it was given:
-
-```text
-cook: check: 2 files differ from what cook.lock records; nothing was written
-  check cooks each recipe again from the source and arguments cook.lock records
-  run cook replicate, review the diff and commit it
-```
-
-Check shows no `Confirm` texts and asks nothing, because it never writes; it takes `-C` and no batch option. Output a
-clone does not commit, such as `.beads/config.yaml` with `--share=clone`, is absent from a fresh clone, so check
-reports it there; a CI step names the recipes whose output is committed.
 
 ## Exit status
 

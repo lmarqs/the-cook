@@ -18,7 +18,7 @@ once. Each recipe's help, read with `cook help <coordinates>`, says what it writ
 | Output kept to one clone | With `--share=clone`, `beads#tracker` keeps `.beads/` out of commits. `replicate` cooks the tracker's configuration again in a fresh clone from the source and arguments `cook.lock` records | [replicate](../docs/features/replicate.md) |
 | A variant for one branch | Cooking a recipe with other arguments, or editing a seeded file, on a branch changes committed files and `cook.lock`, so the variant reaches every worktree of that branch and merges with it | [the lock](../docs/architecture.md#ownership-and-the-lock) |
 | One place for each fact, read by people and agents | `docs#layout` writes the `docs-layout` skill, which teaches where a fact goes in `docs/`, writes the map at `docs/README.md` with the team, and writes and reviews pages by it | [docs](src/docs/README.md) |
-| Drift caught in CI | `cook check` exits 1 when the kitchen differs from what `cook.lock` records, such as a policy edited and not cooked | [check](../docs/features/cli.md#check) |
+| Drift caught in CI | `cook check` exits 1 when the kitchen differs from what `cook.lock` records, such as a policy edited and not cooked | [check](../docs/features/check.md) |
 | A first cook, and how a coding agent uses Cook | `hello#world` writes only its own entry in `cook.lock` and says what one cook did. `hello#agent` does the same and tells an agent how to find recipes, cook them with the person's approval and keep `cook.lock`; `cook --help` names both | [hello](src/hello/README.md) |
 
 Every change in this table goes through the review, the lock and the recovery that [What runs](../README.md#what-runs) lists.

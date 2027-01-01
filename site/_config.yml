@@ -144,6 +144,10 @@ defaults:
     values:
       search_title: Discard a recipe and keep your own lines
   - scope:
+      path: docs/features/check.md
+    values:
+      search_title: Check that a repository matches cook.lock in CI
+  - scope:
       path: cookbook/src/beads/README.md
     values:
       search_title: Beads task tracking recipes for coding agents
@@ -160,6 +164,11 @@ defaults:
       search_title: Traps in agent and repository configuration
       redirect_from:
         - /docs/features/pitfalls.html
+  - scope:
+      path: docs/ux/message-standards.md
+    values:
+      redirect_from:
+        - /docs/ux/messages-and-docs.html
   - scope:
       path: cookbook/src/*/skills
     values:

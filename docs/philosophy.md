@@ -92,7 +92,7 @@ repositories, harnesses and upgrades:
 | Cook | An agent with a skill | What backs it |
 | --- | --- | --- |
 | Repeatable inputs: `replicate` cooks again from the sources and arguments recorded in `cook.lock`, using the same cooking process against the kitchen's current content | Ten repositories set up from one skill are ten setups | [0007](adrs/0007-ownership.md), [replicate](features/replicate.md) |
-| Provable: `check` fails CI when the committed files no longer follow from the lock, with no agent, model or credentials | No check says an agent did it right | [0031](adrs/0031-drift-check.md), [check](features/cli.md#check) |
+| Provable: `check` fails CI when the committed files no longer follow from the lock, with no agent, model or credentials | No check says an agent did it right | [0031](adrs/0031-drift-check.md), [check](features/check.md) |
 | Reversible: Cook marks what it owns, and `discard` removes exactly that | Nobody can later say which lines were the setup and which the team's | [0007](adrs/0007-ownership.md), [discard](features/discard.md) |
 | Upgradable: cook the newer release and read one diff per repository, within a compatible range | Run the agent again in every repository and reconcile by eye | [0032](adrs/0032-recipe-updates.md), [update](features/update.md) |
 | Reviewed as one change: one diff, one approval, rollback when a write fails | Dozens of tool calls, each its own edit | [0002](adrs/0002-division-of-work.md), [review and recovery](features/cook.md#review-and-recovery) |

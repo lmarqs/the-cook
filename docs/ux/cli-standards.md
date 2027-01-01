@@ -79,7 +79,7 @@ Replicate refuses an entry whose arguments were never recorded and asks for one 
 
 `check` is a command, and neither cooking nor replicate has a check option, by the one-spelling rule of the
 [command grammar](#command-grammar). [ADR 0031](../adrs/0031-drift-check.md) records that decision and its reasons,
-and the [CLI reference](../features/cli.md#check) what the command reports.
+and the [check page](../features/check.md) what the command reports.
 
 ## Batch review and approval
 
@@ -135,7 +135,7 @@ The prefix of a human message depends on its stream:
 | stdout | No prefix, or one status icon and one space | No prefix |
 
 Icons never appear in generated file content or replace the diff itself. See
-[message wording](messages-and-docs.md#cli-messages).
+[message wording](message-standards.md#cli-messages).
 
 ### Icons
 
