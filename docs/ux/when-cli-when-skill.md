@@ -15,7 +15,7 @@ performed by the people and programs responsible for it.
 This page places a new capability in one of the places below: Cook, an ingredient, a recipe, a
 cookbook, native repository files, a skill or prose, or an external tool. The [glossary](../features/glossary.md)
 defines its terms, and the [architecture](../architecture.md#scope-and-responsibilities) the responsibilities
-each place carries.
+each place carries. The [tenets](../contributing.md#tenets) say whether Cook should take a responsibility on at all.
 
 A capability may have several parts. Place each by responsibility and effect, rather than assuming every deterministic
 part belongs in the binary.
@@ -127,7 +127,7 @@ evidence should fit the task.
 | Pin or upgrade Cook | The team's tool manager, such as `mise.toml`, or the person's installer | Cook and cookbook versions are separate choices; see [install](../features/install.md) |
 | Set up several repositories | Separate CLI invocations from each kitchen | Each has its own actual diff, approval and `cook.lock`; external tools select repositories and deliver changes |
 | Remove a recipe's output | Discard | Removes what the recipe owns; earlier content comes from the repository's history |
-| Fail CI when committed files no longer follow from `cook.lock` | Check | It writes nothing and reads its inputs from the lock; the team's CI runs it ([check](../features/cli.md#check)) |
+| Fail CI when committed files no longer follow from `cook.lock` | Check | It writes nothing and reads its inputs from the lock; the team's CI runs it ([check](../features/check.md)) |
 | Recreate output a clone does not commit | Replicate | Cooks again from the recorded sources and arguments, through the same diff and approval ([replicate](../features/replicate.md)) |
 | Move a recipe to a newer release | Update | Cook chooses a release only on request, and the move goes through the same diff and approval ([update](../features/update.md)) |
 

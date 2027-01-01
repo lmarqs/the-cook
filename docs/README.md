@@ -12,8 +12,8 @@ and linked from the rest.
 This is the map of `docs/`: the kinds of page this repository keeps, when a fact belongs to each, and what a good page
 of each achieves. Read it before opening or writing a page. The pages here describe the intended design; how to build
 and run the code today is in the [root README](../README.md), the [core guide](../core/README.md) and the
-[infra guide](../infra/README.md), and the cookbook documents itself, as [cookbook units](ux/messages-and-docs.md#cookbook-units)
-says.
+[infra guide](../infra/README.md), and the cookbook documents itself, as
+[cookbook units](ux/documentation-standards.md#cookbook-units) says.
 
 ## Authority
 
@@ -37,8 +37,8 @@ issue, never on the page, and a description of current behavior in a README stay
 | [Glossary](features/glossary.md) | It is the meaning of one of Cook's terms | Gives each concept one name, which every page uses |
 
 Every page opens with front matter that describes it, as
-[the front matter rule](ux/messages-and-docs.md#front-matter-describes-the-page) says; `./gradlew -p docs check` fails
-a page whose front matter breaks that rule, and resolves every relative link and anchor.
+[the front matter rule](ux/documentation-standards.md#front-matter-describes-the-page) says; `./gradlew -p docs check`
+fails a page whose front matter breaks that rule, and resolves every relative link and anchor.
 
 ## Where a fact goes
 

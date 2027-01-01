@@ -35,7 +35,7 @@ cook discard [batch-options] <name>...
 
 Each recipe is written as its [lock name](cli.md#lock-names), `group:artifact#recipe` or a path's place in the
 kitchen without `.groovy`, such as `cook discard recipes/setup`, so a path's file does not need to exist any more.
-Cooking and help still require a version in coordinates. [Replicate](replicate.md) and [check](cli.md#check) take the
+Cooking and help still require a version in coordinates. [Replicate](replicate.md) and [check](check.md) take the
 same lock names.
 Discard takes no recipe arguments. Batch options precede the first recipe; the [CLI reference](cli.md) defines them.
 

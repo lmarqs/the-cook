@@ -1,6 +1,6 @@
 ---
-description: Introduces Cook to a newcomer, and says which feature page to open first.
-audience: Whoever is new to Cook or about to use or change one of its commands
+description: Lists the feature pages and says which one to open first.
+audience: Whoever is about to use or change one of Cook's commands
 ---
 # Features
 
@@ -17,8 +17,9 @@ page of the operation at hand.
 | Page | Subject |
 | --- | --- |
 | [Glossary](glossary.md) | The single list of Cook's terms |
-| [CLI reference](cli.md) | Cooking, check, discard, replicate, update and help grammar, recipe operands, recipe arguments and batch approval |
+| [CLI reference](cli.md) | The grammar of every command, lock names, exit status, recipe operands, recipe arguments and batch approval |
 | [Cooking](cook.md) | Ordered file, key and marker contributions, ownership, review and source paths |
+| [Check](check.md) | Telling whether the kitchen matches `cook.lock`, in CI or before a commit |
 | [Discard](discard.md) | Removing what a recipe owns, without evaluating it |
 | [Replicate](replicate.md) | Cooking named recipes again from `cook.lock`, including in a fresh clone |
 | [Update](update.md) | Choosing newer compatible releases, major updates, release discovery and approval |

@@ -50,7 +50,7 @@ Replicate takes recipe names and no recipe arguments. Without names, it cooks ev
 order the lock lists them, and refuses a kitchen without `cook.lock`. With names, it cooks them in the order given,
 since `cook.lock` records neither the order nor the grouping of the original invocation. When recipes write the same
 target, choose the order deliberately; the last writer wins, as in [ordered operations](cook.md#ordered-operations).
-[Check](cli.md#check) runs the same evaluation and writes nothing, so its report is what replicate proposes.
+[Check](check.md) runs the same evaluation and writes nothing, so its report is what replicate proposes.
 
 Replicate refuses the whole request before writing anything if a recipe is named twice, is absent from `cook.lock`,
 has no recorded arguments, or records them in a form Cook cannot read. An entry without an `arguments` field needs one

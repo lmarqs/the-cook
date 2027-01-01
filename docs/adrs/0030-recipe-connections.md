@@ -82,4 +82,4 @@ wrong one.
 ## Consequences
 
 - A recipe's help names each meeting point it uses or offers and who makes the connection, in the API and Connections
-  sections that [cookbook units](../ux/messages-and-docs.md#cookbook-units) defines.
+  sections that [cookbook units](../ux/documentation-standards.md#cookbook-units) defines.

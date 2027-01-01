@@ -26,7 +26,8 @@ files directly. Recipe evaluation is trusted code, not sandboxed by the review f
 | [skills-standards.md](skills-standards.md) | Skill sources, native discovery, command guidance and review |
 | [configuration-standards.md](configuration-standards.md) | File locations, recipe inputs, defaults, validation, native values, permission rules, hooks and secrets |
 | [generated-content-standards.md](generated-content-standards.md) | Native files, sections and markers, guidance and memory files, stable output, review and discard |
-| [messages-and-docs.md](messages-and-docs.md) | Message wording, Cook's vocabulary and documentation authority |
+| [message-standards.md](message-standards.md) | Voice, and the wording of messages, errors and generated text |
+| [documentation-standards.md](documentation-standards.md) | Front matter, feature pages, cookbook units, writing rules and the names for Cook's concepts |
 | [compatibility-standards.md](compatibility-standards.md) | Compatibility effects, native coexistence, recovery and Cook pinning |
 
 ## Authority

@@ -131,7 +131,7 @@ Every run evaluates the supplied recipes again, so a manual edit appears in the 
 A recipe that connects to something another recipe or the team provides, such as a file it names by a parameter,
 refuses to cook when that is missing from the draft, and writes nothing
 ([0030](../adrs/0030-recipe-connections.md)). The refusal names what to define and what to cook, in the
-[error message](messages-and-docs.md#error-messages) order, because the person can then make the connection without
+[error message](message-standards.md#error-messages) order, because the person can then make the connection without
 reading the recipe. For example, for a file a recipe names:
 
 ```text

@@ -8,8 +8,9 @@ A proposal for Cook is judged against its purpose: turn reusable recipes into vi
 program files, while keeping program-specific setup separate from Cook. A contributor who knows which part of
 the problem Cook solves can tell whether a new responsibility serves it. [Philosophy](philosophy.md) states the
 problem, who has it and what they get; the tenets below rule proposals in or out, and the [ADRs](adrs/README.md)
-record the reasoning behind the decisions they shape. The [architecture](architecture.md) states the full design, and
-the [current implementation](../README.md#current-implementation) describes what runs today.
+record the reasoning behind the decisions they shape. [Where new behavior goes](ux/when-cli-when-skill.md) then says
+which part of a proposal belongs in Cook, a cookbook, guidance or another tool. The [architecture](architecture.md)
+states the full design, and the [current implementation](../README.md#current-implementation) describes what runs today.
 
 ## Tenets
 
