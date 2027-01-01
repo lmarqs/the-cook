@@ -1,11 +1,9 @@
-# The map
-
-`docs/README.md` is the page a reader opens first.
+# The map, `docs/README.md`
 
 ## Where a fact goes
 
-The kind is the question a reader brings to a fact, never its subject: one subject feeds several kinds. In `acme`, a
-made-up shop, the session timeout is a feature rule, the shared session store is a decision, and clearing sessions is a
+The kind is the question a reader brings to a fact, never its subject: one subject feeds several kinds. In `acme`,
+the session timeout is a feature rule, the shared session store is a decision, and clearing sessions is a
 runbook. Each fact has one owner; link text elsewhere names it, as `wait out [the rate limit](api/orders.md)`.
 
 ## What a page holds
@@ -36,8 +34,7 @@ it and when, at most 100 characters. `keywords`, optional: search words the body
 - A screen or output convention written into a feature page. Giveaway: it names a component, a color or a position.
 - A feature's behavior written as a standard. Giveaway: it applies to one unit only.
 - A procedure written as a feature. Giveaway: numbered steps a responder follows.
-- A copy of the tracker's state. Giveaway: a phase or status updated by hand. A plan kept for its reasons is a kind the
-  team declares.
+- A copy of the tracker's state. Giveaway: a phase or status updated by hand.
 
 ## A new kind
 
@@ -47,4 +44,4 @@ Do its facts fit no other kind, as an FAQ's answers fit features? Can a good pag
 
 It says, for each kind, when a fact belongs there and what a good page achieves, and links its pages once they exist.
 It names no section a page must have. A worked example follows one subject of this repository into different kinds. It
-names the misfilings this team meets. Its language, headings and order are the team's.
+names the misfilings this team meets.

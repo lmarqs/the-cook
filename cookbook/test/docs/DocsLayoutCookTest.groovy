@@ -16,7 +16,7 @@ class DocsLayoutCookTest {
   private static final File SKILL = new File(COOKBOOK, 'docs/skills/docs-layout')
   private static final List<String> KINDS = new File(SKILL, 'references').list()
   .collect { it - '.md' }
-  .findAll { !(it in ['map', 'glossary', 'adopt']) }
+  .findAll { !(it in ['map', 'glossary', 'adopt', 'tree']) }
   .sort()
 
   /** The model of a stand-in for the earlier `seed` recipe: an owned section of the map and a skill template. */
@@ -186,7 +186,7 @@ docs.on = true
     def frontLines = front.readLines()
     def description = frontLines.find { it.startsWith('description: ') }.substring(13)
 
-    ['`map`', '`<kind> [title]`', '`term <term>`', '`review`', '`review --fix`', '`adopt`'].each {
+    ['`map`', '`<kind> [title]`', '`term <term>`', '`review`', '`review --fix`', '`review tree`', '`adopt`'].each {
       assert text.contains("| ${it} |")
     }
     assert frontLines.contains('name: docs-layout')
@@ -209,7 +209,7 @@ docs.on = true
       assert text.contains(it)
     }
     assert !new File(SKILL, 'templates').exists()
-    (KINDS + ['map', 'glossary', 'adopt']).each { assert text.contains("references/${it}.md") }
+    (KINDS + ['map', 'glossary', 'adopt', 'tree']).each { assert text.contains("references/${it}.md") }
   }
 
   @Test void theReferencesTeachEachKindWithinTheBudget() {
@@ -239,9 +239,24 @@ docs.on = true
     def verbs = descriptions.collect { it.tokenize()[0] }
     assert verbs.toUnique() == verbs: 'two example descriptions open with the same verb'
     assert !new File(COOKBOOK, 'docs/kinds').exists()
-    def words = ([new File(SKILL, 'SKILL.md')] + references.listFiles().toList())
+    def words = ([new File(SKILL, 'SKILL.md')] + references.listFiles().findAll { it.name != 'tree.md' })
     .sum { it.text.split(/\s+/).size() }
     assert words < 3600: "the skill holds ${words} words"
+  }
+
+  @Test void theTreeReviewIsReadOnItsOwnWithinItsBudget() {
+    def tree = new File(SKILL, 'references/tree.md').text
+    [
+      'offer `adopt` and stop',
+      'at least two of them',
+      '## One review',
+      '**Facts without a home.**',
+      '**Defects by origin.**'
+    ]
+    .each { assert tree.contains(it): "tree.md lacks ${it}" }
+    ['Join', 'Split', 'Group', 'Move', 'Retire'].each { assert tree.contains("| ${it} |") }
+    def words = tree.split(/\s+/).size()
+    assert words < 560: "tree.md holds ${words} words"
   }
 
   private File kitchen() {

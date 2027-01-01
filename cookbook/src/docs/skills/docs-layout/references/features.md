@@ -17,7 +17,9 @@ What makes a good feature page:
 - It follows the unit's own structure, its inputs, states and outputs. A rule that is arithmetic over state carries a
   worked example.
 - It lists its entry points once, flat: each route, command, job or event that reaches the unit, with what the caller
-  gets back and the side effects in a sentence. Parameters and payloads stay with [the interface](api.md), linked.
+  gets back and the side effects in a sentence. Parameters, payloads and refusals stay with [the interface](api.md),
+  linked.
+- It stays under about 650 words. Past that, take whole facts out, least useful first, and never squeeze sentences.
 - It names what the unit does not handle, each with its workaround, and links the decisions behind it.
 
 ## Example

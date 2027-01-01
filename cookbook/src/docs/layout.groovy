@@ -16,15 +16,15 @@ other recipes:
 
 | Name | What it is |
 | --- | --- |
-| `<skills-root>/docs-layout/SKILL.md` | The skill: `map`, `<kind> [title]`, `term`, `review`, `review --fix` and \
-`adopt` |
+| `<skills-root>/docs-layout/SKILL.md` | The skill: `map`, `<kind> [title]`, `term`, `review`, \
+`review --fix`, `review tree` and `adopt` |
 
 ## Produces
 
 | Target | Part | When | Kind |
 | --- | --- | --- | --- |
 | `<skills-root>/docs-layout/`, for each `--skills-root` | `SKILL.md` and `references/`: one reference per kind of \
-page, the map, the glossary, adopting a tree, and the reasons behind each choice | Always | owned |
+page, the map, the glossary, adopting a tree and reviewing one | Always | owned |
 
 The map, the kind directories with their guides, the one-page kinds and the glossary are written by the skill when
 there is content for them, so the tree holds only what has content.
