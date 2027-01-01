@@ -415,9 +415,9 @@ Other documents cite these requirements by number.
 - **FR-19:** Batch options precede recipe operands. Recipe arguments follow their recipe
   as `--name=value` or `--name value`, including shell-quoted values. After `--name`, the next word is its value unless
   it is a recipe operand, so a value that looks like an operand is written with `=`. A yes-or-no param is a bare
-  `--name`, or `--name=false`, and takes no separate value. A recipe appears once per invocation. A misplaced batch
-  option after a recipe receives the normal unknown-option error. Check, update, replicate and discard take recipes
-  without arguments, only by the lock's version-less name, such as `group:artifact#recipe`. Check and replicate take
+  `--name`, or `--name=false`, and takes no separate value. A recipe appears once per invocation. A batch option
+  after a recipe is refused with an error that says it goes before the first recipe. Check, update, replicate and
+  discard take recipes without arguments, only by the lock's version-less name, such as `group:artifact#recipe`. Check and replicate take
   source versions and arguments only from the lock; replicate's batch options are kitchen selection, `--dry-run` and
   `--batch-approve`, and check takes only kitchen selection. Update takes kitchen selection, `--dry-run`,
   `--batch-approve` and `--major`, selecting newer releases under [0032](adrs/0032-recipe-updates.md).
