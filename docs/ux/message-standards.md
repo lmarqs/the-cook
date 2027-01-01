@@ -53,8 +53,8 @@ Every actionable error explains three things, in this order:
 The following examples illustrate wording for the intended CLI:
 
 ```text
-cook: unknown option --batch-approve after ./recipe.groovy
-  batch options precede the first recipe operand
+cook: --batch-approve goes before the first recipe
+  after ./recipe.groovy, it would be an argument of that recipe
   run: cook --batch-approve ./recipe.groovy
 ```
 
