@@ -24,7 +24,7 @@ it and when, at most 100 characters. `keywords`, optional: search words the body
 ## Terms and guides
 
 `docs/glossary.md` gives each concept one name, in [this form](glossary.md). A kind of many pages has a guide,
-`docs/<kind>/README.md`, listing each page with a sentence. Both appear with their first content.
+`docs/<kind>/README.md`, listing each page with a sentence.
 
 ## Misfilings
 
@@ -34,7 +34,8 @@ it and when, at most 100 characters. `keywords`, optional: search words the body
 - A screen or output convention written into a feature page. Giveaway: it names a component, a color or a position.
 - A feature's behavior written as a standard. Giveaway: it applies to one unit only.
 - A procedure written as a feature. Giveaway: numbered steps a responder follows.
-- A copy of the tracker's state. Giveaway: a phase or status updated by hand.
+- A copy of the tracker's state. Giveaway: a phase or status updated by hand. A plan kept for its reasons is a
+  declared kind.
 
 ## A new kind
 
@@ -44,4 +45,4 @@ Do its facts fit no other kind, as an FAQ's answers fit features? Can a good pag
 
 It says, for each kind, when a fact belongs there and what a good page achieves, and links its pages once they exist.
 It names no section a page must have. A worked example follows one subject of this repository into different kinds. It
-names the misfilings this team meets.
+names the misfilings this team meets. Its language, headings and order are the team's.

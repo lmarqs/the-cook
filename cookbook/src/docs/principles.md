@@ -20,7 +20,7 @@ original, and a restated value is what goes stale: outdated references were foun
 (Tan et al. 2024). The code, contracts and version history own their own facts, so a page holds only what the
 repository shows nowhere else. The entry points on a feature page are the one exception: a flat list of what reaches
 the feature, which ties the page to the code in one place and keeps the code's names out of the prose. The interface
-page and its contract still own parameters, payloads and limits.
+page and its contract still own parameters, payloads, refusals and the limits its callers rely on.
 
 ## The kind is the question a reader brings, never the subject
 

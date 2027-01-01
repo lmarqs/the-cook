@@ -254,7 +254,7 @@ docs.on = true
       '**Defects by origin.**'
     ]
     .each { assert tree.contains(it): "tree.md lacks ${it}" }
-    ['Join', 'Split', 'Group', 'Move', 'Retire'].each { assert tree.contains("| ${it} |") }
+    ['Join', 'Split', 'Group', 'Move', 'Add', 'Retire'].each { assert tree.contains("| ${it} |") }
     def words = tree.split(/\s+/).size()
     assert words < 560: "tree.md holds ${words} words"
   }

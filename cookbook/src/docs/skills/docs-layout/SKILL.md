@@ -26,8 +26,8 @@ fails a reader, and say how.
 | --- | --- |
 | `map` | [Write the map](#map), or add or remove a kind on it |
 | `<kind> [title]` | [Write a page](#write-a-page) of that kind |
-| `term <term>` | Add the entry to `docs/glossary.md`, in its form or as [references/glossary.md](references/glossary.md) shows, link a new glossary from the map, and replace its rejected synonyms where they name this concept |
-| `review` | [Review](#review) and report |
+| `term <term>` | Add the entry to `docs/glossary.md`, in its form or as [references/glossary.md](references/glossary.md) shows, and replace its rejected synonyms where they name this concept |
+| `review` | [Review](#review) the pages, or those under a path, and report |
 | `review --fix` | Review, then fix what the person agrees to |
 | `review tree` | Find pages to join, split or move, by [references/tree.md](references/tree.md) |
 | `adopt` | Follow [references/adopt.md](references/adopt.md) |
@@ -35,7 +35,7 @@ fails a reader, and say how.
 
 ## Map
 
-When `docs/README.md` is absent or names no kind, ask the person what the repository holds that its code and history do
+When there is no map, or it names no kind, ask the person what the repository holds that its code and history do
 not show, and what went wrong for want of it, as a decision argued again or a procedure found by trial. Pick the kinds
 those facts need: [adr](references/adr.md), [features](references/features.md), [api](references/api.md),
 [standards](references/standards.md), [observability](references/observability.md), [runbooks](references/runbooks.md),
@@ -45,7 +45,7 @@ those facts need: [adr](references/adr.md), [features](references/features.md), 
 ## Write a page
 
 1. Search `docs/` for the subject, by its term and synonyms. When a page owns it, edit that page; for a paragraph or
-   two, check the facts it changes, edit, and go to step 7.
+   two, check its facts, edit, and go to step 7.
 2. Place a new page by the map and [references/map.md](references/map.md), by the question its facts answer and never by
    their subject. When **no kind fits**, say so and offer: outside `docs/`, a kind the team declares, or nowhere.
 3. Gather three inputs, kept apart:
@@ -58,7 +58,7 @@ those facts need: [adr](references/adr.md), [features](references/features.md), 
    reads the code and returns the list, and another, given only the inputs, writes; without them, finish the list
    first. Take the shape from the kind's pages, else the map and the reference. Write the front matter last.
 5. When the kind keeps a directory, list the page in its guide, `docs/<kind>/README.md`, created with the first page.
-   Link a new guide or one-page kind from the map, and replace other pages' copies of its facts with links.
+   Link a new guide, one-page kind or glossary from the map, and replace other pages' copies of its facts with links.
 6. Have a new page, or one whose opening or structure changed, [reviewed](#review) by a reader who did not write it,
    given only the page and the map: a subagent, else the person. The writer fixes only the sentences it names.
 7. Report the files written and the open questions.
@@ -68,13 +68,13 @@ those facts need: [adr](references/adr.md), [features](references/features.md), 
 Compare each page with the map, and report where it differs from these signs:
 
 - It sits in a declared kind, or is the glossary, and is reached from the map; its links resolve.
-- It achieves what the map describes for its kind, and no part had to be invented to fit.
-- Its opening does what its kind's opening does, by the map, else by the kind's reference.
+- It achieves, opening included, what the map describes for its kind, or the kind's reference where the map is silent,
+  and no part had to be invented to fit.
 - A feature page's prose could have been written without opening the code, and its entry points are listed once.
 - Each fact is stated on its owner, in the glossary's terms.
 - Its front matter tells a reader from a listing whether to open it, and the body bears it out.
 - Each reason tells what happened first; no placeholder or guess stands in for a fact.
 - Its shape did not change in a commit that changed no fact.
 
-Give each difference with the description it differs from and the step that would close it. A shape that serves its
+Give each difference with its sign and the step that closes it. A shape that serves its
 readers is no difference.
