@@ -66,10 +66,10 @@ description: Cook manages repository configuration for teams working with coding
               <button type="button" data-action="discard">{% include icons/trash-2.svg %}Discard</button>
             </div>
           </li>
-          <li class="demo-item tone-green" data-recipe="docs#layout" data-state="todo">
-            <p class="demo-goal"><span class="demo-mark">{% include icons/circle-x.svg %}{% include icons/circle-check.svg %}</span>Docs have a map everyone follows</p>
-            <p class="demo-recipe">{% include icons/book-open.svg %}docs#layout <span data-demo="version"></span><b class="demo-badge">1 update</b></p>
-            <p class="demo-note" data-demo="note">Writes the docs-layout skill, the map of docs/.</p>
+          <li class="demo-item tone-green" data-recipe="beads#tracker" data-state="todo">
+            <p class="demo-goal"><span class="demo-mark">{% include icons/circle-x.svg %}{% include icons/circle-check.svg %}</span>Everyone works from one task list</p>
+            <p class="demo-recipe">{% include icons/layers.svg %}beads#tracker <span data-demo="version"></span><b class="demo-badge">1 update</b></p>
+            <p class="demo-note" data-demo="note">Configures Beads, the tasks people and agents share.</p>
             <div class="demo-actions">
               <button type="button" data-action="cook">{% include icons/chef-hat.svg %}Cook</button>
               <button type="button" data-action="update">{% include icons/tag.svg %}Update</button>
@@ -466,11 +466,11 @@ Run cook --help and follow it to set this repository up with Cook. Show me each 
         <p>Every worktree goes to <code>.worktrees/&lt;branch&gt;</code>, with setup and teardown scripts the team fills
           in once and every agent runs.</p>
         <a href="{{ '/cookbook/src/git/' | relative_url }}">git cookbook</a></div>
-      <div class="recipe"><code>docs#layout</code>
-        <h3>One source of truth for people and agents</h3>
-        <p>The <code>docs-layout</code> skill teaches where a fact goes in <code>docs/</code>, so each fact lives on one
-          page that people and coding agents both read.</p>
-        <a href="{{ '/cookbook/src/docs/' | relative_url }}">docs cookbook</a></div>
+      <div class="recipe"><code>beads#tracker</code>
+        <h3>One task list for people and agents</h3>
+        <p>Sets up Beads for the whole team or for one clone, so people and coding
+          agents pick work from the same place.</p>
+        <a href="{{ '/cookbook/src/beads/' | relative_url }}">beads cookbook</a></div>
     </div>
   </div>
 </section>

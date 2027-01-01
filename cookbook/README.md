@@ -1,11 +1,11 @@
 # Cookbook
 
-This directory shows the shape of recipes and ingredients. Cook runs the `agents`, `beads`, `git`, `docs`, `orca` and
+This directory shows the shape of recipes and ingredients. Cook runs the `agents`, `beads`, `git`, `orca` and
 `hello` artifacts.
 
 ## What runs today
 
-The `agents`, `beads`, `git`, `docs` and `orca` artifacts set a repository up for several coding agents and people at
+The `agents`, `beads`, `git` and `orca` artifacts set a repository up for several coding agents and people at
 once. Each recipe's help, read with `cook help <coordinates>`, says what it writes.
 
 | Need | What runs | Read |
@@ -17,7 +17,6 @@ once. Each recipe's help, read with `cook help <coordinates>`, says what it writ
 | Optional graph recommendations | Independent `beads#viewer` owns its export ignore and explicitly named instruction sections. Native export creates a compatibility snapshot; Beads remains authoritative, and Viewer selection never claims a task | [viewer help](src/beads/viewer.groovy) |
 | Output kept to one clone | With `--share=clone`, `beads#tracker` keeps `.beads/` out of commits. `replicate` cooks the tracker's configuration again in a fresh clone from the source and arguments `cook.lock` records | [replicate](../docs/features/replicate.md) |
 | A variant for one branch | Cooking a recipe with other arguments, or editing a seeded file, on a branch changes committed files and `cook.lock`, so the variant reaches every worktree of that branch and merges with it | [the lock](../docs/architecture.md#ownership-and-the-lock) |
-| One place for each fact, read by people and agents | `docs#layout` writes the `docs-layout` skill, which teaches where a fact goes in `docs/`, writes the map at `docs/README.md` with the team, and writes and reviews pages by it | [docs](src/docs/README.md) |
 | Drift caught in CI | `cook check` exits 1 when the kitchen differs from what `cook.lock` records, such as a policy edited and not cooked | [check](../docs/features/check.md) |
 | A first cook, and how a coding agent uses Cook | `hello#world` writes only its own entry in `cook.lock` and says what one cook did. `hello#agent` does the same and tells an agent how to find recipes, cook them with the person's approval and keep `cook.lock`; `cook --help` names both | [hello](src/hello/README.md) |
 
@@ -33,7 +32,7 @@ A cookbook releases as one jar per directory under `src/`, in a Maven-layout rep
 release. Each jar holds the directory's sources, resources and README under its package path, such as
 `io/github/lmarqs/cookbook/beads/`: everything a reader needs without the source checkout. This cookbook's
 `build.gradle` writes them with plain Gradle. Each release of this repository attaches to its GitHub release, for the
-`agents`, `beads`, `docs`, `git`, `hello` and `orca` artifacts, `<artifact>-<version>.jar`, its `.sha256` and
+`agents`, `beads`, `git`, `hello` and `orca` artifacts, `<artifact>-<version>.jar`, its `.sha256` and
 `<artifact>-maven-metadata.xml`, the listing of every release that carries the artifact's jar. They cook as
 `io.github.lmarqs.cookbook:<artifact>:<version>` with no `cook.toml`; the other directories are not released.
 

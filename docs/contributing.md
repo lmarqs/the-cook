@@ -81,5 +81,5 @@ that decided otherwise must work around the skill, and its reviews report the te
 
 **Tenet.** A recipe's skills recommend: where a fact goes, what a good file achieves, what a check found. A rule only
 the team can weigh, such as whether a page may describe what is not built yet, stays the project's, stated in its own
-map or `AGENTS.md`. A layout check fails only on a setup a program cannot read, and reports a gap in guidance as a
-warning. See the [docs recipe's principles](../cookbook/src/docs/principles.md).
+map or `AGENTS.md`. A layout check fails only on a setup a program cannot read, and reports a gap in guidance as
+a warning.
